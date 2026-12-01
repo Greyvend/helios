@@ -21,6 +21,7 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
+import { HeliosHomeRedirect } from "../helios/HeliosHomeFrame";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -31,7 +32,7 @@ function ChatIndexRouteView() {
     if (environments.length === 0) return <HostedEmptyState />;
   }
 
-  return <IndexDraftLanding />;
+  return <HeliosHomeRedirect fallback={<IndexDraftLanding />} />;
 }
 
 function IndexDraftLanding() {

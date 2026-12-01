@@ -15,15 +15,15 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 ## What Helios adds
 
-| Area         | What it does                                                                                                                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Orchestrator | One pinned thread, always the main window. It reads the inbox, starts and messages other threads, and reports. It does no work itself: work happens in separate threads you can open and take over.                            |
-| Inbox        | Every 5 minutes: Slack, the Linear inbox, Gmail, and threads that wait on you. List view by default with the refresh time; card-stack view behind a switch. Order: clear Slack and Linear, then email, then groom the threads. |
-| Chats board  | Full-screen view of all threads. Starred threads stay on top, the rest stay visible. Group by project or custom group, colored status dots, search, archive.                                                                   |
-| Schedules    | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed, so no idle thread hangs around.                    |
-| PRs          | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                        |
-| Autopilot    | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                      |
-| Malleable    | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                             |
+| Area        | What it does                                                                                                                                                                                                                                                                                                 |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Home        | The orchestrator: one chat, always the main window, with a rail showing what needs you, what is running and the schedules. It is not listed among other threads. It reads the inbox, starts and messages other threads, and reports; the work itself happens in separate threads you can open and take over. |
+| Inbox       | Every 5 minutes: Slack, the Linear inbox, Gmail, and threads that wait on you. List view by default with the refresh time; card-stack view behind a switch. Order: clear Slack and Linear, then email, then groom the threads.                                                                               |
+| Chats board | Full-screen view of all threads. Starred threads stay on top, the rest stay visible. Group by project or custom group, colored status dots, search, archive.                                                                                                                                                 |
+| Schedules   | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed, so no idle thread hangs around.                                                                                                  |
+| PRs         | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                      |
+| Autopilot   | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                                                                                                    |
+| Malleable   | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                           |
 
 ## Where it lives
 
@@ -46,11 +46,12 @@ Node 26 is required (`volta install node@26.13.1`, then put
 
 ```sh
 corepack pnpm install
-T3CODE_HOME="$PWD/.t3" vp run dev     # dev state stays in the ignored .t3
+T3CODE_HOME="$PWD/.t3" T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD=0 vp run dev
 ```
 
-Open the printed `pairingUrl`. Add `~/work-os/helios` as a project, then **Orchestrator → Start
-orchestrator**. That creates the pinned orchestrator thread and two schedules: the inbox scan
+Dev state stays in the ignored `.t3`; with auto-bootstrap off the server no longer opens a thread
+for the repo folder instead of Home. Open the printed `pairingUrl`, add `~/work-os/helios` as a
+project, then **Home → Start orchestrator**. That creates the pinned orchestrator thread and two schedules: the inbox scan
 (every 5 min, Sonnet) and autopilot (hourly). Review the autopilot policy table in
 `~/work-os/helios/CLAUDE.md` before enabling autopilot on the Schedules page.
 
@@ -60,6 +61,7 @@ orchestrator**. That creates the pinned orchestrator thread and two schedules: t
 git fetch upstream && git rebase upstream/main
 ```
 
-Expect conflicts only in the hook points: `Sidebar.tsx` (one `<HeliosNav />`), `SidebarChrome.tsx`
+Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the list filter),
+`ThreadRouteView.tsx` (`<HeliosHomeFrame>`), `_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
 (brand mark), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate).

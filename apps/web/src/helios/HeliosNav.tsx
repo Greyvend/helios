@@ -87,7 +87,7 @@ export function HeliosNav() {
               )}
             />
           }
-          label={gt("Orchestrator")}
+          label={gt("Home")}
           to={
             orchestrator === null ? (
               <Link to="/orchestrator" />

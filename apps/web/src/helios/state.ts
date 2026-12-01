@@ -36,9 +36,12 @@ export const isOrchestrator = (thread: EnvironmentThreadShell) =>
 export const isSystemThread = (thread: EnvironmentThreadShell) =>
   threadTags(thread).includes(SYSTEM_TAG);
 
-/** Scheduled jobs' threads stay reachable by link and from Schedules, just not listed in the sidebar. */
-export const withoutSystemThreads = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
-  threads.filter((thread) => !isSystemThread(thread));
+/**
+ * The sidebar lists work threads only: the orchestrator is Home, and scheduled jobs' threads live
+ * under Schedules. Both stay reachable by link.
+ */
+export const withoutHeliosThreads = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
+  threads.filter((thread) => !isSystemThread(thread) && !isOrchestrator(thread));
 
 export const threadGroup = (thread: EnvironmentThreadShell): string | null => {
   const tag = threadTags(thread).find((value) => value.startsWith(GROUP_TAG_PREFIX));
