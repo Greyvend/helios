@@ -1,0 +1,256 @@
+// Helios keeps its inbox outside the numbered migrations so upstream migrations never collide
+// with it: the tables are created here, idempotently, when the service starts.
+import {
+  HeliosInboxError,
+  HeliosInboxItem,
+  HeliosInboxScan,
+  type HeliosInboxListInput,
+  type HeliosInboxSnapshot,
+  type HeliosInboxState,
+  type HeliosInboxSyncInput,
+  type HeliosInboxSyncResult,
+  type HeliosInboxUpdateInput,
+  type HeliosInboxUpdateResult,
+  HeliosJobReport,
+  type HeliosJobReportInput,
+} from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as PubSub from "effect/PubSub";
+import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
+
+const OPEN_STATES: ReadonlySet<HeliosInboxState> = new Set(["open", "later"]);
+const CLOSED_RETENTION_DAYS = 14;
+
+export class HeliosInbox extends Context.Service<
+  HeliosInbox,
+  {
+    readonly snapshot: (
+      input: HeliosInboxListInput,
+    ) => Effect.Effect<HeliosInboxSnapshot, HeliosInboxError>;
+    readonly subscribe: (
+      input: HeliosInboxListInput,
+    ) => Stream.Stream<HeliosInboxSnapshot, HeliosInboxError>;
+    readonly sync: (
+      input: HeliosInboxSyncInput,
+    ) => Effect.Effect<HeliosInboxSyncResult, HeliosInboxError>;
+    readonly update: (
+      input: HeliosInboxUpdateInput,
+    ) => Effect.Effect<HeliosInboxUpdateResult, HeliosInboxError>;
+    readonly reportJob: (input: HeliosJobReportInput) => Effect.Effect<void, HeliosInboxError>;
+  }
+>()("t3/helios/HeliosInbox") {}
+
+const decodeItem = Schema.decodeUnknownEffect(Schema.fromJsonString(HeliosInboxItem));
+const decodeScan = Schema.decodeUnknownEffect(Schema.fromJsonString(HeliosInboxScan));
+const decodeJob = Schema.decodeUnknownEffect(Schema.fromJsonString(HeliosJobReport));
+const inboxError = (message: string) => (cause: unknown) =>
+  new HeliosInboxError({ message, cause });
+
+const time = (iso: string) => {
+  const value = Date.parse(iso);
+  return Number.isNaN(value) ? 0 : value;
+};
+
+const sortItems = (items: ReadonlyArray<HeliosInboxItem>) =>
+  [...items].sort((a, b) => a.tier - b.tier || time(b.at) - time(a.at));
+
+const make = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS helios_inbox_items (
+      id TEXT PRIMARY KEY,
+      state TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      data TEXT NOT NULL
+    )
+  `;
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS helios_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    )
+  `;
+  // Notifications re-send the whole snapshot, so a slow subscriber needs only the newest signal.
+  const changes = yield* PubSub.sliding<void>(1);
+  const notify = PubSub.publish(changes, undefined).pipe(Effect.asVoid);
+
+  const readAll = Effect.gen(function* () {
+    const rows = yield* sql<{ readonly data: string }>`SELECT data FROM helios_inbox_items`;
+    return yield* Effect.forEach(rows, (row) => decodeItem(row.data));
+  });
+
+  const readLastScan = Effect.gen(function* () {
+    const [row] = yield* sql<{
+      readonly value: string;
+    }>`SELECT value FROM helios_meta WHERE key = 'lastScan'`;
+    return row === undefined ? null : yield* decodeScan(row.value);
+  });
+
+  const readJobs = Effect.gen(function* () {
+    const rows = yield* sql<{
+      readonly value: string;
+    }>`SELECT value FROM helios_meta WHERE key LIKE 'job:%' ORDER BY key`;
+    return yield* Effect.forEach(rows, (row) => decodeJob(row.value));
+  });
+
+  const write = (item: HeliosInboxItem) =>
+    sql`INSERT INTO helios_inbox_items (id, state, updated_at, data)
+        VALUES (${item.id}, ${item.state}, ${item.updatedAt}, ${JSON.stringify(item)})
+        ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at,
+          data = excluded.data`;
+
+  const snapshot = Effect.fn("HeliosInbox.snapshot")(
+    function* (input: HeliosInboxListInput) {
+      const now = DateTime.toEpochMillis(yield* DateTime.now);
+      const items = (yield* readAll).map((item) =>
+        item.state === "later" && item.snoozedUntil !== null && time(item.snoozedUntil) <= now
+          ? { ...item, state: "open" as const, snoozedUntil: null }
+          : item,
+      );
+      return {
+        items: sortItems(
+          input.includeClosed === true
+            ? items
+            : items.filter((item) => OPEN_STATES.has(item.state)),
+        ),
+        lastScan: yield* readLastScan,
+        jobs: yield* readJobs,
+      };
+    },
+    Effect.mapError(inboxError("Could not read the Helios inbox.")),
+  );
+
+  const subscribe = (input: HeliosInboxListInput) =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        // Subscribe before reading so a change between the two is not lost.
+        const subscription = yield* PubSub.subscribe(changes);
+        return Stream.concat(
+          Stream.fromEffect(snapshot(input)),
+          Stream.fromSubscription(subscription).pipe(Stream.mapEffect(() => snapshot(input))),
+        );
+      }),
+    );
+
+  const sync = Effect.fn("HeliosInbox.sync")(
+    function* (input: HeliosInboxSyncInput) {
+      const now = DateTime.formatIso(yield* DateTime.now);
+      const result = yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const existing = new Map((yield* readAll).map((item) => [item.id, item]));
+          const scanned = new Set(
+            input.sources.filter((source) => source.ok).map((source) => source.source),
+          );
+          const seen = new Set<string>();
+          let added = 0;
+          let updated = 0;
+          let resolved = 0;
+          for (const incoming of input.items) {
+            const id = `${incoming.source}:${incoming.externalId}`;
+            seen.add(id);
+            const previous = existing.get(id);
+            if (previous === undefined) {
+              added += 1;
+              yield* write({
+                id,
+                ...incoming,
+                state: "open",
+                snoozedUntil: null,
+                threadId: null,
+                firstSeenAt: now,
+                updatedAt: now,
+              });
+              continue;
+            }
+            const closedByUser = previous.state === "done" || previous.state === "dismissed";
+            const newerActivity = time(incoming.at) > time(previous.at);
+            const state: HeliosInboxState =
+              previous.state === "resolved" || (closedByUser && newerActivity)
+                ? "open"
+                : previous.state;
+            const next = { ...previous, ...incoming, id, state, updatedAt: now };
+            if (
+              state !== previous.state ||
+              incoming.title !== previous.title ||
+              incoming.tier !== previous.tier ||
+              newerActivity
+            ) {
+              updated += 1;
+              yield* write(next);
+            }
+          }
+          for (const item of existing.values()) {
+            if (OPEN_STATES.has(item.state) && scanned.has(item.source) && !seen.has(item.id)) {
+              resolved += 1;
+              yield* write({ ...item, state: "resolved", updatedAt: now });
+            }
+          }
+          const cutoff = DateTime.formatIso(
+            DateTime.subtract(yield* DateTime.now, { days: CLOSED_RETENTION_DAYS }),
+          );
+          yield* sql`DELETE FROM helios_inbox_items
+          WHERE state IN ('done', 'dismissed', 'resolved') AND updated_at < ${cutoff}`;
+          // A sync that scanned nothing (autopilot adding its own items) is not a refresh.
+          if (input.sources.length > 0) {
+            const scan = { at: now, sources: input.sources, note: input.note ?? null };
+            yield* sql`INSERT INTO helios_meta (key, value) VALUES ('lastScan', ${JSON.stringify(scan)})
+              ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
+          }
+          const [row] = yield* sql<{ readonly open: number }>`
+          SELECT COUNT(*) AS open FROM helios_inbox_items WHERE state = 'open'`;
+          return { added, updated, resolved, open: row?.open ?? 0 };
+        }),
+      );
+      yield* notify;
+      return result;
+    },
+    Effect.mapError(inboxError("Could not sync the Helios inbox.")),
+  );
+
+  const update = Effect.fn("HeliosInbox.update")(
+    function* (input: HeliosInboxUpdateInput) {
+      const now = DateTime.formatIso(yield* DateTime.now);
+      const ids = new Set(input.ids);
+      const count = yield* sql.withTransaction(
+        Effect.gen(function* () {
+          let changed = 0;
+          for (const item of yield* readAll) {
+            if (!ids.has(item.id)) continue;
+            changed += 1;
+            yield* write({
+              ...item,
+              state: input.state,
+              snoozedUntil:
+                input.state === "later" ? (input.snoozedUntil ?? item.snoozedUntil) : null,
+              threadId: input.threadId === undefined ? item.threadId : input.threadId,
+              updatedAt: now,
+            });
+          }
+          return changed;
+        }),
+      );
+      yield* notify;
+      return { updated: count };
+    },
+    Effect.mapError(inboxError("Could not update the Helios inbox.")),
+  );
+
+  const reportJob = Effect.fn("HeliosInbox.reportJob")(
+    function* (input: HeliosJobReportInput) {
+      const report = { ...input, at: DateTime.formatIso(yield* DateTime.now) };
+      yield* sql`INSERT INTO helios_meta (key, value) VALUES (${`job:${input.job}`}, ${JSON.stringify(report)})
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
+      yield* notify;
+    },
+    Effect.mapError(inboxError("Could not save the job report.")),
+  );
+
+  return HeliosInbox.of({ snapshot, subscribe, sync, update, reportJob });
+});
+
+export const layer = Layer.effect(HeliosInbox, make);

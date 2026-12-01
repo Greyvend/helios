@@ -473,6 +473,13 @@ import {
   ScheduledTaskUpsertInput,
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
+import {
+  HeliosInboxError,
+  HeliosInboxListInput,
+  HeliosInboxSnapshot,
+  HeliosInboxUpdateInput,
+  HeliosInboxUpdateResult,
+} from "./helios.ts";
 import { SecretRequestAnswerInput, SecretRequestError } from "./secretRequest.ts";
 import { AgentFeedbackAnswerInput, AgentFeedbackRequestError } from "./agentFeedback.ts";
 import {
@@ -683,6 +690,8 @@ export const WS_METHODS = {
   guestShareCreate: "guestShare.create",
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
+  heliosInboxSubscribe: "helios.inbox.subscribe",
+  heliosInboxUpdate: "helios.inbox.update",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
   cloudInstallRelayClient: "cloud.installRelayClient",
@@ -2493,6 +2502,19 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
   error: EnvironmentAuthorizationError,
 });
 
+const WsHeliosInboxSubscribeRpc = Rpc.make(WS_METHODS.heliosInboxSubscribe, {
+  payload: HeliosInboxListInput,
+  success: HeliosInboxSnapshot,
+  error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsHeliosInboxUpdateRpc = Rpc.make(WS_METHODS.heliosInboxUpdate, {
+  payload: HeliosInboxUpdateInput,
+  success: HeliosInboxUpdateResult,
+  error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2686,6 +2708,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsWorkflowsDeleteDefinitionRpc,
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
+  WsHeliosInboxSubscribeRpc,
+  WsHeliosInboxUpdateRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,

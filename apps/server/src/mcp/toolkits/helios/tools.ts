@@ -1,0 +1,88 @@
+import {
+  HeliosInboxListInput,
+  HeliosInboxSnapshot,
+  HeliosInboxSyncInput,
+  HeliosInboxSyncResult,
+  HeliosInboxUpdateInput,
+  HeliosInboxUpdateResult,
+  HeliosJobReportInput,
+  OrchestratorMcpFailure,
+  ThreadId,
+  ThreadTag,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { Tool, Toolkit } from "effect/ai";
+
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+
+import * as HeliosInbox from "../../../helios/HeliosInbox.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+
+const shared = {
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    HeliosInbox.HeliosInbox,
+  ],
+};
+
+const InboxReadTool = Tool.make("helios_inbox_read", {
+  ...shared,
+  description:
+    "Read the user's Helios inbox: Slack, Linear and Gmail items waiting on them, with each item's state and the last scan time.",
+  parameters: HeliosInboxListInput,
+  success: HeliosInboxSnapshot,
+})
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false);
+
+const InboxSyncTool = Tool.make("helios_inbox_sync", {
+  ...shared,
+  description:
+    "Replace what the Helios inbox shows for the sources you just scanned. Send every item still waiting on the user, not only new ones; items the user closed stay closed unless there is newer activity.",
+  parameters: HeliosInboxSyncInput,
+  success: HeliosInboxSyncResult,
+}).annotate(Tool.Destructive, false);
+
+const InboxUpdateTool = Tool.make("helios_inbox_update", {
+  ...shared,
+  description:
+    "Change the state of Helios inbox items: done, dismissed, later (with snoozedUntil) or open, and link the thread handling an item.",
+  parameters: HeliosInboxUpdateInput,
+  success: HeliosInboxUpdateResult,
+}).annotate(Tool.Destructive, false);
+
+const JobReportTool = Tool.make("helios_job_report", {
+  ...shared,
+  description:
+    "From a scheduled Helios job: record this run's one-line result so the Schedules page shows it. Call once, at the end of the run.",
+  parameters: HeliosJobReportInput,
+  success: Schema.Struct({}),
+}).annotate(Tool.Destructive, false);
+
+const ThreadTagTool = Tool.make("helios_thread_tag", {
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+  ],
+  description:
+    "Add or remove a tag on a thread. Helios reads `group:<name>` as the thread's group on the Chats board, `helios:system` to keep a scheduled job's thread out of Chats, and `helios:orchestrator` for the orchestrator. Omit `threadId` for this thread.",
+  parameters: Schema.Struct({
+    threadId: Schema.optional(ThreadId),
+    tag: ThreadTag,
+    tagged: Schema.Boolean,
+  }),
+  success: Schema.Struct({ sequence: Schema.Number }),
+}).annotate(Tool.Destructive, false);
+
+export const HeliosToolkit = Toolkit.make(
+  InboxReadTool,
+  InboxSyncTool,
+  InboxUpdateTool,
+  JobReportTool,
+  ThreadTagTool,
+);

@@ -1,0 +1,84 @@
+import { expect, it } from "@effect/vitest";
+import type { HeliosInboxSyncInput } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as TestClock from "effect/testing/TestClock";
+
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as HeliosInbox from "./HeliosInbox.ts";
+
+const slack = (externalId: string, at = "2026-12-01T10:00:00Z") => ({
+  source: "slack" as const,
+  externalId,
+  title: `Reply to ${externalId}`,
+  who: "Kirill",
+  quote: null,
+  url: null,
+  tier: 1,
+  at,
+});
+
+const scan = (items: HeliosInboxSyncInput["items"], ok = true): HeliosInboxSyncInput => ({
+  items,
+  sources: [{ source: "slack", ok }],
+});
+
+const layer = HeliosInbox.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory));
+
+it.layer(layer)("HeliosInbox", (it) => {
+  it.effect(
+    "resolves an item a later scan no longer reports, and keeps it when the scan failed",
+    () =>
+      Effect.gen(function* () {
+        const inbox = yield* HeliosInbox.HeliosInbox;
+        expect(yield* inbox.sync(scan([slack("a"), slack("b")]))).toMatchObject({ added: 2 });
+
+        yield* inbox.sync(scan([], false));
+        expect((yield* inbox.snapshot({})).items.map((item) => item.externalId)).toEqual([
+          "a",
+          "b",
+        ]);
+
+        expect(yield* inbox.sync(scan([slack("b")]))).toMatchObject({ resolved: 1, open: 1 });
+        const all = yield* inbox.snapshot({ includeClosed: true });
+        expect(all.items.find((item) => item.externalId === "a")?.state).toBe("resolved");
+        expect(all.lastScan?.sources).toEqual([{ source: "slack", ok: true }]);
+      }),
+  );
+
+  it.effect("keeps an item the user closed unless the source shows newer activity", () =>
+    Effect.gen(function* () {
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      yield* inbox.sync(scan([slack("c")]));
+      yield* inbox.update({ ids: ["slack:c"], state: "done" });
+
+      yield* inbox.sync(scan([slack("c")]));
+      expect((yield* inbox.snapshot({})).items.some((item) => item.id === "slack:c")).toBe(false);
+
+      yield* inbox.sync(scan([slack("c", "2026-12-01T12:00:00Z")]));
+      expect((yield* inbox.snapshot({})).items.find((item) => item.id === "slack:c")?.state).toBe(
+        "open",
+      );
+    }),
+  );
+
+  it.effect("shows a later item as open once its snooze passes", () =>
+    Effect.gen(function* () {
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      yield* TestClock.setTime(Date.parse("2026-12-01T09:00:00Z"));
+      yield* inbox.sync(scan([slack("d")]));
+      yield* inbox.update({
+        ids: ["slack:d"],
+        state: "later",
+        snoozedUntil: "2026-12-02T09:00:00Z",
+      });
+      expect((yield* inbox.snapshot({})).items.find((item) => item.id === "slack:d")?.state).toBe(
+        "later",
+      );
+      yield* TestClock.adjust("1 day");
+      expect((yield* inbox.snapshot({})).items.find((item) => item.id === "slack:d")?.state).toBe(
+        "open",
+      );
+    }),
+  );
+});
