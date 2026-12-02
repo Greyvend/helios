@@ -44,9 +44,14 @@ Agents get six extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helio
 (`group:<name>`, `risk:<low|medium|high>`, `helios:system`, `helios:orchestrator`).
 
 The inbox is one list of Slack, Linear and Gmail items, ranked by tier then recency; dragging an
-item keeps its place on that device. Sessions in Claude Desktop waiting on you share its table
-(source `claude`) but show under Threads, never named after that app. Opening one copies its
-transcript into a Helios thread once (`HeliosThreadOpener`) and links the item to it. **Go**, **Reply** and **Start a thread** on an item go to the
+item keeps its place on that device. Every Claude Code session on this Mac that is not archived
+has a Helios thread (`HeliosThreadOpener`, a pass every 30 seconds): every message and tool call,
+across compactions (shown as dividers) and the earlier transcript files a continued session
+names, with injected context (reminders, briefs, hook output) as muted rows. Sessions idle for
+two weeks start Settled. The thread follows its session until someone continues it in Helios.
+Sessions waiting on you also share the inbox table (source `claude`) and sit in **Waiting on you**
+on Threads, never named after the app they came from, until you answer, settle or dismiss them;
+opening one to read it keeps it there. **Go**, **Reply** and **Start a thread** on an item go to the
 orchestrator, which routes them by the rules in `~/work-os/helios/CLAUDE.md`; on a Helios thread
 they act directly (Go approves its pending request). The scan rates each decision's risk: items
 carry `risk`, Helios threads get a `risk:` tag. Those sessions are found by

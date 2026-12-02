@@ -458,9 +458,14 @@ export const layerProduction = Layer.mergeAll(
   HeliosInbox.layer,
   HeliosThreadOpener.layer.pipe(
     Layer.provide(
-      Layer.merge(HeliosInbox.layer, layerThreadImportProvided).pipe(
-        Layer.provideMerge(layerProjectService),
-      ),
+      Layer.mergeAll(
+        HeliosInbox.layer,
+        layerThreadImportProvided,
+        layerThreadManagementProvided,
+        layerEventSink,
+        IdAllocator.layer,
+        ThreadCommandExecutor.layer,
+      ).pipe(Layer.provideMerge(layerProjectService)),
     ),
   ),
   HeliosSignInHelper.layer.pipe(

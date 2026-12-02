@@ -76,9 +76,8 @@ const refOf = (thread: EnvironmentThreadShell) => ({
   threadId: thread.id,
 });
 
-/** What waits on the user first, then the newest. */
-const byAttention = (a: EnvironmentThreadShell, b: EnvironmentThreadShell) =>
-  Number(needsUser(b)) - Number(needsUser(a)) || b.updatedAt.localeCompare(a.updatedAt);
+const newestFirst = (a: EnvironmentThreadShell, b: EnvironmentThreadShell) =>
+  b.updatedAt.localeCompare(a.updatedAt);
 
 export function ThreadsPage() {
   const gt = useGT();
@@ -106,35 +105,39 @@ export function ThreadsPage() {
   // Today's priorities own their threads; the list below is the background track.
   const onPriorities = new Set(today?.items.flatMap((item) => item.threadIds) ?? []);
   const needle = query.trim().toLowerCase();
+  const matches = (...fields: ReadonlyArray<string | null | undefined>) =>
+    needle === "" || fields.some((field) => (field ?? "").toLowerCase().includes(needle));
+  const projectOf = (threadId: EnvironmentThreadShell["id"] | null) => {
+    const thread = threadId === null ? undefined : byId.get(threadId);
+    return thread === undefined ? null : (projectTitle.get(thread.projectId) ?? null);
+  };
+  // Sessions that asked for you stay here until you answer, settle or dismiss them; opening one
+  // to read it does not count.
+  const waitingItems = (inbox.data?.items ?? []).filter(
+    (item) => item.source === "claude" && item.state === "open",
+  );
+  const waitingIds = new Set(waitingItems.flatMap((item) => item.threadId ?? []));
+  const waiting = waitingItems.filter((item) =>
+    matches(item.title, item.who, item.quote, projectOf(item.threadId)),
+  );
   const visible = work.filter(
     (thread) =>
       !onPriorities.has(thread.id) &&
+      !waitingIds.has(thread.id) &&
       (showSettled || !isSettled(thread)) &&
-      (needle === "" ||
-        thread.title.toLowerCase().includes(needle) ||
-        (thread.branch ?? "").toLowerCase().includes(needle) ||
-        (threadGroup(thread) ?? "").toLowerCase().includes(needle) ||
-        (projectTitle.get(thread.projectId) ?? "").toLowerCase().includes(needle)),
+      matches(thread.title, thread.branch, threadGroup(thread), projectTitle.get(thread.projectId)),
   );
-  const starred = visible.filter((thread) => thread.pinnedAt !== null).toSorted(byAttention);
-  const rest = visible.filter((thread) => thread.pinnedAt === null).toSorted(byAttention);
-  // Sessions started elsewhere wait here until opened; once opened they are ordinary threads.
-  const waiting = (inbox.data?.items ?? []).filter(
-    (item) =>
-      item.source === "claude" &&
-      item.state === "open" &&
-      (item.threadId === null || !byId.has(item.threadId)),
-  );
+  const waitingThreads = visible.filter(needsUser).toSorted(newestFirst);
+  const starred = visible
+    .filter((thread) => thread.pinnedAt !== null && !needsUser(thread))
+    .toSorted(newestFirst);
+  const rest = visible
+    .filter((thread) => thread.pinnedAt === null && !needsUser(thread))
+    .toSorted(newestFirst);
 
-  const statusOrder = [gt("Needs you"), gt("Working"), gt("Idle"), gt("Settled")] as const;
+  const statusOrder = [gt("Working"), gt("Idle"), gt("Settled")] as const;
   const statusGroup = (thread: EnvironmentThreadShell) =>
-    needsUser(thread)
-      ? statusOrder[0]
-      : isWorking(thread)
-        ? statusOrder[1]
-        : isSettled(thread)
-          ? statusOrder[3]
-          : statusOrder[2];
+    isWorking(thread) ? statusOrder[0] : isSettled(thread) ? statusOrder[2] : statusOrder[1];
   const statusRank = (title: string) => (statusOrder as ReadonlyArray<string>).indexOf(title);
   const keyOf = (thread: EnvironmentThreadShell) =>
     groupBy === "project"
@@ -142,7 +145,13 @@ export function ThreadsPage() {
       : groupBy === "group"
         ? (threadGroup(thread) ?? gt("Ungrouped"))
         : statusGroup(thread);
-  const groups = new Map<string, EnvironmentThreadShell[]>();
+  const groups = new Map<string, EnvironmentThreadShell[]>(
+    groupBy === "status" && needle !== ""
+      ? statusOrder
+          .filter((title) => showSettled || title !== statusOrder[2])
+          .map((title) => [title, []])
+      : [],
+  );
   for (const thread of rest) {
     const key = keyOf(thread);
     groups.set(key, [...(groups.get(key) ?? []), thread]);
@@ -187,6 +196,13 @@ export function ThreadsPage() {
     return sent._tag === "Success";
   };
 
+  /** Settling or archiving a thread also lets go of the request that put it in Waiting on you. */
+  const letGo = (thread: EnvironmentThreadShell) => {
+    for (const item of waitingItems) {
+      if (item.threadId === thread.id) actions.setItemState(item, "done");
+    }
+  };
+
   const row = (thread: EnvironmentThreadShell) => (
     <ThreadRow
       key={`${thread.environmentId}:${thread.id}`}
@@ -199,8 +215,14 @@ export function ThreadsPage() {
           ? threadActions.pinThread(refOf(thread))
           : threadActions.unpinThread(refOf(thread)))
       }
-      onSettle={() => void threadActions.settleThread(refOf(thread))}
-      onArchive={() => void threadActions.archiveThread(refOf(thread))}
+      onSettle={() => {
+        letGo(thread);
+        void threadActions.settleThread(refOf(thread));
+      }}
+      onArchive={() => {
+        letGo(thread);
+        void threadActions.archiveThread(refOf(thread));
+      }}
     />
   );
 
@@ -256,7 +278,12 @@ export function ThreadsPage() {
           <Section title={gt("Starred")} count={starred.length}>
             {starred.map(row)}
           </Section>
-          <Section title={gt("Waiting on you")} count={waiting.length}>
+          <Section
+            title={gt("Waiting on you")}
+            count={waiting.length + waitingThreads.length}
+            {...(needle === "" ? {} : { empty: gt("No matches.") })}
+          >
+            {waitingThreads.map(row)}
             {waiting.map((item) => (
               <InboxItemRow
                 key={item.id}
@@ -268,13 +295,18 @@ export function ThreadsPage() {
             ))}
           </Section>
           {orderedGroups.map(([title, members]) => (
-            <Section key={title} title={title} count={members.length}>
+            <Section
+              key={title}
+              title={title}
+              count={members.length}
+              {...(needle === "" ? {} : { empty: gt("No matches.") })}
+            >
               {members.map(row)}
             </Section>
           ))}
-          {visible.length === 0 && waiting.length === 0 ? (
+          {needle === "" && visible.length === 0 && waiting.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground text-sm">
-              {needle === "" ? gt("No background threads.") : gt("No threads match.")}
+              {gt("No background threads.")}
             </p>
           ) : null}
         </div>

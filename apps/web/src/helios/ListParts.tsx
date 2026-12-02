@@ -91,16 +91,24 @@ export function Section(props: {
   readonly title: ReactNode;
   readonly count: number;
   readonly muted?: boolean;
+  /** Shown instead of hiding the section when it has nothing. */
+  readonly empty?: ReactNode;
   readonly children: ReactNode;
 }) {
-  if (props.count === 0) return null;
+  if (props.count === 0 && props.empty === undefined) return null;
   return (
     <section className={cn("flex flex-col gap-1", props.muted && "opacity-70")}>
       <h2 className="flex items-center gap-2 px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
         {props.title}
         <span className="tabular-nums">{props.count}</span>
       </h2>
-      <div className="flex flex-col divide-y divide-border rounded-lg border">{props.children}</div>
+      {props.count === 0 ? (
+        <p className="px-1 text-muted-foreground text-xs">{props.empty}</p>
+      ) : (
+        <div className="flex flex-col divide-y divide-border rounded-lg border">
+          {props.children}
+        </div>
+      )}
     </section>
   );
 }

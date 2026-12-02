@@ -469,7 +469,10 @@ function claudeCommand(text: string): { readonly text: string; readonly titleTex
 }
 
 /** What a Claude user turn shows the user typed, and the part of it that may name the thread. */
-function claudeUserText(text: string): { readonly text: string; readonly titleText: string } {
+export function claudeUserText(text: string): {
+  readonly text: string;
+  readonly titleText: string;
+} {
   const outputEnd = claudeUiOutputEnd(text);
   if (
     outputEnd === text.length ||
