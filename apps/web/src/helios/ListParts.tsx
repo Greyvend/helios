@@ -1,4 +1,9 @@
-import type { HeliosInboxItem, HeliosInboxState, HeliosRisk } from "@t3tools/contracts";
+import {
+  heliosClaudeSessionUrl,
+  type HeliosInboxItem,
+  type HeliosInboxState,
+  type HeliosRisk,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import {
   CheckIcon,
@@ -9,14 +14,48 @@ import {
   MessageSquareReplyIcon,
   XIcon,
 } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
+import { readLocalApi } from "~/localApi";
 import { SourceIcon, sourceLabel } from "./SourceIcon";
 import { timeAgo } from "./state";
 import type { InboxAnswer } from "./useInboxActions";
+
+// Controls inside a row (reply box, action buttons, links) keep their own clicks and keys.
+const fromControl = (target: EventTarget) =>
+  target instanceof Element &&
+  target.closest("button, a, input, textarea, [data-row-control]") !== null;
+
+/** Makes a whole list row open its target on click or Enter. */
+export const rowLinkProps = (label: string, onOpen: () => void) => ({
+  role: "link",
+  tabIndex: 0,
+  "aria-label": label,
+  onClick: (event: MouseEvent) => {
+    if (fromControl(event.target) || window.getSelection()?.toString()) return;
+    onOpen();
+  },
+  onKeyDown: (event: KeyboardEvent) => {
+    if (event.key === "Enter" && event.target === event.currentTarget) onOpen();
+  },
+});
+
+export const ROW_LINK_CLASS =
+  "cursor-pointer bg-background outline-none hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+
+/** The Claude Desktop session behind an item, opened in Claude Desktop. */
+const claudeSessionOpener = (item: HeliosInboxItem) => {
+  const url = item.source === "claude" ? heliosClaudeSessionUrl(item.externalId) : null;
+  return url === null
+    ? null
+    : () =>
+        void readLocalApi()
+          ?.shell.openExternal(url)
+          .catch(() => undefined);
+};
 
 export function Notice({ children, tone }: { children: ReactNode; tone?: "error" }) {
   return (
@@ -176,8 +215,15 @@ export function InboxItemRow(props: {
     await props.onAnswer(item, { thread: true });
     setStarting(false);
   };
+  const openSession = claudeSessionOpener(item);
   return (
-    <div className="flex items-start gap-3 bg-background py-2.5 pr-3 pl-5">
+    <div
+      {...(openSession === null ? {} : rowLinkProps(item.title, openSession))}
+      className={cn(
+        "flex items-start gap-3 bg-background py-2.5 pr-3 pl-5",
+        openSession !== null && ROW_LINK_CLASS,
+      )}
+    >
       <SourceIcon source={item.source} className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
@@ -196,10 +242,12 @@ export function InboxItemRow(props: {
           <p className="mt-1 line-clamp-2 text-muted-foreground text-xs italic">{item.quote}</p>
         )}
         {replying ? (
-          <ReplyBox
-            onSend={(text) => props.onAnswer(item, { text })}
-            onClose={() => setReplying(false)}
-          />
+          <div data-row-control className="cursor-auto">
+            <ReplyBox
+              onSend={(text) => props.onAnswer(item, { text })}
+              onClose={() => setReplying(false)}
+            />
+          </div>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">

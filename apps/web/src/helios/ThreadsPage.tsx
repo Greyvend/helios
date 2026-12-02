@@ -31,7 +31,16 @@ import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { GoButton, InboxItemRow, Notice, ReplyBox, RiskBadge, Section } from "./ListParts";
+import {
+  GoButton,
+  InboxItemRow,
+  Notice,
+  ReplyBox,
+  RiskBadge,
+  ROW_LINK_CLASS,
+  rowLinkProps,
+  Section,
+} from "./ListParts";
 import {
   heliosInboxLive,
   isLiveThread,
@@ -423,22 +432,10 @@ function ThreadRow(props: {
   const pr = thread.linkedPullRequest ?? thread.branchPullRequest ?? null;
   const group = threadGroup(thread);
   const latest = thread.source.latestVisibleMessage;
-  // Controls inside the row (reply box, action buttons) keep their own clicks and keys.
-  const fromControl = (target: EventTarget) =>
-    target instanceof Element && target.closest("button, a, input, textarea, [data-row-control]");
   return (
     <div
-      role="link"
-      tabIndex={0}
-      aria-label={thread.title}
-      onClick={(event) => {
-        if (fromControl(event.target) || window.getSelection()?.toString()) return;
-        props.onOpen();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" && event.target === event.currentTarget) props.onOpen();
-      }}
-      className="group/row flex cursor-pointer items-start gap-3 bg-background py-2.5 pr-3 pl-4 outline-none hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      {...rowLinkProps(thread.title, props.onOpen)}
+      className={cn("group/row flex items-start gap-3 py-2.5 pr-3 pl-4", ROW_LINK_CLASS)}
     >
       <span
         className={cn(
