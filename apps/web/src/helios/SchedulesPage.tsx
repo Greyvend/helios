@@ -4,8 +4,8 @@ import { useGT } from "gt-react";
 import { MessageSquareIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Switch } from "~/components/ui/switch";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
@@ -17,6 +17,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
+import { IconAction } from "./ListParts";
 import { heliosInboxLive, timeAgo } from "./state";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -190,28 +191,31 @@ function TaskRow(props: {
           </div>
         </div>
         {thread === null || task.threadId === null ? null : (
-          <Button
-            size="icon-sm"
-            variant="ghost-muted"
-            aria-label={gt("Open its thread")}
+          <IconAction
+            label={gt("Open its thread")}
+            tooltip={gt("Open the thread this job runs in")}
             onClick={() => task.threadId !== null && props.onOpenThread(task.threadId)}
           >
             <MessageSquareIcon />
-          </Button>
+          </IconAction>
         )}
-        <Button
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label={gt("Run now")}
+        <IconAction
+          label={gt("Run now")}
+          tooltip={gt("Run now, outside its schedule")}
           disabled={props.running || thread?.runtime?.status === "running"}
           onClick={props.onRun}
         >
           <PlayIcon />
-        </Button>
-        <Switch
-          aria-label={gt("Enabled")}
-          checked={task.enabled}
-          onCheckedChange={props.onToggle}
+        </IconAction>
+        <SharedTooltipTrigger
+          label={task.enabled ? gt("On: runs on its schedule") : gt("Off: does not run")}
+          render={
+            <Switch
+              aria-label={gt("Enabled")}
+              checked={task.enabled}
+              onCheckedChange={props.onToggle}
+            />
+          }
         />
       </div>
       {failed && task.lastRunError !== null ? (

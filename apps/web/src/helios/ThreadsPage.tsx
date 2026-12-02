@@ -33,6 +33,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import {
   GoButton,
+  IconAction,
   InboxItemRow,
   Notice,
   ReplyBox,
@@ -117,8 +118,12 @@ export function ThreadsPage() {
   );
   const starred = visible.filter((thread) => thread.pinnedAt !== null).toSorted(byAttention);
   const rest = visible.filter((thread) => thread.pinnedAt === null).toSorted(byAttention);
-  const desktop = (inbox.data?.items ?? []).filter(
-    (item) => item.source === "claude" && item.state === "open",
+  // Sessions started elsewhere wait here until opened; once opened they are ordinary threads.
+  const waiting = (inbox.data?.items ?? []).filter(
+    (item) =>
+      item.source === "claude" &&
+      item.state === "open" &&
+      (item.threadId === null || !byId.has(item.threadId)),
   );
 
   const statusOrder = [gt("Needs you"), gt("Working"), gt("Idle"), gt("Settled")] as const;
@@ -251,13 +256,14 @@ export function ThreadsPage() {
           <Section title={gt("Starred")} count={starred.length}>
             {starred.map(row)}
           </Section>
-          <Section title={gt("Claude Desktop")} count={desktop.length}>
-            {desktop.map((item) => (
+          <Section title={gt("Waiting on you")} count={waiting.length}>
+            {waiting.map((item) => (
               <InboxItemRow
                 key={item.id}
                 item={item}
                 onState={actions.setItemState}
                 onAnswer={actions.answerItem}
+                onOpen={(entry) => void actions.openItem(entry)}
               />
             ))}
           </Section>
@@ -266,7 +272,7 @@ export function ThreadsPage() {
               {members.map(row)}
             </Section>
           ))}
-          {visible.length === 0 && desktop.length === 0 ? (
+          {visible.length === 0 && waiting.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground text-sm">
               {needle === "" ? gt("No background threads.") : gt("No threads match.")}
             </p>
@@ -475,39 +481,36 @@ function ThreadRow(props: {
         {isWorking(thread) ? null : (
           <GoButton risk={risk} onGo={() => props.onAnswer({ go: true })} />
         )}
-        <Button
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label={gt("Reply")}
+        <IconAction
+          label={gt("Reply")}
+          tooltip={gt("Reply: send this thread a message")}
           onClick={() => setReplying((value) => !value)}
         >
           <MessageSquareReplyIcon />
-        </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label={starred ? gt("Unstar") : gt("Star")}
+        </IconAction>
+        <IconAction
+          label={starred ? gt("Unstar") : gt("Star")}
+          tooltip={starred ? gt("Unstar") : gt("Star: keep it under Starred")}
           onClick={props.onStar}
         >
           <StarIcon className={cn(starred && "fill-warning text-warning-foreground")} />
-        </Button>
+        </IconAction>
         <div className="flex gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
-          <Button
-            size="icon-sm"
-            variant="ghost-muted"
-            aria-label={gt("Settle")}
+          <IconAction
+            label={gt("Settle")}
+            tooltip={gt("Settle: done for now; it moves to Settled")}
             onClick={props.onSettle}
           >
             <CheckCheckIcon />
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost-destructive"
-            aria-label={gt("Archive")}
+          </IconAction>
+          <IconAction
+            label={gt("Archive")}
+            tooltip={gt("Archive: remove it from Threads")}
+            destructive
             onClick={props.onArchive}
           >
             <ArchiveIcon />
-          </Button>
+          </IconAction>
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { HeliosInboxItem, HeliosInboxState } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
@@ -7,10 +8,11 @@ import { newMessageId } from "~/lib/utils";
 import { useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { threadEnvironment } from "~/state/threads";
+import { buildThreadRouteParams } from "~/threadRoutes";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { sourceLabel } from "./SourceIcon";
-import { heliosInboxUpdate, pickOrchestrator } from "./state";
+import { heliosInboxOpen, heliosInboxUpdate, pickOrchestrator } from "./state";
 
 /** What Serge can say to a thread: Go, or his own words. */
 export type ThreadAnswer = { readonly go: true } | { readonly text: string };
@@ -51,6 +53,8 @@ export function useInboxActions() {
     reportFailure: true,
   });
   const update = useAtomCommand(heliosInboxUpdate, { label: "helios inbox update" });
+  const openCommand = useAtomCommand(heliosInboxOpen, { label: "helios inbox open" });
+  const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
 
   const sendTo = (thread: EnvironmentThreadShell, text: string) =>
@@ -118,5 +122,23 @@ export function useInboxActions() {
     return result._tag === "Success";
   };
 
-  return { orchestrator, notice, answerItem, answerThread, sendTo, setItemState };
+  /** Opens the thread behind an item in Helios; the server imports its session the first time. */
+  const openItem = async (item: HeliosInboxItem) => {
+    setNotice(null);
+    if (environmentId === null) return;
+    const opened =
+      item.threadId === null ? await openCommand({ environmentId, input: { id: item.id } }) : null;
+    const threadId =
+      opened === null ? item.threadId : opened._tag === "Success" ? opened.value.threadId : null;
+    if (threadId === null) {
+      setNotice(gt("Couldn't open that thread. Try again."));
+      return;
+    }
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams({ environmentId, threadId }),
+    });
+  };
+
+  return { orchestrator, notice, answerItem, answerThread, openItem, sendTo, setItemState };
 }

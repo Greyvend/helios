@@ -190,22 +190,8 @@ export class HeliosInboxError extends Schema.TaggedError<HeliosInboxError>()("He
   cause: Schema.optional(Schema.Defect()),
 }) {}
 
-const CLAUDE_SESSION_ID = /^local_[A-Za-z0-9-]{1,100}$/;
-
-/** Claude Desktop's deep link that opens one of its Code sessions; null for any other id. */
-export const heliosClaudeSessionUrl = (sessionId: string): string | null =>
-  CLAUDE_SESSION_ID.test(sessionId)
-    ? `claude://code/continue?session=${sessionId}&source=helios`
-    : null;
-
-/** Exactly the link `heliosClaudeSessionUrl` builds, so the desktop shell can let only it through. */
-export const isHeliosClaudeSessionUrl = (url: URL): boolean =>
-  url.protocol === "claude:" &&
-  url.host === "code" &&
-  url.pathname === "/continue" &&
-  url.username.length === 0 &&
-  url.password.length === 0 &&
-  url.hash.length === 0 &&
-  [...url.searchParams.keys()].join() === "session,source" &&
-  CLAUDE_SESSION_ID.test(url.searchParams.get("session") ?? "") &&
-  url.searchParams.get("source") === "helios";
+/** Opens the thread behind an inbox item, importing its session into Helios the first time. */
+export const HeliosInboxOpenInput = Schema.Struct({ id: TrimmedNonEmptyString });
+export type HeliosInboxOpenInput = typeof HeliosInboxOpenInput.Type;
+export const HeliosInboxOpenResult = Schema.Struct({ threadId: ThreadId });
+export type HeliosInboxOpenResult = typeof HeliosInboxOpenResult.Type;

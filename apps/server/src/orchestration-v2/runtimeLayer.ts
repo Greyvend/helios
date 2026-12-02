@@ -69,6 +69,7 @@ import * as SecretRequests from "../secrets/SecretRequests.ts";
 import * as FeedbackStore from "../feedback/FeedbackStore.ts";
 import * as HeliosInbox from "../helios/HeliosInbox.ts";
 import * as HeliosSignInHelper from "../helios/HeliosSignInHelper.ts";
+import * as HeliosThreadOpener from "../helios/HeliosThreadOpener.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 
@@ -455,6 +456,13 @@ export const layerProduction = Layer.mergeAll(
   layerSecretRequestsProvided,
   layerFeedbackStoreProvided,
   HeliosInbox.layer,
+  HeliosThreadOpener.layer.pipe(
+    Layer.provide(
+      Layer.merge(HeliosInbox.layer, layerThreadImportProvided).pipe(
+        Layer.provideMerge(layerProjectService),
+      ),
+    ),
+  ),
   HeliosSignInHelper.layer.pipe(
     Layer.provide(
       Layer.mergeAll(

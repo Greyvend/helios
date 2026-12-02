@@ -1,8 +1,8 @@
 import type { HeliosInboxSource } from "@t3tools/contracts";
-import { InboxIcon } from "lucide-react";
+import { InboxIcon, MessagesSquareIcon } from "lucide-react";
 import type { SVGProps } from "react";
 
-import { ClaudeAI, LinearIcon } from "~/components/Icons";
+import { LinearIcon } from "~/components/Icons";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { cn } from "~/lib/utils";
 import markUrl from "../../../../assets/helios/helios-mark-64.png";
@@ -15,7 +15,7 @@ const SOURCE_LABEL: Record<EntrySource, string> = {
   linear: "Linear",
   gmail: "Gmail",
   github: "GitHub",
-  claude: "Claude Desktop",
+  claude: "Thread",
   helios: "Helios",
   other: "Other",
 };
@@ -68,7 +68,7 @@ export function SourceIcon(props: { readonly source: EntrySource; readonly class
     case "linear":
       return <LinearIcon className={className} aria-label={SOURCE_LABEL.linear} />;
     case "claude":
-      return <ClaudeAI className={className} aria-label={SOURCE_LABEL.claude} />;
+      return <MessagesSquareIcon className={className} aria-label={SOURCE_LABEL.claude} />;
     case "github":
       return (
         <PullRequestGlyph.pullRequest className={className} aria-label={SOURCE_LABEL.github} />

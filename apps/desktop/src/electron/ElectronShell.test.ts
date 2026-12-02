@@ -1,5 +1,4 @@
 import { assert, describe, it } from "@effect/vitest";
-import { heliosClaudeSessionUrl } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import { beforeEach, vi } from "vite-plus/test";
 
@@ -79,30 +78,6 @@ describe("ElectronShell", () => {
 
       assert.deepEqual(results, [true, ...Array<boolean>(9).fill(false)]);
       assert.deepEqual(openExternalMock.mock.calls, [[prompt]]);
-    }).pipe(Effect.provide(ElectronShell.layer)),
-  );
-
-  it.effect("opens only Helios's Claude Desktop session link", () =>
-    Effect.gen(function* () {
-      openExternalMock.mockResolvedValue(undefined);
-
-      const session = heliosClaudeSessionUrl("local_74d18629-a9d7-4c78-a884-8f3f9f9597fe");
-      assert.isNotNull(session);
-      const electronShell = yield* ElectronShell.ElectronShell;
-      const results = yield* Effect.forEach(
-        [
-          session!,
-          "claude://code/continue?session=last&source=helios",
-          "claude://code/continue?session=local_abc",
-          "claude://code/new?session=local_abc&source=helios",
-          "claude://code/continue?session=local_abc&source=helios&prompt=rm",
-          "claude://claude.ai/new?session=local_abc&source=helios",
-        ],
-        (url) => electronShell.openExternal(url),
-      );
-
-      assert.deepEqual(results, [true, ...Array<boolean>(5).fill(false)]);
-      assert.deepEqual(openExternalMock.mock.calls, [[session]]);
     }).pipe(Effect.provide(ElectronShell.layer)),
   );
 

@@ -267,7 +267,7 @@ import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { HeliosNav } from "~/helios/HeliosNav";
-import { withoutHeliosThreads } from "~/helios/state";
+import { listsThreadsOnItsOwnView, withoutHeliosThreads } from "~/helios/state";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
   composerDraftHasUserContent,
@@ -1156,7 +1156,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             ),
           ),
         );
-  const threads = withoutHeliosThreads(useQuietThreadShells());
+  const quietThreads = useQuietThreadShells();
+  const threads = withoutHeliosThreads(quietThreads);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -3419,7 +3420,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </SidebarGroup>
         }
       >
-        <SidebarGroup className="flex-1" role="presentation">
+        <SidebarGroup
+          className="flex-1"
+          role="presentation"
+          hidden={!isSearchingThreads && listsThreadsOnItsOwnView(quietThreads)}
+        >
           {isSearchingThreads ? (
             threadSearchResults.length > 0 ? (
               <DndContext

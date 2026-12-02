@@ -1,9 +1,4 @@
-import {
-  heliosClaudeSessionUrl,
-  type HeliosInboxItem,
-  type HeliosInboxState,
-  type HeliosRisk,
-} from "@t3tools/contracts";
+import type { HeliosInboxItem, HeliosInboxState, HeliosRisk } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import {
   CheckIcon,
@@ -17,9 +12,9 @@ import {
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
-import { readLocalApi } from "~/localApi";
 import { SourceIcon, sourceLabel } from "./SourceIcon";
 import { timeAgo } from "./state";
 import type { InboxAnswer } from "./useInboxActions";
@@ -43,19 +38,39 @@ export const rowLinkProps = (label: string, onOpen: () => void) => ({
   },
 });
 
+/** An icon-only button: its label names it for screen readers, its tooltip says what it does. */
+export function IconAction(props: {
+  readonly label: string;
+  readonly tooltip: string;
+  readonly onClick?: () => void;
+  readonly href?: string;
+  readonly destructive?: boolean;
+  readonly disabled?: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <SharedTooltipTrigger
+      label={props.tooltip}
+      render={
+        <Button
+          size="icon-sm"
+          variant={props.destructive ? "ghost-destructive" : "ghost-muted"}
+          aria-label={props.label}
+          disabled={props.disabled}
+          onClick={props.onClick}
+          {...(props.href === undefined
+            ? {}
+            : { render: <a href={props.href} target="_blank" rel="noreferrer" /> })}
+        />
+      }
+    >
+      {props.children}
+    </SharedTooltipTrigger>
+  );
+}
+
 export const ROW_LINK_CLASS =
   "cursor-pointer bg-background outline-none hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
-
-/** The Claude Desktop session behind an item, opened in Claude Desktop. */
-const claudeSessionOpener = (item: HeliosInboxItem) => {
-  const url = item.source === "claude" ? heliosClaudeSessionUrl(item.externalId) : null;
-  return url === null
-    ? null
-    : () =>
-        void readLocalApi()
-          ?.shell.openExternal(url)
-          .catch(() => undefined);
-};
 
 export function Notice({ children, tone }: { children: ReactNode; tone?: "error" }) {
   return (
@@ -138,15 +153,26 @@ export function GoButton(props: {
     setBusy(false);
   };
   return (
-    <Button
-      size={props.size ?? "sm"}
-      variant={armed ? "destructive-outline" : props.size === "default" ? "default" : "outline"}
-      disabled={busy}
-      onBlur={() => setArmed(false)}
-      onClick={() => void go()}
+    <SharedTooltipTrigger
+      label={
+        armed
+          ? gt("Risky: click again to go ahead")
+          : props.risk === "high"
+            ? gt("Go: do the suggested step. Risky, so it asks twice")
+            : gt("Go: do the suggested step")
+      }
+      render={
+        <Button
+          size={props.size ?? "sm"}
+          variant={armed ? "destructive-outline" : props.size === "default" ? "default" : "outline"}
+          disabled={busy}
+          onBlur={() => setArmed(false)}
+          onClick={() => void go()}
+        />
+      }
     >
       {armed ? gt("Confirm Go") : gt("Go", { $context: "button: do the suggested step" })}
-    </Button>
+    </SharedTooltipTrigger>
   );
 }
 
@@ -205,6 +231,8 @@ export function InboxItemRow(props: {
   readonly item: HeliosInboxItem;
   readonly onState: (item: HeliosInboxItem, state: HeliosInboxState) => void;
   readonly onAnswer: (item: HeliosInboxItem, answer: InboxAnswer) => Promise<boolean>;
+  /** Set where the item stands for a thread: clicking the row opens it. */
+  readonly onOpen?: (item: HeliosInboxItem) => void;
 }) {
   const gt = useGT();
   const [replying, setReplying] = useState(false);
@@ -215,13 +243,14 @@ export function InboxItemRow(props: {
     await props.onAnswer(item, { thread: true });
     setStarting(false);
   };
-  const openSession = claudeSessionOpener(item);
+  const onOpen = props.onOpen;
+  const openRow = onOpen === undefined ? null : () => onOpen(item);
   return (
     <div
-      {...(openSession === null ? {} : rowLinkProps(item.title, openSession))}
+      {...(openRow === null ? {} : rowLinkProps(item.title, openRow))}
       className={cn(
         "flex items-start gap-3 bg-background py-2.5 pr-3 pl-5",
-        openSession !== null && ROW_LINK_CLASS,
+        openRow !== null && ROW_LINK_CLASS,
       )}
     >
       <SourceIcon source={item.source} className="mt-0.5" />
@@ -252,64 +281,59 @@ export function InboxItemRow(props: {
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
         <GoButton risk={item.risk} onGo={() => props.onAnswer(item, { go: true })} />
-        <Button
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label={gt("Reply")}
+        <IconAction
+          label={gt("Reply")}
+          tooltip={gt("Reply: tell Helios what to do with this")}
           onClick={() => setReplying((value) => !value)}
         >
           <MessageSquareReplyIcon />
-        </Button>
+        </IconAction>
         {item.source === "claude" ? null : (
-          <Button
-            size="icon-sm"
-            variant="ghost-muted"
+          <IconAction
+            label={gt("Start a thread")}
+            tooltip={gt("Start a thread to work on this")}
             disabled={starting}
-            aria-label={gt("Start a thread")}
             onClick={() => void startThread()}
           >
             <MessageSquarePlusIcon />
-          </Button>
+          </IconAction>
         )}
         {item.url === null ? (
           // Holds the link's place so Go lines up on every row.
           <span aria-hidden className="size-8 sm:size-7" />
         ) : (
-          <Button
-            size="icon-sm"
-            variant="ghost-muted"
-            aria-label={gt("Open at the source")}
-            render={<a href={item.url} target="_blank" rel="noreferrer" />}
+          <IconAction
+            label={gt("Open at the source")}
+            tooltip={gt("Open where it came from, in the browser")}
+            href={item.url}
           >
             <ExternalLinkIcon />
-          </Button>
+          </IconAction>
         )}
         {item.state === "later" ? null : (
-          <Button
-            size="icon-sm"
-            variant="ghost-muted"
-            aria-label={gt("Later")}
+          <IconAction
+            label={gt("Later")}
+            tooltip={gt("Later: hide until tomorrow morning")}
             onClick={() => props.onState(item, "later")}
           >
             <ClockIcon />
-          </Button>
+          </IconAction>
         )}
-        <Button
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label={gt("Done")}
+        <IconAction
+          label={gt("Done")}
+          tooltip={gt("Done: you handled it")}
           onClick={() => props.onState(item, "done")}
         >
           <CheckIcon />
-        </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost-destructive"
-          aria-label={gt("Dismiss")}
+        </IconAction>
+        <IconAction
+          label={gt("Dismiss")}
+          tooltip={gt("Dismiss: nothing for you to do")}
+          destructive
           onClick={() => props.onState(item, "dismissed")}
         >
           <XIcon />
-        </Button>
+        </IconAction>
       </div>
     </div>
   );

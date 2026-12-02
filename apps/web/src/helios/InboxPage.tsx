@@ -54,7 +54,7 @@ const VIEW_KEY = "helios:inbox-view";
 const MANUAL_SCAN_PROMPT =
   "Run the Helios inbox scan in CLAUDE.md. Manual run: Serge pressed Scan now, so skip the off-hours rule.";
 
-/** Claude Desktop threads waiting on the user live under Threads, not here. */
+/** Threads waiting on the user live under Threads, not here. */
 export const isInboxItem = (item: HeliosInboxItem) => item.source !== "claude";
 
 function readView(): "list" | "cards" {

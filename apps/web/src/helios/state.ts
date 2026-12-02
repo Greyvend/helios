@@ -25,6 +25,11 @@ export const heliosInboxUpdate = createEnvironmentRpcCommand(connectionAtomRunti
   tag: WS_METHODS.heliosInboxUpdate,
 });
 
+export const heliosInboxOpen = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:helios:inbox-open",
+  tag: WS_METHODS.heliosInboxOpen,
+});
+
 export const heliosAppUpdateApply = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:helios:app-update-apply",
   tag: WS_METHODS.heliosAppUpdateApply,
@@ -52,6 +57,10 @@ export const isSystemThread = (thread: EnvironmentThreadShell) =>
  */
 export const withoutHeliosThreads = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
   threads.filter((thread) => !isSystemThread(thread) && !isOrchestrator(thread));
+
+/** Once Helios has its orchestrator, threads are listed on the Threads view, not in the sidebar. */
+export const listsThreadsOnItsOwnView = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
+  pickOrchestrator(threads) !== null;
 
 const RISK_TAG_PREFIX = "risk:";
 
