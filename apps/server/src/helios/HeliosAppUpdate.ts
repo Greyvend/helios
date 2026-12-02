@@ -3,6 +3,7 @@
 // `vp run helios:rebuild` stages a new Helios.app and `ready.json` in `<T3 home>/updates`. The
 // desktop app's server reports it, and on Restart hands the swap to a shell that outlives the app.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeOS from "node:os";
 
 import {
   HeliosAppUpdate,
@@ -99,6 +100,8 @@ export const make = Effect.gen(function* () {
           {
             detached: true,
             stdio: "ignore",
+            // `open` hands its environment to the app; ELECTRON_RUN_AS_NODE would start it as Node.
+            env: { HOME: NodeOS.homedir(), PATH: "/usr/bin:/bin:/usr/sbin:/sbin" },
           },
         ).unref();
         setTimeout(() => process.kill(appPid, "SIGTERM"), 300);
