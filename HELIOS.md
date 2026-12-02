@@ -16,16 +16,16 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 ## What Helios adds
 
-| Area      | What it does                                                                                                                                                                                                                                         |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home      | The orchestrator: one chat, the main window, not listed among other threads. It reads the inbox, starts and messages other threads, runs the daily check-in, and reports; the work happens in separate threads you can open and take over.           |
-| Inbox     | Every 5 minutes: what Slack, the Linear inbox and Gmail need from you, filtered to things you must act on. List by default with the refresh time; card stack behind a switch. Any item can become a thread.                                          |
-| Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, Claude Desktop threads waiting on you, and the rest grouped by status, project or custom group. Every row has Go and Reply. |
-| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                      |
-| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                          |
-| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                              |
-| Autopilot | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                                            |
-| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                   |
+| Area      | What it does                                                                                                                                                                                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home      | The orchestrator: one chat, the main window, not listed among other threads. It reads the inbox, starts and messages other threads, runs the daily check-in, and reports; the work happens in separate threads you can open and take over.                                                                                                                    |
+| Inbox     | Every 5 minutes: what Slack, the Linear inbox and Gmail need from you, filtered to things you must act on. List by default with the refresh time; card stack behind a switch. Any item can become a thread.                                                                                                                                                   |
+| Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle, Settled), project or custom group. Clicking a row opens the thread in Helios; every row has Go and Reply. The sidebar lists no threads. |
+| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                               |
+| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                                                                                   |
+| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                                                                       |
+| Autopilot | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                                                                                                                                                     |
+| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                                                                            |
 
 ## Where it lives
 
@@ -44,11 +44,12 @@ Agents get six extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helio
 (`group:<name>`, `risk:<low|medium|high>`, `helios:system`, `helios:orchestrator`).
 
 The inbox is one list of Slack, Linear and Gmail items, ranked by tier then recency; dragging an
-item keeps its place on that device. Claude Desktop threads waiting on you share its table (source
-`claude`) but show under Threads. **Go**, **Reply** and **Start a thread** on an item go to the
+item keeps its place on that device. Sessions in Claude Desktop waiting on you share its table
+(source `claude`) but show under Threads, never named after that app. Opening one copies its
+transcript into a Helios thread once (`HeliosThreadOpener`) and links the item to it. **Go**, **Reply** and **Start a thread** on an item go to the
 orchestrator, which routes them by the rules in `~/work-os/helios/CLAUDE.md`; on a Helios thread
 they act directly (Go approves its pending request). The scan rates each decision's risk: items
-carry `risk`, Helios threads get a `risk:` tag. Claude Desktop threads are found by
+carry `risk`, Helios threads get a `risk:` tag. Those sessions are found by
 `~/work-os/helios/scripts/threads.py`, which reuses the Work OS orchestrator's `tick.py`.
 
 MCP sign-in works after the reporting session has ended: `HeliosSignInHelper` starts one cheap turn
