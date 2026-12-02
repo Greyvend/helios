@@ -423,8 +423,23 @@ function ThreadRow(props: {
   const pr = thread.linkedPullRequest ?? thread.branchPullRequest ?? null;
   const group = threadGroup(thread);
   const latest = thread.source.latestVisibleMessage;
+  // Controls inside the row (reply box, action buttons) keep their own clicks and keys.
+  const fromControl = (target: EventTarget) =>
+    target instanceof Element && target.closest("button, a, input, textarea, [data-row-control]");
   return (
-    <div className="group/row flex items-start gap-3 bg-background py-2.5 pr-3 pl-4">
+    <div
+      role="link"
+      tabIndex={0}
+      aria-label={thread.title}
+      onClick={(event) => {
+        if (fromControl(event.target) || window.getSelection()?.toString()) return;
+        props.onOpen();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" && event.target === event.currentTarget) props.onOpen();
+      }}
+      className="group/row flex cursor-pointer items-start gap-3 bg-background py-2.5 pr-3 pl-4 outline-none hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
       <span
         className={cn(
           "mt-1.5 size-2 shrink-0 rounded-full",
@@ -433,13 +448,7 @@ function ThreadRow(props: {
       />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={props.onOpen}
-            className="min-w-0 cursor-pointer truncate text-left text-sm hover:underline"
-          >
-            {thread.title}
-          </button>
+          <span className="min-w-0 truncate text-sm">{thread.title}</span>
           {risk === null ? null : <RiskBadge risk={risk} />}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
@@ -457,10 +466,12 @@ function ThreadRow(props: {
           <p className="mt-1 line-clamp-2 text-muted-foreground text-xs">{latest.text}</p>
         )}
         {replying ? (
-          <ReplyBox
-            onSend={(text) => props.onAnswer({ text })}
-            onClose={() => setReplying(false)}
-          />
+          <div data-row-control className="cursor-auto">
+            <ReplyBox
+              onSend={(text) => props.onAnswer({ text })}
+              onClose={() => setReplying(false)}
+            />
+          </div>
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
