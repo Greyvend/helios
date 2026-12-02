@@ -1,11 +1,11 @@
 #!/bin/sh
-# Builds Helios.app from this checkout and stages it in ~/.helios/updates. A running Helios shows
+# Builds Helios.app from this checkout and stages it in ~/.helios2/updates. A running Helios shows
 # a Restart toast and installs it on click; with Helios closed, it installs it right away.
-# Usage: vp run helios:rebuild    (HELIOS_HOME overrides ~/.helios)
+# Usage: vp run helios:rebuild    (HELIOS_HOME overrides ~/.helios2)
 set -eu
 cd "$(dirname "$0")/.."
 
-home="${HELIOS_HOME:-$HOME/.helios}"
+home="${HELIOS_HOME:-$HOME/.helios2}"
 updates="$home/updates"
 out="$home/build"
 app_path=/Applications/Helios.app

@@ -61,12 +61,12 @@ Helios runs as `/Applications/Helios.app`, built from this checkout. To change i
 1. Edit here and run the checks below for what you touched.
 2. Commit to `main` and `git push origin main`. Never push to `upstream`.
 3. Run `vp run helios:rebuild` (in the background: about 5–10 minutes). It builds `Helios.app`
-   and stages it in `~/.helios/updates`. The running app shows a **Restart** toast in the corner
+   and stages it in `~/.helios2/updates`. The running app shows a **Restart** toast in the corner
    and a **Restart to update** row in the sidebar; Serge clicks it when he is ready. With Helios
    closed, the script installs the build directly.
 
-Restarting quits the app, moves the old bundle to `~/.helios/updates/previous.app` (move it back
-to roll back) and opens the new one. The desktop app keeps its data in `~/.helios`, never `~/.t3`.
+Restarting quits the app, moves the old bundle to `~/.helios2/updates/previous.app` (move it back
+to roll back) and opens the new one. The desktop app keeps its data in `~/.helios2` (`~/.helios` is Helios 1 and links into `~/.t3`), never `~/.t3`.
 
 ## Run it in development
 
@@ -97,7 +97,7 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 `_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
 (brand mark), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
-`DesktopStatePaths.ts` (`~/.helios` home), `package.json` (`helios:rebuild`).
+`DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`).
 
 Verify with `effect-tsgo tsrs --noEmit` run in each package: `vp run typecheck` caches results and
 can report a stale pass.

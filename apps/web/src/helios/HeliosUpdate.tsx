@@ -11,7 +11,7 @@ import { heliosAppUpdateApply } from "./state";
 // One toast per build, however often the nav remounts; the sidebar row stays as the way back.
 let toastedCommit: string | null = null;
 
-/** A rebuilt Helios waits in `~/.helios/updates`: a corner toast and a sidebar row offer the restart. */
+/** A rebuilt Helios waits in `~/.helios2/updates`: a corner toast and a sidebar row offer the restart. */
 export function HeliosUpdateRow(props: {
   readonly environmentId: EnvironmentId;
   readonly update: HeliosAppUpdate;
