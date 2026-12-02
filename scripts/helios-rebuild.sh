@@ -14,6 +14,21 @@ commit=$(git rev-parse --short=12 HEAD)
 [ -n "$(git status --porcelain)" ] && commit="$commit-dirty"
 subject=$(git log -1 --format=%s)
 
+# Agents' shells carry other PATHs: use the repo's Node, corepack's pnpm and Homebrew's cargo.
+node_version=$(sed -n 's/.*"node": "\([0-9.]*\)".*/\1/p' package.json | head -1)
+node_bin="$HOME/.volta/tools/image/node/$node_version/bin"
+[ -d "$node_bin" ] && PATH="$node_bin:$PATH"
+PATH="$PWD/node_modules/.bin:$PATH:/opt/homebrew/bin:$HOME/.cargo/bin"
+# Node 26 ships no corepack; run the repo's pnpm from corepack's cache, filling it on first use.
+pnpm_version=$(sed -n 's/.*"packageManager": "pnpm@\([0-9.]*\)".*/\1/p' package.json)
+pnpm_js="$HOME/.cache/node/corepack/v1/pnpm/$pnpm_version/bin/pnpm.mjs"
+[ -f "$pnpm_js" ] || npx --yes corepack "pnpm@$pnpm_version" --version >/dev/null
+mkdir -p "$home/bin"
+printf '#!/bin/sh\nexec node "%s" "$@"\n' "$pnpm_js" >"$home/bin/pnpm"
+chmod +x "$home/bin/pnpm"
+PATH="$home/bin:$PATH"
+export PATH
+
 echo "helios-rebuild: building $commit ($subject)"
 rm -rf "$out"
 node scripts/build-desktop-artifact.ts --platform mac --target dir --arch "$arch" --output-dir "$out"
