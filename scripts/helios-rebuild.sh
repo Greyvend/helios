@@ -1,7 +1,9 @@
 #!/bin/sh
-# Builds Helios.app from this checkout and stages it in ~/.helios2/updates. A running Helios shows
-# a Restart toast and installs it on click; with Helios closed, it installs it right away.
-# Usage: vp run helios:rebuild    (HELIOS_HOME overrides ~/.helios2)
+# Builds Helios.app from this checkout and stages it in ~/.helios2/updates. Helios shows a Restart
+# toast (now, or when it next opens) and installs the build on click.
+# Usage: vp run helios:rebuild [--install]    (HELIOS_HOME overrides ~/.helios2)
+#   --install puts the build in /Applications right away. Only with Helios quit: a running app
+#   must not have its bundle replaced, and agents' shells cannot always see whether it runs.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -45,12 +47,12 @@ require("fs").writeFileSync(file, JSON.stringify({ commit, subject, builtAt: new
 # The app watches for ready.json; renaming it in place makes it appear complete.
 mv "$updates/ready.json.tmp" "$updates/ready.json"
 
-if pgrep -x Helios >/dev/null 2>&1; then
+if [ "${1:-}" != "--install" ]; then
   echo "helios-rebuild: staged $commit. Helios shows a Restart toast; click it to apply."
 else
   rm -rf "$updates/previous.app"
   [ -d "$app_path" ] && mv "$app_path" "$updates/previous.app"
   mv "$updates/Helios.app" "$app_path"
   mv -f "$updates/ready.json" "$updates/installed.json"
-  echo "helios-rebuild: installed $commit at $app_path (Helios was not running)."
+  echo "helios-rebuild: installed $commit at $app_path."
 fi

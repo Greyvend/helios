@@ -62,8 +62,8 @@ Helios runs as `/Applications/Helios.app`, built from this checkout. To change i
 2. Commit to `main` and `git push origin main`. Never push to `upstream`.
 3. Run `vp run helios:rebuild` (in the background: about 5–10 minutes). It builds `Helios.app`
    and stages it in `~/.helios2/updates`. The running app shows a **Restart** toast in the corner
-   and a **Restart to update** row in the sidebar; Serge clicks it when he is ready. With Helios
-   closed, the script installs the build directly.
+   and a **Restart to update** row in the sidebar (or both appear when Helios next opens); Serge
+   clicks it when he is ready. Never install a build any other way while Helios runs.
 
 Restarting quits the app, moves the old bundle to `~/.helios2/updates/previous.app` (move it back
 to roll back) and opens the new one. The desktop app keeps its data in `~/.helios2` (`~/.helios` is Helios 1 and links into `~/.t3`), never `~/.t3`.
