@@ -21,7 +21,7 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
-import { HeliosHomeRedirect } from "../helios/HeliosHomeFrame";
+import { HeliosHomeRedirect } from "../helios/HeliosHomeRedirect";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();

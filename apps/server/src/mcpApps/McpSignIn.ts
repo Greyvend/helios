@@ -13,6 +13,7 @@ import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
+import * as HeliosSignInHelper from "../helios/HeliosSignInHelper.ts";
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 
@@ -49,11 +50,17 @@ const make = Effect.gen(function* () {
     const providerThread = projection.providerThreads.find(
       (candidate) => candidate.id === input.providerThreadId,
     );
-    if (providerThread?.providerSessionId == null) return yield* stopped(input.server);
+    // Helios: with the reporting session gone, sign in through a helper session instead.
+    const heliosHelper = yield* Effect.serviceOption(HeliosSignInHelper.HeliosSignInHelper);
+    const withoutLiveSession = Option.match(heliosHelper, {
+      onNone: () => Effect.fail(stopped(input.server)),
+      onSome: (helper) => helper.liveSession(input.threadId, input.server),
+    });
+    if (providerThread?.providerSessionId == null) return yield* withoutLiveSession;
     const runtime = Option.getOrUndefined(
       yield* providerSessions.get(providerThread.providerSessionId),
     );
-    if (runtime === undefined) return yield* stopped(input.server);
+    if (runtime === undefined) return yield* withoutLiveSession;
     if (runtime.mcpSignIn === undefined) {
       return yield* fail(input.server, "This agent can't sign MCP servers in from T3 Code.");
     }

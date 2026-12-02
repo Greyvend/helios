@@ -1,6 +1,6 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { CalendarClockIcon, InboxIcon, LayoutGridIcon, SunIcon } from "lucide-react";
+import { CalendarClockIcon, InboxIcon, ListTodoIcon, SunIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
@@ -11,6 +11,8 @@ import { useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
+import { HeliosUpdateRow } from "./HeliosUpdate";
+import { isInboxItem } from "./InboxPage";
 import {
   heliosInboxLive,
   isLiveThread,
@@ -69,7 +71,10 @@ export function HeliosNav() {
       !isOrchestrator(thread) &&
       needsUser(thread),
   ).length;
-  const openItems = inbox.data?.items.filter((item) => item.state === "open").length ?? 0;
+  const open = inbox.data?.items.filter((item) => item.state === "open") ?? [];
+  const openItems = open.filter(isInboxItem).length;
+  const desktopWaiting = open.length - openItems;
+  const appUpdate = inbox.data?.appUpdate ?? null;
   const orchestratorPath =
     orchestrator === null ? null : `/${orchestrator.environmentId}/${orchestrator.id}`;
 
@@ -107,13 +112,14 @@ export function HeliosNav() {
           icon={<InboxIcon />}
           label={gt("Inbox")}
           to={<Link to="/inbox" />}
-          trailing={<Count value={openItems + waiting} tone="attention" />}
+          trailing={<Count value={openItems} tone="attention" />}
         />
         <NavRow
-          active={pathname === "/chats"}
-          icon={<LayoutGridIcon />}
-          label={gt("Chats")}
-          to={<Link to="/chats" />}
+          active={pathname === "/threads"}
+          icon={<ListTodoIcon />}
+          label={gt("Threads")}
+          to={<Link to="/threads" />}
+          trailing={<Count value={waiting + desktopWaiting} tone="attention" />}
         />
         <NavRow
           active={pathname === "/schedules"}
@@ -127,6 +133,9 @@ export function HeliosNav() {
           label={gt("Pull requests")}
           to={<Link to="/pull-requests" search={readPullRequestListPreferences()} />}
         />
+        {environmentId === null || appUpdate === null ? null : (
+          <HeliosUpdateRow environmentId={environmentId} update={appUpdate} />
+        )}
       </SidebarMenu>
     </div>
   );

@@ -1,5 +1,10 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { CommandId, ORCHESTRATION_V2_WS_METHODS, WS_METHODS } from "@t3tools/contracts";
+import {
+  CommandId,
+  type HeliosRisk,
+  ORCHESTRATION_V2_WS_METHODS,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import {
   createEnvironmentRpcCommand,
   createEnvironmentRpcSubscriptionAtomFamily,
@@ -18,6 +23,11 @@ export const heliosInboxLive = createEnvironmentRpcSubscriptionAtomFamily(connec
 export const heliosInboxUpdate = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:helios:inbox-update",
   tag: WS_METHODS.heliosInboxUpdate,
+});
+
+export const heliosAppUpdateApply = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:helios:app-update-apply",
+  tag: WS_METHODS.heliosAppUpdateApply,
 });
 
 /** The one thread Helios treats as the orchestrator. The orchestrator tags itself on first run. */
@@ -42,6 +52,28 @@ export const isSystemThread = (thread: EnvironmentThreadShell) =>
  */
 export const withoutHeliosThreads = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
   threads.filter((thread) => !isSystemThread(thread) && !isOrchestrator(thread));
+
+const RISK_TAG_PREFIX = "risk:";
+
+/** The inbox scan tags a thread `risk:<level>` while its decision waits on the user. */
+export const threadRisk = (thread: EnvironmentThreadShell): HeliosRisk | null => {
+  const level = threadTags(thread)
+    .find((tag) => tag.startsWith(RISK_TAG_PREFIX))
+    ?.slice(RISK_TAG_PREFIX.length);
+  return level === "low" || level === "medium" || level === "high" ? level : null;
+};
+
+/** Background work: running on its own, nothing asked of the user. */
+export const isWorking = (thread: EnvironmentThreadShell) =>
+  thread.runtime?.status === "running" || thread.runtime?.status === "waiting";
+
+export const isSettled = (thread: EnvironmentThreadShell) =>
+  thread.settledOverride === "settled" ||
+  (thread.settledAt !== null && thread.settledOverride !== "active");
+
+/** The user's local day, as the check-in stores it. */
+export const localDay = (at = new Date()) =>
+  `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
 
 export const threadGroup = (thread: EnvironmentThreadShell): string | null => {
   const tag = threadTags(thread).find((value) => value.startsWith(GROUP_TAG_PREFIX));
@@ -91,3 +123,28 @@ export function timeAgo(iso: string | null | undefined, now = Date.now()): strin
 
 export const clockTime = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
+const ORDER_KEY = "helios:inbox-order";
+
+/** Lower sorts first: tier, then newest. A dragged entry keeps the score its drop gave it. */
+export const urgencyScore = (tier: number, at: string) => tier * 1e13 - (Date.parse(at) || 0);
+
+export function readInboxOrder(): Record<string, number> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(ORDER_KEY) ?? "{}");
+    return raw !== null && typeof raw === "object" ? (raw as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Saves the dragged entry's score, dropping keys for entries that are gone. */
+export function writeInboxOrder(order: Record<string, number>, liveKeys: ReadonlySet<string>) {
+  const kept = Object.fromEntries(Object.entries(order).filter(([key]) => liveKeys.has(key)));
+  try {
+    localStorage.setItem(ORDER_KEY, JSON.stringify(kept));
+  } catch {
+    // Storage can be off in private windows; the order still holds for this visit.
+  }
+  return kept;
+}

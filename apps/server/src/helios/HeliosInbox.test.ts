@@ -1,3 +1,4 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import type { HeliosInboxSyncInput } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
@@ -5,6 +6,7 @@ import * as Layer from "effect/Layer";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ServerConfig from "../config.ts";
 import * as HeliosInbox from "./HeliosInbox.ts";
 
 const slack = (externalId: string, at = "2026-12-01T10:00:00Z") => ({
@@ -23,7 +25,11 @@ const scan = (items: HeliosInboxSyncInput["items"], ok = true): HeliosInboxSyncI
   sources: [{ source: "slack", ok }],
 });
 
-const layer = HeliosInbox.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory));
+const layer = HeliosInbox.layer.pipe(
+  Layer.provideMerge(SqlitePersistence.layerMemory),
+  Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "helios-inbox-" })),
+  Layer.provideMerge(NodeServices.layer),
+);
 
 it.layer(layer)("HeliosInbox", (it) => {
   it.effect(
@@ -59,6 +65,29 @@ it.layer(layer)("HeliosInbox", (it) => {
       expect((yield* inbox.snapshot({})).items.find((item) => item.id === "slack:c")?.state).toBe(
         "open",
       );
+    }),
+  );
+
+  it.effect("replaces the day's priorities and serves them with the snapshot", () =>
+    Effect.gen(function* () {
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      const priority = (title: string, status: "todo" | "done") => ({
+        title,
+        why: null,
+        status,
+        threadIds: [],
+        links: [],
+      });
+      yield* inbox.setPriorities({ date: "2026-12-02", items: [priority("Ship CJIS", "todo")] });
+      yield* inbox.setPriorities({
+        date: "2026-12-02",
+        items: [priority("Ship CJIS", "done"), priority("Review #1456", "todo")],
+      });
+      const { priorities } = yield* inbox.snapshot({});
+      expect(priorities?.items.map((item) => `${item.title}:${item.status}`)).toEqual([
+        "Ship CJIS:done",
+        "Review #1456:todo",
+      ]);
     }),
   );
 

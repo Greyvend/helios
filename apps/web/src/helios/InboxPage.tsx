@@ -1,58 +1,61 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { HeliosInboxItem, HeliosInboxSource, HeliosInboxState } from "@t3tools/contracts";
-import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import type { HeliosInboxItem, HeliosInboxState } from "@t3tools/contracts";
+import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
   CheckIcon,
-  ChevronRightIcon,
   ClockIcon,
   ExternalLinkIcon,
+  GripVerticalIcon,
+  MessageSquarePlusIcon,
+  MessageSquareReplyIcon,
   RefreshCwIcon,
-  XIcon,
 } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { isElectron } from "~/env";
-import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { cn } from "~/lib/utils";
-import { useQuietThreadShells } from "~/state/entities";
-import { usePrimaryEnvironmentId } from "~/state/environments";
-import { useEnvironmentQuery } from "~/state/query";
-import { serverEnvironment } from "~/state/server";
-import { useAtomCommand } from "~/state/use-atom-command";
-import { buildThreadRouteParams } from "~/threadRoutes";
 import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
+import { isElectron } from "~/env";
+import { cn } from "~/lib/utils";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { useQuietThreadShell } from "~/state/entities";
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironmentQuery } from "~/state/query";
+import { serverEnvironment } from "~/state/server";
+import { useAtomCommand } from "~/state/use-atom-command";
 import {
-  clockTime,
-  heliosInboxLive,
-  heliosInboxUpdate,
-  isLiveThread,
-  isOrchestrator,
-  isSystemThread,
-  needsUser,
-  timeAgo,
-} from "./state";
+  GoButton,
+  InboxItemRow,
+  itemMeta,
+  Notice,
+  ReplyBox,
+  RiskBadge,
+  Section,
+} from "./ListParts";
+import { SourceIcon, sourceLabel } from "./SourceIcon";
+import { clockTime, heliosInboxLive, readInboxOrder, urgencyScore, writeInboxOrder } from "./state";
+import { type InboxAnswer, useInboxActions } from "./useInboxActions";
 
 /** The scheduled task the orchestrator creates to fill the inbox. */
 export const INBOX_SCAN_TASK_TITLE = "Helios inbox scan";
 const VIEW_KEY = "helios:inbox-view";
+const MANUAL_SCAN_PROMPT =
+  "Run the Helios inbox scan in CLAUDE.md. Manual run: Serge pressed Scan now, so skip the off-hours rule.";
 
-type Entry =
-  | { readonly kind: "item"; readonly key: string; readonly item: HeliosInboxItem }
-  | { readonly kind: "thread"; readonly key: string; readonly thread: EnvironmentThreadShell };
-
-const SOURCE_LABEL: Record<HeliosInboxSource, string> = {
-  slack: "Slack",
-  linear: "Linear",
-  gmail: "Gmail",
-  github: "GitHub",
-  other: "Other",
-};
-
-const TIER_DOT = ["bg-destructive", "bg-warning", "bg-info", "bg-muted-foreground/40"] as const;
+/** Claude Desktop threads waiting on the user live under Threads, not here. */
+export const isInboxItem = (item: HeliosInboxItem) => item.source !== "claude";
 
 function readView(): "list" | "cards" {
   try {
@@ -62,16 +65,8 @@ function readView(): "list" | "cards" {
   }
 }
 
-function tomorrowMorning() {
-  const at = new Date();
-  at.setDate(at.getDate() + 1);
-  at.setHours(9, 0, 0, 0);
-  return at.toISOString();
-}
-
 export function InboxPage() {
   const gt = useGT();
-  const navigate = useNavigate();
   const environmentId = usePrimaryEnvironmentId();
   const inbox = useEnvironmentQuery(
     environmentId === null ? null : heliosInboxLive({ environmentId, input: {} }),
@@ -81,38 +76,29 @@ export function InboxPage() {
       ? null
       : serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
   );
-  const update = useAtomCommand(heliosInboxUpdate, { label: "helios inbox update" });
   const runNow = useAtomCommand(serverEnvironment.runScheduledTaskNow, {
     label: "helios inbox scan now",
   });
-  const threads = useQuietThreadShells();
+  const actions = useInboxActions();
   const [view, setView] = useState(readView);
   const [cardIndex, setCardIndex] = useState(0);
   const [scanning, setScanning] = useState(false);
+  const [order, setOrder] = useState(readInboxOrder);
 
-  const items = inbox.data?.items ?? [];
+  const items = (inbox.data?.items ?? []).filter(isInboxItem);
   const lastScan = inbox.data?.lastScan ?? null;
-  const open = items.filter((item) => item.state === "open");
   const later = items.filter((item) => item.state === "later");
-  const conversations = open.filter((item) => item.source !== "gmail");
-  const email = open.filter((item) => item.source === "gmail");
-  const waitingThreads = threads
-    .filter(
-      (thread) =>
-        isLiveThread(thread) &&
-        !isSystemThread(thread) &&
-        !isOrchestrator(thread) &&
-        needsUser(thread),
-    )
-    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const scanTask = tasks.data?.tasks.find((task) => task.title === INBOX_SCAN_TASK_TITLE) ?? null;
+  const scanThread = useQuietThreadShell(
+    environmentId === null || scanTask?.threadId == null
+      ? null
+      : { environmentId, threadId: scanTask.threadId },
+  );
   const failedSources = lastScan?.sources.filter((source) => !source.ok) ?? [];
-
-  const entries: ReadonlyArray<Entry> = [
-    ...conversations.map((item) => ({ kind: "item" as const, key: item.id, item })),
-    ...email.map((item) => ({ kind: "item" as const, key: item.id, item })),
-    ...waitingThreads.map((thread) => ({ kind: "thread" as const, key: thread.id, thread })),
-  ];
+  const scoreOf = (item: HeliosInboxItem) => order[item.id] ?? urgencyScore(item.tier, item.at);
+  const open = items
+    .filter((item) => item.state === "open")
+    .toSorted((a, b) => scoreOf(a) - scoreOf(b));
 
   const changeView = (next: "list" | "cards") => {
     setView(next);
@@ -124,28 +110,33 @@ export function InboxPage() {
     }
   };
 
-  const setState = (item: HeliosInboxItem, state: HeliosInboxState) => {
-    if (environmentId === null) return;
-    void update({
-      environmentId,
-      input: {
-        ids: [item.id],
-        state,
-        ...(state === "later" ? { snoozedUntil: tomorrowMorning() } : {}),
-      },
-    });
+  const onDragEnd = (event: DragEndEvent) => {
+    const from = open.findIndex((item) => item.id === event.active.id);
+    const to = open.findIndex((item) => item.id === event.over?.id);
+    const moved = open[from];
+    if (moved === undefined || to < 0 || from === to) return;
+    const rest = open.filter((_, index) => index !== from);
+    const before = rest[to - 1];
+    const after = rest[to];
+    const score =
+      before === undefined
+        ? after === undefined
+          ? 0
+          : scoreOf(after) - 1
+        : after === undefined
+          ? scoreOf(before) + 1
+          : (scoreOf(before) + scoreOf(after)) / 2;
+    setOrder(
+      writeInboxOrder({ ...order, [moved.id]: score }, new Set(open.map((item) => item.id))),
+    );
   };
-
-  const openThread = (thread: EnvironmentThreadShell) =>
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams({ environmentId: thread.environmentId, threadId: thread.id }),
-    });
 
   const scanNow = async () => {
     if (environmentId === null || scanTask === null) return;
     setScanning(true);
-    await runNow({ environmentId, input: { id: scanTask.id } });
+    // A manual scan goes to the scan's own thread so it can skip the off-hours rule.
+    if (scanThread !== null) await actions.sendTo(scanThread, MANUAL_SCAN_PROMPT);
+    else await runNow({ environmentId, input: { id: scanTask.id } });
     setScanning(false);
   };
 
@@ -158,18 +149,17 @@ export function InboxPage() {
             ? gt("Never refreshed")
             : gt("Refreshed {time}", { time: clockTime(lastScan.at) })}
         </span>
-        <div className="flex items-center gap-1.5">
-          {lastScan?.sources.map((source) => (
-            <span
-              key={source.source}
-              className="inline-flex items-center gap-1 text-muted-foreground text-xs"
-            >
+        <div className="flex items-center gap-2">
+          {lastScan?.sources
+            .filter((source) => source.source !== "claude")
+            .map((source) => (
               <span
-                className={cn("size-1.5 rounded-full", source.ok ? "bg-success" : "bg-destructive")}
-              />
-              {SOURCE_LABEL[source.source]}
-            </span>
-          ))}
+                key={source.source}
+                className={cn("inline-flex items-center", !source.ok && "opacity-40 grayscale")}
+              >
+                <SourceIcon source={source.source} className="size-3.5" />
+              </span>
+            ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
           {scanTask === null ? null : (
@@ -211,47 +201,49 @@ export function InboxPage() {
               {failedSources
                 .map((source) =>
                   gt("{source} was not read: {error}", {
-                    source: SOURCE_LABEL[source.source],
+                    source: sourceLabel(source.source),
                     error: source.error ?? gt("unknown error"),
                   }),
                 )
                 .join(" · ")}
             </Notice>
           )}
+          {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
 
           {view === "cards" ? (
             <CardStack
-              entries={entries}
-              index={Math.min(cardIndex, Math.max(entries.length - 1, 0))}
+              items={open}
+              index={Math.min(cardIndex, Math.max(open.length - 1, 0))}
               onIndex={setCardIndex}
-              onState={setState}
-              onOpenThread={openThread}
+              onState={actions.setItemState}
+              onAnswer={actions.answerItem}
             />
           ) : (
             <>
-              <Section title={gt("Slack and Linear")} count={conversations.length}>
-                {conversations.map((item) => (
-                  <ItemRow key={item.id} item={item} onState={setState} />
-                ))}
-              </Section>
-              <Section title={gt("Email")} count={email.length}>
-                {email.map((item) => (
-                  <ItemRow key={item.id} item={item} onState={setState} />
-                ))}
-              </Section>
-              <Section title={gt("Threads waiting on you")} count={waitingThreads.length}>
-                {waitingThreads.map((thread) => (
-                  <ThreadRow key={thread.id} thread={thread} onOpen={() => openThread(thread)} />
-                ))}
-              </Section>
-              {later.length === 0 ? null : (
-                <Section title={gt("Later")} count={later.length} muted>
-                  {later.map((item) => (
-                    <ItemRow key={item.id} item={item} onState={setState} />
+              <Section title={gt("Waiting on you")} count={open.length}>
+                <SortableList ids={open.map((item) => item.id)} onDragEnd={onDragEnd}>
+                  {open.map((item) => (
+                    <SortableRow key={item.id} id={item.id}>
+                      <InboxItemRow
+                        item={item}
+                        onState={actions.setItemState}
+                        onAnswer={actions.answerItem}
+                      />
+                    </SortableRow>
                   ))}
-                </Section>
-              )}
-              {entries.length === 0 ? (
+                </SortableList>
+              </Section>
+              <Section title={gt("Later")} count={later.length} muted>
+                {later.map((item) => (
+                  <InboxItemRow
+                    key={item.id}
+                    item={item}
+                    onState={actions.setItemState}
+                    onAnswer={actions.answerItem}
+                  />
+                ))}
+              </Section>
+              {open.length === 0 ? (
                 <p className="py-10 text-center text-muted-foreground text-sm">
                   {gt("Nothing waits on you.")}
                 </p>
@@ -264,172 +256,81 @@ export function InboxPage() {
   );
 }
 
-function Notice({ children, tone }: { children: ReactNode; tone?: "error" }) {
-  return (
-    <div
-      className={cn(
-        "rounded-lg border px-3 py-2 text-sm",
-        tone === "error"
-          ? "border-destructive/32 bg-destructive/4 text-destructive-foreground"
-          : "border-border bg-muted/40 text-muted-foreground",
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Section(props: {
-  readonly title: string;
-  readonly count: number;
-  readonly muted?: boolean;
+function SortableList(props: {
+  readonly ids: ReadonlyArray<string>;
+  readonly onDragEnd: (event: DragEndEvent) => void;
   readonly children: ReactNode;
 }) {
-  if (props.count === 0) return null;
+  // A small move before dragging starts keeps clicks on the row's buttons working.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   return (
-    <section className={cn("flex flex-col gap-1", props.muted && "opacity-70")}>
-      <h2 className="flex items-center gap-2 px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        {props.title}
-        <span className="tabular-nums">{props.count}</span>
-      </h2>
-      <div className="flex flex-col divide-y divide-border rounded-lg border">{props.children}</div>
-    </section>
-  );
-}
-
-function ItemActions(props: {
-  readonly item: HeliosInboxItem;
-  readonly onState: (item: HeliosInboxItem, state: HeliosInboxState) => void;
-}) {
-  const gt = useGT();
-  const { item, onState } = props;
-  return (
-    <div className="flex shrink-0 items-center gap-0.5">
-      {item.url === null ? null : (
-        <Button
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label={gt("Open at the source")}
-          render={<a href={item.url} target="_blank" rel="noreferrer" />}
-        >
-          <ExternalLinkIcon />
-        </Button>
-      )}
-      {item.state === "later" ? null : (
-        <Button
-          size="icon-sm"
-          variant="ghost-muted"
-          aria-label={gt("Later")}
-          onClick={() => onState(item, "later")}
-        >
-          <ClockIcon />
-        </Button>
-      )}
-      <Button
-        size="icon-sm"
-        variant="ghost-muted"
-        aria-label={gt("Done")}
-        onClick={() => onState(item, "done")}
-      >
-        <CheckIcon />
-      </Button>
-      <Button
-        size="icon-sm"
-        variant="ghost-destructive"
-        aria-label={gt("Dismiss")}
-        onClick={() => onState(item, "dismissed")}
-      >
-        <XIcon />
-      </Button>
-    </div>
-  );
-}
-
-function ItemRow(props: {
-  readonly item: HeliosInboxItem;
-  readonly onState: (item: HeliosInboxItem, state: HeliosInboxState) => void;
-}) {
-  const { item } = props;
-  return (
-    <div className="group flex items-start gap-3 px-3 py-2.5">
-      <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", TIER_DOT[item.tier])} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm">{item.title}</div>
-        <div className="mt-0.5 flex items-center gap-1.5 text-muted-foreground text-xs">
-          <span>{SOURCE_LABEL[item.source]}</span>
-          {item.who === null ? null : <span className="truncate">· {item.who}</span>}
-          <span>· {timeAgo(item.at)}</span>
-        </div>
-        {item.quote === null ? null : (
-          <p className="mt-1 line-clamp-2 text-muted-foreground text-xs italic">{item.quote}</p>
-        )}
-      </div>
-      <ItemActions item={item} onState={props.onState} />
-    </div>
-  );
-}
-
-function ThreadRow(props: {
-  readonly thread: EnvironmentThreadShell;
-  readonly onOpen: () => void;
-}) {
-  const gt = useGT();
-  const { thread } = props;
-  const reason = thread.hasPendingApprovals
-    ? gt("Needs approval")
-    : thread.hasPendingUserInput
-      ? gt("Asked you a question")
-      : gt("Failed");
-  return (
-    <button
-      type="button"
-      onClick={props.onOpen}
-      className="flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 text-left hover:bg-accent/50"
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      modifiers={[restrictToVerticalAxis]}
+      onDragEnd={props.onDragEnd}
     >
-      <span
-        className={cn(
-          "size-2 shrink-0 rounded-full",
-          thread.latestRun?.status === "failed" ? "bg-destructive" : "bg-warning",
-        )}
-      />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm">{thread.title}</div>
-        <div className="mt-0.5 text-muted-foreground text-xs">
-          {reason} · {timeAgo(thread.updatedAt)}
-        </div>
-      </div>
-      <ChevronRightIcon className="size-4 text-muted-foreground" />
-    </button>
+      <SortableContext items={[...props.ids]} strategy={verticalListSortingStrategy}>
+        {props.children}
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+function SortableRow(props: { readonly id: string; readonly children: ReactNode }) {
+  const gt = useGT();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: props.id,
+  });
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={cn("group/row relative bg-background", isDragging && "z-10 shadow-lg")}
+    >
+      <button
+        type="button"
+        aria-label={gt("Drag to reorder")}
+        className="absolute top-3 left-0.5 z-10 cursor-grab text-muted-foreground opacity-0 group-hover/row:opacity-100 active:cursor-grabbing"
+        {...attributes}
+        {...listeners}
+      >
+        <GripVerticalIcon className="size-3.5" />
+      </button>
+      {props.children}
+    </div>
   );
 }
 
 function CardStack(props: {
-  readonly entries: ReadonlyArray<Entry>;
+  readonly items: ReadonlyArray<HeliosInboxItem>;
   readonly index: number;
   readonly onIndex: (index: number) => void;
   readonly onState: (item: HeliosInboxItem, state: HeliosInboxState) => void;
-  readonly onOpenThread: (thread: EnvironmentThreadShell) => void;
+  readonly onAnswer: (item: HeliosInboxItem, answer: InboxAnswer) => Promise<boolean>;
 }) {
   const gt = useGT();
-  const entry = props.entries[props.index];
-  if (entry === undefined) {
+  const [replying, setReplying] = useState(false);
+  const item = props.items[props.index];
+  if (item === undefined) {
     return (
       <p className="py-16 text-center text-muted-foreground text-sm">
         {gt("Nothing waits on you.")}
       </p>
     );
   }
-  const next = () => props.onIndex((props.index + 1) % props.entries.length);
-  const act = (state: HeliosInboxState) => {
-    if (entry.kind === "item") props.onState(entry.item, state);
-  };
+  const next = () => props.onIndex((props.index + 1) % props.items.length);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (replying) return;
     if (event.key === "j" || event.key === "ArrowRight") next();
     else if (event.key === "k" || event.key === "ArrowLeft")
-      props.onIndex((props.index - 1 + props.entries.length) % props.entries.length);
-    else if (event.key === "d") act("done");
-    else if (event.key === "l") act("later");
-    else if (event.key === "Enter" && entry.kind === "thread") props.onOpenThread(entry.thread);
+      props.onIndex((props.index - 1 + props.items.length) % props.items.length);
+    // A red decision takes a click on Go and its confirm, never a stray key.
+    else if (event.key === "g" && item.risk !== "high") void props.onAnswer(item, { go: true });
+    else if (event.key === "r") setReplying(true);
+    else if (event.key === "t") void props.onAnswer(item, { thread: true });
+    else if (event.key === "d") props.onState(item, "done");
+    else if (event.key === "l") props.onState(item, "later");
     else return;
     event.preventDefault();
   };
@@ -441,60 +342,58 @@ function CardStack(props: {
       onKeyDown={onKeyDown}
     >
       <div className="text-muted-foreground text-xs tabular-nums">
-        {gt("{current} of {total}", { current: props.index + 1, total: props.entries.length })}
+        {gt("{current} of {total}", { current: props.index + 1, total: props.items.length })}
       </div>
       <div className="w-full rounded-xl border bg-card p-6 shadow-sm">
-        {entry.kind === "item" ? (
-          <>
-            <div className="flex items-center gap-2 text-muted-foreground text-xs">
-              <span className={cn("size-2 rounded-full", TIER_DOT[entry.item.tier])} />
-              {SOURCE_LABEL[entry.item.source]}
-              {entry.item.who === null ? null : <span>· {entry.item.who}</span>}
-              <span>· {timeAgo(entry.item.at)}</span>
-            </div>
-            <h2 className="mt-3 text-lg leading-snug">{entry.item.title}</h2>
-            {entry.item.quote === null ? null : (
-              <blockquote className="mt-3 border-l-2 pl-3 text-muted-foreground text-sm">
-                {entry.item.quote}
-              </blockquote>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="text-muted-foreground text-xs">{gt("Thread")}</div>
-            <h2 className="mt-3 text-lg leading-snug">{entry.thread.title}</h2>
-          </>
+        <div className="flex items-center gap-2 text-muted-foreground text-xs">
+          <SourceIcon source={item.source} />
+          <span className="truncate">{itemMeta(item, gt("Urgent"))}</span>
+          {item.risk == null ? null : <RiskBadge risk={item.risk} />}
+        </div>
+        <h2 className="mt-3 text-lg leading-snug">{item.title}</h2>
+        {item.quote === null ? null : (
+          <blockquote className="mt-3 border-l-2 pl-3 text-muted-foreground text-sm">
+            {item.quote}
+          </blockquote>
         )}
+        {replying ? (
+          <ReplyBox
+            onSend={(text) => props.onAnswer(item, { text })}
+            onClose={() => setReplying(false)}
+          />
+        ) : null}
       </div>
-      <div className="flex items-center gap-2">
-        {entry.kind === "item" ? (
-          <>
-            {entry.item.url === null ? null : (
-              <Button
-                variant="outline"
-                render={<a href={entry.item.url} target="_blank" rel="noreferrer" />}
-              >
-                <ExternalLinkIcon />
-                {gt("Open")}
-              </Button>
-            )}
-            <Button variant="outline" onClick={() => act("later")}>
-              <ClockIcon />
-              {gt("Later")}
-            </Button>
-            <Button onClick={() => act("done")}>
-              <CheckIcon />
-              {gt("Done")}
-            </Button>
-          </>
-        ) : (
-          <Button onClick={() => props.onOpenThread(entry.thread)}>{gt("Open thread")}</Button>
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <GoButton size="default" risk={item.risk} onGo={() => props.onAnswer(item, { go: true })} />
+        <Button variant="outline" onClick={() => setReplying(true)}>
+          <MessageSquareReplyIcon />
+          {gt("Reply")}
+        </Button>
+        <Button variant="outline" onClick={() => void props.onAnswer(item, { thread: true })}>
+          <MessageSquarePlusIcon />
+          {gt("Start a thread")}
+        </Button>
+        {item.url === null ? null : (
+          <Button variant="outline" render={<a href={item.url} target="_blank" rel="noreferrer" />}>
+            <ExternalLinkIcon />
+            {gt("Open")}
+          </Button>
         )}
+        <Button variant="outline" onClick={() => props.onState(item, "later")}>
+          <ClockIcon />
+          {gt("Later")}
+        </Button>
+        <Button variant="outline" onClick={() => props.onState(item, "done")}>
+          <CheckIcon />
+          {gt("Done")}
+        </Button>
         <Button variant="ghost" onClick={next}>
           {gt("Skip")}
         </Button>
       </div>
-      <p className="text-muted-foreground text-xs">{gt("Keys: j/k move, d done, l later")}</p>
+      <p className="text-muted-foreground text-xs">
+        {gt("Keys: g go, r reply, t start a thread, j/k move, d done, l later")}
+      </p>
     </div>
   );
 }

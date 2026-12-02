@@ -2497,6 +2497,7 @@ export const layerWsRpc = (
         [WS_METHODS.workflowsDeleteDefinition]: (input) => workflowDefinitions.remove(input.name),
         [WS_METHODS.heliosInboxSubscribe]: (input) => heliosInbox.subscribe(input),
         [WS_METHODS.heliosInboxUpdate]: (input) => heliosInbox.update(input),
+        [WS_METHODS.heliosAppUpdateApply]: (input) => heliosInbox.applyAppUpdate(input),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

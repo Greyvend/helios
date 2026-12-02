@@ -1,0 +1,507 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { HeliosPriorities, HeliosPriority } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { useGT, useMessages } from "gt-react";
+import {
+  ArchiveIcon,
+  CheckCheckIcon,
+  CircleCheckIcon,
+  CircleDotIcon,
+  CircleIcon,
+  CircleSlashIcon,
+  ExternalLinkIcon,
+  MessageSquareReplyIcon,
+  StarIcon,
+  SunIcon,
+} from "lucide-react";
+import { useState } from "react";
+
+import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
+import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
+import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import { SidebarInset } from "~/components/ui/sidebar";
+import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
+import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
+import { isElectron } from "~/env";
+import { useThreadActions } from "~/hooks/useThreadActions";
+import { cn } from "~/lib/utils";
+import { workspaceAreaProps } from "~/lib/workspaceFocus";
+import { useProjects, useQuietThreadShells } from "~/state/entities";
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironmentQuery } from "~/state/query";
+import { buildThreadRouteParams } from "~/threadRoutes";
+import { GoButton, InboxItemRow, Notice, ReplyBox, RiskBadge, Section } from "./ListParts";
+import {
+  heliosInboxLive,
+  isLiveThread,
+  isOrchestrator,
+  isSettled,
+  isSystemThread,
+  isWorking,
+  localDay,
+  needsUser,
+  threadGroup,
+  threadRisk,
+  timeAgo,
+} from "./state";
+import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
+
+type GroupBy = "project" | "group" | "status";
+const GROUP_BY_KEY = "helios:threads-group-by";
+const CHECK_IN_PROMPT =
+  "Run the daily check-in in CLAUDE.md. Serge pressed Check in on the Threads view.";
+
+function readGroupBy(): GroupBy {
+  try {
+    const value = localStorage.getItem(GROUP_BY_KEY);
+    return value === "project" || value === "group" ? value : "status";
+  } catch {
+    return "status";
+  }
+}
+
+const refOf = (thread: EnvironmentThreadShell) => ({
+  environmentId: thread.environmentId,
+  threadId: thread.id,
+});
+
+/** What waits on the user first, then the newest. */
+const byAttention = (a: EnvironmentThreadShell, b: EnvironmentThreadShell) =>
+  Number(needsUser(b)) - Number(needsUser(a)) || b.updatedAt.localeCompare(a.updatedAt);
+
+export function ThreadsPage() {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const environmentId = usePrimaryEnvironmentId();
+  const inbox = useEnvironmentQuery(
+    environmentId === null ? null : heliosInboxLive({ environmentId, input: {} }),
+  );
+  const threads = useQuietThreadShells();
+  const projects = useProjects();
+  const threadActions = useThreadActions();
+  const actions = useInboxActions();
+  const [query, setQuery] = useState("");
+  const [groupBy, setGroupBy] = useState(readGroupBy);
+  const [showSettled, setShowSettled] = useState(false);
+  const [checkingIn, setCheckingIn] = useState(false);
+
+  const priorities = inbox.data?.priorities ?? null;
+  const today = priorities !== null && priorities.date === localDay() ? priorities : null;
+  const projectTitle = new Map(projects.map((project) => [project.id, project.title]));
+  const work = threads.filter(
+    (thread) => isLiveThread(thread) && !isSystemThread(thread) && !isOrchestrator(thread),
+  );
+  const byId = new Map(work.map((thread) => [thread.id, thread]));
+  // Today's priorities own their threads; the list below is the background track.
+  const onPriorities = new Set(today?.items.flatMap((item) => item.threadIds) ?? []);
+  const needle = query.trim().toLowerCase();
+  const visible = work.filter(
+    (thread) =>
+      !onPriorities.has(thread.id) &&
+      (showSettled || !isSettled(thread)) &&
+      (needle === "" ||
+        thread.title.toLowerCase().includes(needle) ||
+        (thread.branch ?? "").toLowerCase().includes(needle) ||
+        (threadGroup(thread) ?? "").toLowerCase().includes(needle) ||
+        (projectTitle.get(thread.projectId) ?? "").toLowerCase().includes(needle)),
+  );
+  const starred = visible.filter((thread) => thread.pinnedAt !== null).toSorted(byAttention);
+  const rest = visible.filter((thread) => thread.pinnedAt === null).toSorted(byAttention);
+  const desktop = (inbox.data?.items ?? []).filter(
+    (item) => item.source === "claude" && item.state === "open",
+  );
+
+  const statusOrder = [gt("Needs you"), gt("Working"), gt("Idle"), gt("Settled")] as const;
+  const statusGroup = (thread: EnvironmentThreadShell) =>
+    needsUser(thread)
+      ? statusOrder[0]
+      : isWorking(thread)
+        ? statusOrder[1]
+        : isSettled(thread)
+          ? statusOrder[3]
+          : statusOrder[2];
+  const statusRank = (title: string) => (statusOrder as ReadonlyArray<string>).indexOf(title);
+  const keyOf = (thread: EnvironmentThreadShell) =>
+    groupBy === "project"
+      ? (projectTitle.get(thread.projectId) ?? gt("No project"))
+      : groupBy === "group"
+        ? (threadGroup(thread) ?? gt("Ungrouped"))
+        : statusGroup(thread);
+  const groups = new Map<string, EnvironmentThreadShell[]>();
+  for (const thread of rest) {
+    const key = keyOf(thread);
+    groups.set(key, [...(groups.get(key) ?? []), thread]);
+  }
+  const orderedGroups = [...groups.entries()].toSorted(([a, x], [b, y]) =>
+    groupBy === "status" ? statusRank(a) - statusRank(b) : y.length - x.length,
+  );
+
+  const changeGroupBy = (next: GroupBy) => {
+    setGroupBy(next);
+    try {
+      localStorage.setItem(GROUP_BY_KEY, next);
+    } catch {
+      // Storage can be off in private windows; the grouping still applies now.
+    }
+  };
+
+  const open = (thread: EnvironmentThreadShell) =>
+    void navigate({
+      to: "/$environmentId/$threadId",
+      params: buildThreadRouteParams(refOf(thread)),
+    });
+
+  const answer = async (thread: EnvironmentThreadShell, reply: ThreadAnswer) => {
+    const done = await actions.answerThread(thread, reply);
+    if (done === "open") open(thread);
+    return done === true;
+  };
+
+  /** Serge's own words for today, if any, go with the request; the inbox and threads do the rest. */
+  const checkIn = async (focus: string) => {
+    const orchestrator = actions.orchestrator;
+    if (orchestrator === null) {
+      void navigate({ to: "/orchestrator" });
+      return false;
+    }
+    setCheckingIn(true);
+    const text = focus === "" ? CHECK_IN_PROMPT : `${CHECK_IN_PROMPT}\nSerge's focus: "${focus}"`;
+    const sent = await actions.sendTo(orchestrator, text);
+    setCheckingIn(false);
+    if (sent._tag === "Success") open(orchestrator);
+    return sent._tag === "Success";
+  };
+
+  const row = (thread: EnvironmentThreadShell) => (
+    <ThreadRow
+      key={`${thread.environmentId}:${thread.id}`}
+      thread={thread}
+      project={projectTitle.get(thread.projectId) ?? null}
+      onOpen={() => open(thread)}
+      onAnswer={(reply) => answer(thread, reply)}
+      onStar={() =>
+        void (thread.pinnedAt === null
+          ? threadActions.pinThread(refOf(thread))
+          : threadActions.unpinThread(refOf(thread)))
+      }
+      onSettle={() => void threadActions.settleThread(refOf(thread))}
+      onArchive={() => void threadActions.archiveThread(refOf(thread))}
+    />
+  );
+
+  return (
+    <SidebarInset {...workspaceAreaProps("threads", 1)} className="h-dvh min-h-0 overflow-hidden">
+      <WorkspacePageHeader electron={isElectron} className="border-b">
+        <h1 className="truncate font-medium text-sm">{gt("Threads")}</h1>
+        <span className="text-muted-foreground text-xs tabular-nums">{work.length}</span>
+        <div className="ml-2 w-64 max-w-[40vw]">
+          <Input
+            size="sm"
+            value={query}
+            placeholder={gt("Search threads")}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            size="sm"
+            variant={showSettled ? "outline" : "ghost-muted"}
+            onClick={() => setShowSettled((value) => !value)}
+          >
+            {gt("Show settled")}
+          </Button>
+          <ToggleGroup
+            aria-label={gt("Group threads by")}
+            variant="segmented"
+            value={[groupBy]}
+            onValueChange={(next) => {
+              const value = next[0];
+              if (value === "project" || value === "group" || value === "status")
+                changeGroupBy(value);
+            }}
+          >
+            <Toggle value="status">{gt("Status")}</Toggle>
+            <Toggle value="project">{gt("Project")}</Toggle>
+            <Toggle value="group">{gt("Group", { $context: "custom thread group" })}</Toggle>
+          </ToggleGroup>
+        </div>
+      </WorkspacePageHeader>
+
+      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5">
+          {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
+          <TodayPanel
+            today={today}
+            last={priorities}
+            threads={byId}
+            busy={checkingIn}
+            onCheckIn={checkIn}
+            row={row}
+          />
+          <Section title={gt("Starred")} count={starred.length}>
+            {starred.map(row)}
+          </Section>
+          <Section title={gt("Claude Desktop")} count={desktop.length}>
+            {desktop.map((item) => (
+              <InboxItemRow
+                key={item.id}
+                item={item}
+                onState={actions.setItemState}
+                onAnswer={actions.answerItem}
+              />
+            ))}
+          </Section>
+          {orderedGroups.map(([title, members]) => (
+            <Section key={title} title={title} count={members.length}>
+              {members.map(row)}
+            </Section>
+          ))}
+          {visible.length === 0 && desktop.length === 0 ? (
+            <p className="py-10 text-center text-muted-foreground text-sm">
+              {needle === "" ? gt("No background threads.") : gt("No threads match.")}
+            </p>
+          ) : null}
+        </div>
+      </div>
+    </SidebarInset>
+  );
+}
+
+const PRIORITY_ICON = {
+  todo: <CircleIcon className="size-4 text-muted-foreground" />,
+  doing: <CircleDotIcon className="size-4 text-info-foreground" />,
+  done: <CircleCheckIcon className="size-4 text-success-foreground" />,
+  dropped: <CircleSlashIcon className="size-4 text-muted-foreground" />,
+} as const;
+
+/** Today's priorities from the daily check-in, each with the threads moving it. */
+function TodayPanel(props: {
+  readonly today: HeliosPriorities | null;
+  readonly last: HeliosPriorities | null;
+  readonly threads: ReadonlyMap<string, EnvironmentThreadShell>;
+  readonly busy: boolean;
+  readonly onCheckIn: (focus: string) => Promise<boolean>;
+  readonly row: (thread: EnvironmentThreadShell) => React.ReactNode;
+}) {
+  const gt = useGT();
+  const [asking, setAsking] = useState(false);
+  const items = props.today?.items ?? [];
+  const done = items.filter((item) => item.status === "done").length;
+  const counted = items.filter((item) => item.status !== "dropped").length;
+  const lastDone = props.last?.items.filter((item) => item.status === "done").length ?? 0;
+  return (
+    <section className="flex flex-col gap-1">
+      <h2 className="flex items-center gap-2 px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
+        {gt("Today")}
+        {props.today === null ? null : (
+          <span className="tabular-nums">
+            {gt("{done} of {total} done", { done, total: counted })}
+          </span>
+        )}
+        <Button
+          size="xs"
+          variant={props.today === null ? "default" : "ghost-muted"}
+          className="ml-auto"
+          disabled={props.busy}
+          onClick={() => setAsking((value) => !value)}
+        >
+          <SunIcon />
+          {gt("Check in")}
+        </Button>
+      </h2>
+      {asking ? (
+        <div className="rounded-lg border px-3 pt-1 pb-3">
+          <ReplyBox
+            allowEmpty
+            placeholder={gt("What must happen today? Optional: Enter sends")}
+            onSend={props.onCheckIn}
+            onClose={() => setAsking(false)}
+          />
+        </div>
+      ) : null}
+      {props.today === null ? (
+        <div className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
+          {props.last === null
+            ? gt(
+                "No priorities yet. Check in with the orchestrator: it gathers what changed and proposes today's list.",
+              )
+            : gt("No check-in yet today. Last one {date}: {done} of {total} done.", {
+                date: props.last.date,
+                done: lastDone,
+                total: props.last.items.length,
+              })}
+        </div>
+      ) : (
+        <div className="flex flex-col divide-y divide-border rounded-lg border">
+          {items.map((item, index) => (
+            <PriorityBlock
+              // oxlint-disable-next-line react/no-array-index-key -- priorities have no id; order is the list's identity
+              key={index}
+              rank={index + 1}
+              item={item}
+              threads={props.threads}
+              row={props.row}
+            />
+          ))}
+          {items.length === 0 ? (
+            <p className="px-4 py-3 text-muted-foreground text-sm">
+              {gt("Nothing set for today.")}
+            </p>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PriorityBlock(props: {
+  readonly rank: number;
+  readonly item: HeliosPriority;
+  readonly threads: ReadonlyMap<string, EnvironmentThreadShell>;
+  readonly row: (thread: EnvironmentThreadShell) => React.ReactNode;
+}) {
+  const { item } = props;
+  const linked = item.threadIds.flatMap((id) => {
+    const thread = props.threads.get(id);
+    return thread === undefined ? [] : [thread];
+  });
+  const closed = item.status === "done" || item.status === "dropped";
+  return (
+    <div className={cn("flex flex-col", closed && "opacity-60")}>
+      <div className="flex items-start gap-3 px-3 py-2.5">
+        <span className="mt-0.5 shrink-0">{PRIORITY_ICON[item.status]}</span>
+        <div className="min-w-0 flex-1">
+          <div className={cn("text-sm", item.status === "dropped" && "line-through")}>
+            <span className="mr-1.5 text-muted-foreground tabular-nums">{props.rank}.</span>
+            {item.title}
+          </div>
+          {item.why === null ? null : (
+            <div className="mt-0.5 text-muted-foreground text-xs">{item.why}</div>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-wrap justify-end gap-1">
+          {item.links.map((link) => (
+            <a
+              key={link.url}
+              href={link.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-muted-foreground text-xs hover:text-foreground"
+            >
+              {link.label}
+              <ExternalLinkIcon className="size-3" />
+            </a>
+          ))}
+        </div>
+      </div>
+      {linked.length === 0 ? null : (
+        <div className="ml-9 flex flex-col divide-y divide-border border-l">
+          {linked.map(props.row)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ThreadRow(props: {
+  readonly thread: EnvironmentThreadShell;
+  readonly project: string | null;
+  readonly onOpen: () => void;
+  readonly onAnswer: (answer: ThreadAnswer) => Promise<boolean>;
+  readonly onStar: () => void;
+  readonly onSettle: () => void;
+  readonly onArchive: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const [replying, setReplying] = useState(false);
+  const { thread } = props;
+  const risk = needsUser(thread) ? threadRisk(thread) : null;
+  const pill = resolveThreadStatusPill({ thread });
+  const starred = thread.pinnedAt !== null;
+  const pr = thread.linkedPullRequest ?? thread.branchPullRequest ?? null;
+  const group = threadGroup(thread);
+  const latest = thread.source.latestVisibleMessage;
+  return (
+    <div className="group/row flex items-start gap-3 bg-background py-2.5 pr-3 pl-4">
+      <span
+        className={cn(
+          "mt-1.5 size-2 shrink-0 rounded-full",
+          pill?.dotClass ?? "bg-muted-foreground/30",
+        )}
+      />
+      <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={props.onOpen}
+            className="min-w-0 cursor-pointer truncate text-left text-sm hover:underline"
+          >
+            {thread.title}
+          </button>
+          {risk === null ? null : <RiskBadge risk={risk} />}
+        </div>
+        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
+          {pill === null ? null : <span className={pill.colorClass}>{m(pill.label)}</span>}
+          <span className="truncate">
+            {[props.project, group, timeAgo(thread.updatedAt)].filter(Boolean).join(" · ")}
+          </span>
+          {pr === null ? null : (
+            <span className="inline-flex shrink-0 items-center gap-0.5">
+              <PullRequestGlyph.pullRequest className="size-3" />#{pr.number}
+            </span>
+          )}
+        </div>
+        {latest === null || latest.text.trim() === "" ? null : (
+          <p className="mt-1 line-clamp-2 text-muted-foreground text-xs">{latest.text}</p>
+        )}
+        {replying ? (
+          <ReplyBox
+            onSend={(text) => props.onAnswer({ text })}
+            onClose={() => setReplying(false)}
+          />
+        ) : null}
+      </div>
+      <div className="flex shrink-0 items-center gap-0.5">
+        {isWorking(thread) ? null : (
+          <GoButton risk={risk} onGo={() => props.onAnswer({ go: true })} />
+        )}
+        <Button
+          size="icon-sm"
+          variant="ghost-muted"
+          aria-label={gt("Reply")}
+          onClick={() => setReplying((value) => !value)}
+        >
+          <MessageSquareReplyIcon />
+        </Button>
+        <Button
+          size="icon-sm"
+          variant="ghost-muted"
+          aria-label={starred ? gt("Unstar") : gt("Star")}
+          onClick={props.onStar}
+        >
+          <StarIcon className={cn(starred && "fill-warning text-warning-foreground")} />
+        </Button>
+        <div className="flex gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+          <Button
+            size="icon-sm"
+            variant="ghost-muted"
+            aria-label={gt("Settle")}
+            onClick={props.onSettle}
+          >
+            <CheckCheckIcon />
+          </Button>
+          <Button
+            size="icon-sm"
+            variant="ghost-destructive"
+            aria-label={gt("Archive")}
+            onClick={props.onArchive}
+          >
+            <ArchiveIcon />
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}

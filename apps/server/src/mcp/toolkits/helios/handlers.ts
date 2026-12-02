@@ -35,6 +35,12 @@ export const layer = McpToolAccess.toLayer(HeliosToolkit, {
       Effect.mapError(toFailure),
     ),
   ),
+  helios_priorities_set: McpToolAccess.writes((input) =>
+    HeliosInbox.HeliosInbox.pipe(
+      Effect.flatMap((inbox) => inbox.setPriorities(input)),
+      Effect.mapError(toFailure),
+    ),
+  ),
   helios_thread_tag: McpToolAccess.writesThreads(
     (input) => [input.threadId],
     (input) =>

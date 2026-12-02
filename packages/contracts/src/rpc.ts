@@ -474,6 +474,7 @@ import {
   ScheduledTaskMutationResult,
 } from "./scheduledTask.ts";
 import {
+  HeliosAppUpdateApplyInput,
   HeliosInboxError,
   HeliosInboxListInput,
   HeliosInboxSnapshot,
@@ -692,6 +693,7 @@ export const WS_METHODS = {
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
   heliosInboxSubscribe: "helios.inbox.subscribe",
   heliosInboxUpdate: "helios.inbox.update",
+  heliosAppUpdateApply: "helios.appUpdate.apply",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
   cloudInstallRelayClient: "cloud.installRelayClient",
@@ -2515,6 +2517,11 @@ const WsHeliosInboxUpdateRpc = Rpc.make(WS_METHODS.heliosInboxUpdate, {
   error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
 });
 
+const WsHeliosAppUpdateApplyRpc = Rpc.make(WS_METHODS.heliosAppUpdateApply, {
+  payload: HeliosAppUpdateApplyInput,
+  error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
+});
+
 const WsScheduledTasksSubscribeRpc = Rpc.make(WS_METHODS.scheduledTasksSubscribe, {
   payload: ScheduledTaskListInput,
   success: ScheduledTaskListResult,
@@ -2710,6 +2717,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksUpsertRpc,
   WsHeliosInboxSubscribeRpc,
   WsHeliosInboxUpdateRpc,
+  WsHeliosAppUpdateApplyRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,

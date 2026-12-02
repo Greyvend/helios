@@ -6,10 +6,13 @@ import {
   HeliosInboxUpdateInput,
   HeliosInboxUpdateResult,
   HeliosJobReportInput,
+  HeliosPriorities,
+  HeliosPrioritiesSetInput,
   OrchestratorMcpFailure,
   ThreadId,
   ThreadTag,
 } from "@t3tools/contracts";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 
@@ -31,7 +34,7 @@ const shared = {
 const InboxReadTool = Tool.make("helios_inbox_read", {
   ...shared,
   description:
-    "Read the user's Helios inbox: Slack, Linear and Gmail items waiting on them, with each item's state and the last scan time.",
+    "Read the user's Helios inbox: Slack, Linear and Gmail items waiting on them, with each item's state, the last scan time and today's priorities.",
   parameters: HeliosInboxListInput,
   success: HeliosInboxSnapshot,
 })
@@ -62,15 +65,24 @@ const JobReportTool = Tool.make("helios_job_report", {
   success: Schema.Struct({}),
 }).annotate(Tool.Destructive, false);
 
+const PrioritiesSetTool = Tool.make("helios_priorities_set", {
+  ...shared,
+  description:
+    "Save the user's priorities for the day, agreed at the daily check-in; the Threads view shows them on top. Send the whole list each time, also to change one item's status.",
+  parameters: HeliosPrioritiesSetInput,
+  success: HeliosPriorities,
+}).annotate(Tool.Destructive, false);
+
 const ThreadTagTool = Tool.make("helios_thread_tag", {
   failure: OrchestratorMcpFailure,
   failureMode: "return",
   dependencies: [
     McpInvocationContext.McpInvocationContext,
     ThreadManagementService.ThreadManagementService,
+    SecureRandom.SecureRandom,
   ],
   description:
-    "Add or remove a tag on a thread. Helios reads `group:<name>` as the thread's group on the Chats board, `helios:system` to keep a scheduled job's thread out of Chats, and `helios:orchestrator` for the orchestrator. Omit `threadId` for this thread.",
+    "Add or remove a tag on a thread. Helios reads `group:<name>` as the thread's group in the Threads view, `helios:system` to keep a scheduled job's thread out of it, and `helios:orchestrator` for the orchestrator. Omit `threadId` for this thread.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     tag: ThreadTag,
@@ -84,5 +96,6 @@ export const HeliosToolkit = Toolkit.make(
   InboxSyncTool,
   InboxUpdateTool,
   JobReportTool,
+  PrioritiesSetTool,
   ThreadTagTool,
 );

@@ -11,35 +11,64 @@ an **orchestrator** that owns a single conversation with you and drives every ot
    product name, and a few hook points. Package names (`@t3tools/*`), env vars and storage keys stay.
 2. **Helios code lives in its own folders.** `apps/server/src/helios/`, `apps/web/src/helios/`,
    `packages/contracts/src/helios*.ts`. An upstream file gets at most a one-line hook into them.
-3. **Track upstream.** `upstream` is `pingdotgg/t3code`. Rebase `helios-2` onto `upstream/main`.
+3. **Track upstream.** `upstream` is `pingdotgg/t3code`; Helios lives on `main` of
+   `Greyvend/helios` (`origin`), with its commits on top of `upstream/main`. No other branches.
 
 ## What Helios adds
 
-| Area        | What it does                                                                                                                                                                                                                                                                                                 |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Home        | The orchestrator: one chat, always the main window, with a rail showing what needs you, what is running and the schedules. It is not listed among other threads. It reads the inbox, starts and messages other threads, and reports; the work itself happens in separate threads you can open and take over. |
-| Inbox       | Every 5 minutes: Slack, the Linear inbox, Gmail, and threads that wait on you. List view by default with the refresh time; card-stack view behind a switch. Order: clear Slack and Linear, then email, then groom the threads.                                                                               |
-| Chats board | Full-screen view of all threads. Starred threads stay on top, the rest stay visible. Group by project or custom group, colored status dots, search, archive.                                                                                                                                                 |
-| Schedules   | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed, so no idle thread hangs around.                                                                                                  |
-| PRs         | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                      |
-| Autopilot   | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                                                                                                    |
-| Malleable   | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                           |
+| Area      | What it does                                                                                                                                                                                                                                         |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home      | The orchestrator: one chat, the main window, not listed among other threads. It reads the inbox, starts and messages other threads, runs the daily check-in, and reports; the work happens in separate threads you can open and take over.           |
+| Inbox     | Every 5 minutes: what Slack, the Linear inbox and Gmail need from you, filtered to things you must act on. List by default with the refresh time; card stack behind a switch. Any item can become a thread.                                          |
+| Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, Claude Desktop threads waiting on you, and the rest grouped by status, project or custom group. Every row has Go and Reply. |
+| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                      |
+| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                          |
+| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                              |
+| Autopilot | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                                            |
+| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                   |
 
 ## Where it lives
 
-| Piece                                          | Code                                                                                                                |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Inbox store, RPC, MCP tools                    | `apps/server/src/helios/HeliosInbox.ts`, `apps/server/src/mcp/toolkits/helios/`, `packages/contracts/src/helios.ts` |
-| Views and sidebar nav                          | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,chats,schedules}.tsx` only import from it)                |
-| Orchestrator rules, scan and autopilot recipes | `~/work-os/helios/CLAUDE.md`, the orchestrator project's folder, not this repo                                      |
+| Piece                                                    | Code                                                                                                                |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Inbox store, RPC, MCP tools                              | `apps/server/src/helios/HeliosInbox.ts`, `apps/server/src/mcp/toolkits/helios/`, `packages/contracts/src/helios.ts` |
+| Views and sidebar nav                                    | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules}.tsx` only import from it)              |
+| Orchestrator rules, scan, check-in and autopilot recipes | `~/work-os/helios/CLAUDE.md`, the orchestrator project's folder, not this repo                                      |
 
 The inbox table is created by the service on start (`CREATE TABLE IF NOT EXISTS`), outside the
 numbered migrations, so upstream migrations never collide with it.
 
-Agents get four extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helios_inbox_update`,
-and `helios_thread_tag` (groups via `group:<name>`, `helios:system`, `helios:orchestrator`).
+Agents get six extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helios_inbox_update`,
+`helios_job_report` (a scheduled job's one-line result, shown on Schedules),
+`helios_priorities_set` (the day's priorities, stored beside the inbox) and `helios_thread_tag`
+(`group:<name>`, `risk:<low|medium|high>`, `helios:system`, `helios:orchestrator`).
 
-## Run it
+The inbox is one list of Slack, Linear and Gmail items, ranked by tier then recency; dragging an
+item keeps its place on that device. Claude Desktop threads waiting on you share its table (source
+`claude`) but show under Threads. **Go**, **Reply** and **Start a thread** on an item go to the
+orchestrator, which routes them by the rules in `~/work-os/helios/CLAUDE.md`; on a Helios thread
+they act directly (Go approves its pending request). The scan rates each decision's risk: items
+carry `risk`, Helios threads get a `risk:` tag. Claude Desktop threads are found by
+`~/work-os/helios/scripts/threads.py`, which reuses the Work OS orchestrator's `tick.py`.
+
+MCP sign-in works after the reporting session has ended: `HeliosSignInHelper` starts one cheap turn
+in a hidden helper thread on the same provider and signs in through it (`McpSignIn.ts` hook).
+
+## Change Helios (agents read this)
+
+Helios runs as `/Applications/Helios.app`, built from this checkout. To change it:
+
+1. Edit here and run the checks below for what you touched.
+2. Commit to `main` and `git push origin main`. Never push to `upstream`.
+3. Run `vp run helios:rebuild` (in the background: about 5–10 minutes). It builds `Helios.app`
+   and stages it in `~/.helios/updates`. The running app shows a **Restart** toast in the corner
+   and a **Restart to update** row in the sidebar; Serge clicks it when he is ready. With Helios
+   closed, the script installs the build directly.
+
+Restarting quits the app, moves the old bundle to `~/.helios/updates/previous.app` (move it back
+to roll back) and opens the new one. The desktop app keeps its data in `~/.helios`, never `~/.t3`.
+
+## Run it in development
 
 Node 26 is required (`volta install node@26.13.1`, then put
 `~/.volta/tools/image/node/26.13.1/bin` first on `PATH` for this repo).
@@ -51,17 +80,24 @@ T3CODE_HOME="$PWD/.t3" T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD=0 vp run dev
 
 Dev state stays in the ignored `.t3`; with auto-bootstrap off the server no longer opens a thread
 for the repo folder instead of Home. Open the printed `pairingUrl`, add `~/work-os/helios` as a
-project, then **Home → Start orchestrator**. That creates the pinned orchestrator thread and two schedules: the inbox scan
-(every 5 min, Sonnet) and autopilot (hourly). Review the autopilot policy table in
+project, then **Home → Start orchestrator**. That creates the pinned orchestrator thread and two
+schedules, the inbox scan (every 5 min, Sonnet) and autopilot (hourly); the orchestrator adds the
+weekday check-in (08:45) and priorities nudge (13:30) from its CLAUDE.md. Review the autopilot policy table in
 `~/work-os/helios/CLAUDE.md` before enabling autopilot on the Schedules page.
 
 ## Taking upstream
 
 ```sh
-git fetch upstream && git rebase upstream/main
+git fetch upstream && git rebase upstream/main && git push --force-with-lease origin main
 ```
 
 Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the list filter),
-`ThreadRouteView.tsx` (`<HeliosHomeFrame>`), `_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
+`McpSignIn.ts` (helper fallback), `RpcInstrumentation.ts`, `ws.test.ts`, `agentContextBudget.json`,
+`TimelineAssistantRows.tsx` (author name),
+`_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
 (brand mark), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
-`clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate).
+`clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
+`DesktopStatePaths.ts` (`~/.helios` home), `package.json` (`helios:rebuild`).
+
+Verify with `effect-tsgo tsrs --noEmit` run in each package: `vp run typecheck` caches results and
+can report a stale pass.

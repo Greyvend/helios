@@ -1,0 +1,41 @@
+#!/bin/sh
+# Builds Helios.app from this checkout and stages it in ~/.helios/updates. A running Helios shows
+# a Restart toast and installs it on click; with Helios closed, it installs it right away.
+# Usage: vp run helios:rebuild    (HELIOS_HOME overrides ~/.helios)
+set -eu
+cd "$(dirname "$0")/.."
+
+home="${HELIOS_HOME:-$HOME/.helios}"
+updates="$home/updates"
+out="$home/build"
+app_path=/Applications/Helios.app
+arch=$(uname -m | sed 's/x86_64/x64/')
+commit=$(git rev-parse --short=12 HEAD)
+[ -n "$(git status --porcelain)" ] && commit="$commit-dirty"
+subject=$(git log -1 --format=%s)
+
+echo "helios-rebuild: building $commit ($subject)"
+rm -rf "$out"
+node scripts/build-desktop-artifact.ts --platform mac --target dir --arch "$arch" --output-dir "$out"
+built=$(find "$out" -maxdepth 2 -name Helios.app -type d | head -1)
+[ -n "$built" ] || { echo "helios-rebuild: no Helios.app in $out" >&2; exit 1; }
+
+mkdir -p "$updates"
+rm -rf "$updates/Helios.app"
+mv "$built" "$updates/Helios.app"
+rm -rf "$out"
+node -e 'const [file, commit, subject] = process.argv.slice(1);
+require("fs").writeFileSync(file, JSON.stringify({ commit, subject, builtAt: new Date().toISOString() }));' \
+  "$updates/ready.json.tmp" "$commit" "$subject"
+# The app watches for ready.json; renaming it in place makes it appear complete.
+mv "$updates/ready.json.tmp" "$updates/ready.json"
+
+if pgrep -x Helios >/dev/null 2>&1; then
+  echo "helios-rebuild: staged $commit. Helios shows a Restart toast; click it to apply."
+else
+  rm -rf "$updates/previous.app"
+  [ -d "$app_path" ] && mv "$app_path" "$updates/previous.app"
+  mv "$updates/Helios.app" "$app_path"
+  mv -f "$updates/ready.json" "$updates/installed.json"
+  echo "helios-rebuild: installed $commit at $app_path (Helios was not running)."
+fi

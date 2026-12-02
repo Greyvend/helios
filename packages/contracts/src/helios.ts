@@ -2,7 +2,15 @@ import * as Schema from "effect/Schema";
 
 import { IsoDateTime, NonNegativeInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
-export const HeliosInboxSource = Schema.Literals(["slack", "linear", "gmail", "github", "other"]);
+/** `claude`: a Claude Desktop thread whose newest turn waits on the user. */
+export const HeliosInboxSource = Schema.Literals([
+  "slack",
+  "linear",
+  "gmail",
+  "github",
+  "claude",
+  "other",
+]);
 export type HeliosInboxSource = typeof HeliosInboxSource.Type;
 
 /**
@@ -14,14 +22,21 @@ export type HeliosInboxState = typeof HeliosInboxState.Type;
 
 const Tier = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 })).annotate({
   description:
-    "0: someone outside waits today or prod is affected. 1: blocked on the user's decision. 2: ready for review, a mention or assignment. 3: FYI.",
+    "0: someone outside waits today or prod is affected. 1: blocked on the user's decision. 2: a review, merge or question for the user. 3: a soft ask.",
 });
+
+/** How much a careless Go could hurt; Helios shows it as a green, yellow or red badge. */
+export const HeliosRisk = Schema.Literals(["low", "medium", "high"]).annotate({
+  description:
+    "The harm if the user says Go without reading closely. low: small and easy to undo (logging, docs, tests, a draft). medium: others see it or it ships, but it can be undone. high: security, secrets, permissions, customer or prod data, money, compliance, or anything that can't be undone.",
+});
+export type HeliosRisk = typeof HeliosRisk.Type;
 
 const ScannedItemFields = {
   source: HeliosInboxSource,
   externalId: TrimmedNonEmptyString.annotate({
     description:
-      "Stable id at the source: Slack channel:ts, Linear notification id, Gmail thread id.",
+      "Stable id at the source: Slack channel:ts, Linear notification id, Gmail thread id, Claude Desktop session id.",
   }),
   title: TrimmedNonEmptyString.annotate({
     description: "One line, at most 100 characters, starting with what the user does.",
@@ -32,6 +47,7 @@ const ScannedItemFields = {
   }),
   url: Schema.NullOr(Schema.String).annotate({ description: "https permalink, never invented." }),
   tier: Tier,
+  risk: Schema.optional(Schema.NullOr(HeliosRisk)),
   at: IsoDateTime.annotate({ description: "When it happened at the source, ISO with offset." }),
 };
 
@@ -67,11 +83,57 @@ export const HeliosJobReport = Schema.Struct({
 });
 export type HeliosJobReport = typeof HeliosJobReport.Type;
 
+export const HeliosPriority = Schema.Struct({
+  title: TrimmedNonEmptyString.annotate({
+    description: "What gets done today, at most 100 characters, in the user's words where given.",
+  }),
+  why: Schema.NullOr(Schema.String).annotate({ description: "One line: why it matters today." }),
+  status: Schema.Literals(["todo", "doing", "done", "dropped"]),
+  threadIds: Schema.Array(ThreadId).annotate({
+    description: "The Helios threads moving it. Empty for work only the user can do.",
+  }),
+  links: Schema.Array(
+    Schema.Struct({ label: TrimmedNonEmptyString, url: TrimmedNonEmptyString }),
+  ).annotate({ description: "Tickets, PRs, docs or threads at the source; https only." }),
+});
+export type HeliosPriority = typeof HeliosPriority.Type;
+
+const PriorityDate = TrimmedNonEmptyString.check(Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/)).annotate({
+  description: "The user's local day, YYYY-MM-DD.",
+});
+
+export const HeliosPriorities = Schema.Struct({
+  date: PriorityDate,
+  setAt: IsoDateTime,
+  items: Schema.Array(HeliosPriority),
+});
+export type HeliosPriorities = typeof HeliosPriorities.Type;
+
+export const HeliosPrioritiesSetInput = Schema.Struct({
+  date: PriorityDate,
+  items: Schema.Array(HeliosPriority).annotate({
+    description: "The whole list in the user's order, at most 7. Replaces the stored list.",
+  }),
+});
+export type HeliosPrioritiesSetInput = typeof HeliosPrioritiesSetInput.Type;
+
+/** A Helios.app built from the repo and staged by `vp run helios:rebuild`, waiting for a restart. */
+export const HeliosAppUpdate = Schema.Struct({
+  commit: TrimmedNonEmptyString,
+  subject: Schema.String,
+  builtAt: IsoDateTime,
+});
+export type HeliosAppUpdate = typeof HeliosAppUpdate.Type;
+
 export const HeliosInboxSnapshot = Schema.Struct({
   items: Schema.Array(HeliosInboxItem),
   lastScan: Schema.NullOr(HeliosInboxScan),
   /** Absent from servers before job reports. */
   jobs: Schema.optional(Schema.Array(HeliosJobReport)),
+  /** The daily check-in's priorities; absent from servers before check-ins. */
+  priorities: Schema.optional(Schema.NullOr(HeliosPriorities)),
+  /** Set only inside the desktop app, while a rebuilt Helios waits for a restart. */
+  appUpdate: Schema.optional(Schema.NullOr(HeliosAppUpdate)),
 });
 export type HeliosInboxSnapshot = typeof HeliosInboxSnapshot.Type;
 
@@ -119,6 +181,9 @@ export const HeliosJobReportInput = Schema.Struct({
   summary: HeliosJobReport.fields.summary,
 });
 export type HeliosJobReportInput = typeof HeliosJobReportInput.Type;
+
+export const HeliosAppUpdateApplyInput = Schema.Struct({ commit: TrimmedNonEmptyString });
+export type HeliosAppUpdateApplyInput = typeof HeliosAppUpdateApplyInput.Type;
 
 export class HeliosInboxError extends Schema.TaggedError<HeliosInboxError>()("HeliosInboxError", {
   message: Schema.String,

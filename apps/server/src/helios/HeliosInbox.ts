@@ -1,6 +1,7 @@
 // Helios keeps its inbox outside the numbered migrations so upstream migrations never collide
 // with it: the tables are created here, idempotently, when the service starts.
 import {
+  type HeliosAppUpdateApplyInput,
   HeliosInboxError,
   HeliosInboxItem,
   HeliosInboxScan,
@@ -13,6 +14,8 @@ import {
   type HeliosInboxUpdateResult,
   HeliosJobReport,
   type HeliosJobReportInput,
+  HeliosPriorities,
+  type HeliosPrioritiesSetInput,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -22,6 +25,8 @@ import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
+
+import * as HeliosAppUpdate from "./HeliosAppUpdate.ts";
 
 const OPEN_STATES: ReadonlySet<HeliosInboxState> = new Set(["open", "later"]);
 const CLOSED_RETENTION_DAYS = 14;
@@ -42,12 +47,23 @@ export class HeliosInbox extends Context.Service<
       input: HeliosInboxUpdateInput,
     ) => Effect.Effect<HeliosInboxUpdateResult, HeliosInboxError>;
     readonly reportJob: (input: HeliosJobReportInput) => Effect.Effect<void, HeliosInboxError>;
+    readonly setPriorities: (
+      input: HeliosPrioritiesSetInput,
+    ) => Effect.Effect<HeliosPriorities, HeliosInboxError>;
+    /** Quits the desktop app, installs the staged build and reopens it. */
+    readonly applyAppUpdate: (
+      input: HeliosAppUpdateApplyInput,
+    ) => Effect.Effect<void, HeliosInboxError>;
   }
 >()("t3/helios/HeliosInbox") {}
 
 const decodeItem = Schema.decodeUnknownEffect(Schema.fromJsonString(HeliosInboxItem));
 const decodeScan = Schema.decodeUnknownEffect(Schema.fromJsonString(HeliosInboxScan));
 const decodeJob = Schema.decodeUnknownEffect(Schema.fromJsonString(HeliosJobReport));
+const encodeScan = Schema.encodeEffect(Schema.fromJsonString(HeliosInboxScan));
+const encodeJob = Schema.encodeEffect(Schema.fromJsonString(HeliosJobReport));
+const decodePriorities = Schema.decodeUnknownEffect(Schema.fromJsonString(HeliosPriorities));
+const encodePriorities = Schema.encodeEffect(Schema.fromJsonString(HeliosPriorities));
 const inboxError = (message: string) => (cause: unknown) =>
   new HeliosInboxError({ message, cause });
 
@@ -78,6 +94,7 @@ const make = Effect.gen(function* () {
   // Notifications re-send the whole snapshot, so a slow subscriber needs only the newest signal.
   const changes = yield* PubSub.sliding<void>(1);
   const notify = PubSub.publish(changes, undefined).pipe(Effect.asVoid);
+  const appUpdate = yield* HeliosAppUpdate.make;
 
   const readAll = Effect.gen(function* () {
     const rows = yield* sql<{ readonly data: string }>`SELECT data FROM helios_inbox_items`;
@@ -96,6 +113,13 @@ const make = Effect.gen(function* () {
       readonly value: string;
     }>`SELECT value FROM helios_meta WHERE key LIKE 'job:%' ORDER BY key`;
     return yield* Effect.forEach(rows, (row) => decodeJob(row.value));
+  });
+
+  const readPriorities = Effect.gen(function* () {
+    const [row] = yield* sql<{
+      readonly value: string;
+    }>`SELECT value FROM helios_meta WHERE key = 'priorities'`;
+    return row === undefined ? null : yield* decodePriorities(row.value);
   });
 
   const write = (item: HeliosInboxItem) =>
@@ -120,6 +144,8 @@ const make = Effect.gen(function* () {
         ),
         lastScan: yield* readLastScan,
         jobs: yield* readJobs,
+        priorities: yield* readPriorities,
+        appUpdate: yield* appUpdate.pending,
       };
     },
     Effect.mapError(inboxError("Could not read the Helios inbox.")),
@@ -132,7 +158,9 @@ const make = Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(changes);
         return Stream.concat(
           Stream.fromEffect(snapshot(input)),
-          Stream.fromSubscription(subscription).pipe(Stream.mapEffect(() => snapshot(input))),
+          Stream.merge(Stream.fromSubscription(subscription), appUpdate.changes).pipe(
+            Stream.mapEffect(() => snapshot(input)),
+          ),
         );
       }),
     );
@@ -178,6 +206,7 @@ const make = Effect.gen(function* () {
               state !== previous.state ||
               incoming.title !== previous.title ||
               incoming.tier !== previous.tier ||
+              incoming.risk !== previous.risk ||
               newerActivity
             ) {
               updated += 1;
@@ -197,8 +226,12 @@ const make = Effect.gen(function* () {
           WHERE state IN ('done', 'dismissed', 'resolved') AND updated_at < ${cutoff}`;
           // A sync that scanned nothing (autopilot adding its own items) is not a refresh.
           if (input.sources.length > 0) {
-            const scan = { at: now, sources: input.sources, note: input.note ?? null };
-            yield* sql`INSERT INTO helios_meta (key, value) VALUES ('lastScan', ${JSON.stringify(scan)})
+            const scan = yield* encodeScan({
+              at: now,
+              sources: input.sources,
+              note: input.note ?? null,
+            });
+            yield* sql`INSERT INTO helios_meta (key, value) VALUES ('lastScan', ${scan})
               ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
           }
           const [row] = yield* sql<{ readonly open: number }>`
@@ -242,15 +275,42 @@ const make = Effect.gen(function* () {
 
   const reportJob = Effect.fn("HeliosInbox.reportJob")(
     function* (input: HeliosJobReportInput) {
-      const report = { ...input, at: DateTime.formatIso(yield* DateTime.now) };
-      yield* sql`INSERT INTO helios_meta (key, value) VALUES (${`job:${input.job}`}, ${JSON.stringify(report)})
+      const report = yield* encodeJob({
+        ...input,
+        at: DateTime.formatIso(yield* DateTime.now),
+      });
+      yield* sql`INSERT INTO helios_meta (key, value) VALUES (${`job:${input.job}`}, ${report})
         ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
       yield* notify;
     },
     Effect.mapError(inboxError("Could not save the job report.")),
   );
 
-  return HeliosInbox.of({ snapshot, subscribe, sync, update, reportJob });
+  const setPriorities = Effect.fn("HeliosInbox.setPriorities")(
+    function* (input: HeliosPrioritiesSetInput) {
+      const priorities = {
+        date: input.date,
+        setAt: DateTime.formatIso(yield* DateTime.now),
+        items: input.items,
+      };
+      const value = yield* encodePriorities(priorities);
+      yield* sql`INSERT INTO helios_meta (key, value) VALUES ('priorities', ${value})
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
+      yield* notify;
+      return priorities;
+    },
+    Effect.mapError(inboxError("Could not save today's priorities.")),
+  );
+
+  return HeliosInbox.of({
+    snapshot,
+    subscribe,
+    sync,
+    update,
+    reportJob,
+    setPriorities,
+    applyAppUpdate: appUpdate.apply,
+  });
 });
 
 export const layer = Layer.effect(HeliosInbox, make);
