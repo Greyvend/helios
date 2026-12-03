@@ -55,9 +55,16 @@ export const activityStore = {
   snapshot: () => entries,
 };
 
-function recordActivity(event: Omit<Activity, "at" | "read">, read = false) {
+export function recordActivity(event: Omit<Activity, "at" | "read">, read = false) {
   if (entries.some((entry) => entry.id === event.id)) return;
   entries = [{ ...event, at: Date.now(), read }, ...entries].slice(0, KEPT);
+  changed(true);
+}
+
+export function markActivityRead(id?: string) {
+  entries = entries.map((entry) =>
+    entry.read || (id !== undefined && entry.id !== id) ? entry : { ...entry, read: true },
+  );
   changed(true);
 }
 

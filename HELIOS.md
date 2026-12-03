@@ -70,7 +70,9 @@ Threads row. A bare `PR #12` stays text, since chat Markdown has no thread conte
 
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast that
 stays until closed, whatever the notification settings say (scheduled jobs' threads only on
-failure). Closed toasts stay in the Activity Center (`helios/activity.ts`).
+failure). Closed toasts stay in the Activity Center, the bell that replaces Issues in the sidebar
+footer (`helios/ActivityCenter.tsx`); it also keeps each **Helios rebuilt** notice. The list lives
+in each device's local storage.
 
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
@@ -130,7 +132,7 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 `McpSignIn.ts` (helper fallback), `RpcInstrumentation.ts`, `ws.test.ts`, `agentContextBudget.json`,
 `TimelineAssistantRows.tsx` (author name),
 `_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
-(brand mark), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
+(brand mark, `<ActivityCenter>` in place of Issues), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
 `recordThreadActivity`, hanging toasts, toasts while unfocused without desktop notifications),

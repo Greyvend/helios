@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { SidebarMenuButton, SidebarMenuItem } from "~/components/ui/sidebar";
 import { toastManager } from "~/components/ui/toast";
 import { useAtomCommand } from "~/state/use-atom-command";
+import { recordActivity } from "./activity";
 import { heliosAppUpdateApply } from "./state";
 
 // One toast per build, however often the nav remounts; the sidebar row stays as the way back.
@@ -28,6 +29,7 @@ export function HeliosUpdateRow(props: {
   useEffect(() => {
     if (toastedCommit === update.commit) return;
     toastedCommit = update.commit;
+    recordActivity({ id: `rebuilt:${update.commit}`, kind: "rebuilt", title, detail: description });
     const id = toastManager.add({
       type: "info",
       title,
