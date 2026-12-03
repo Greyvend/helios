@@ -25,6 +25,7 @@ import { useEffect, useRef, useState, type FocusEvent, type ToggleEvent } from "
 import { flushSync } from "react-dom";
 
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
+import { toolInfoForClick } from "~/helios/mcpAppClick";
 import { APP_BASE_NAME, APP_VERSION } from "~/branding";
 import { isConfirmDialogActive, requestConfirmDialog } from "~/confirmDialog";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
@@ -287,7 +288,9 @@ export function McpAppFrame(props: {
       hostContext,
       callTool: async ({ name, arguments: args }) => {
         const { environmentId, input } = scope();
-        const info = await readLive().toolInfo({ environmentId, input: { ...input, name } });
+        const info = toolInfoForClick(
+          await readLive().toolInfo({ environmentId, input: { ...input, name } }),
+        );
         if (info._tag !== "Success") throw commandFailure(info);
         if (!info.value.callable)
           throw new McpAppHostRefusal({ message: "This app cannot call that tool." });

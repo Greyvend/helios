@@ -25,6 +25,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpAppModelContext from "./McpAppModelContext.ts";
+import { heliosAppFallback } from "../helios/heliosAppFallback.ts";
 
 /** Reports stopped sessions without starting them; app views must not spend provider turns. */
 export class McpAppRequests extends Context.Service<
@@ -135,7 +136,8 @@ const make = Effect.gen(function* () {
   });
 
   const callTool = Effect.fn("McpAppRequests.callTool")(function* (input: McpAppCallToolInput) {
-    const resolved = yield* resolve(input);
+    // Helios: a click on an app whose session ended goes through a helper session instead.
+    const resolved = yield* resolve(input).pipe(heliosAppFallback(input, resolveApp));
     // Enforce hidden-tool restrictions server-side; client checks cannot enforce the spec.
     const tool = yield* findTool(input.threadId, resolved, input.name);
     if (tool === undefined || !mcpAppToolCallableByApp(tool._meta)) {

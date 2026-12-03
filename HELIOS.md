@@ -70,8 +70,11 @@ output, as a message saying Serge ran it (`HeliosTerminalRun.ts`). Its shell exi
 command's program ends, which is where the exit code comes from; a command that never starts a
 program reports without one.
 
-MCP sign-in works after the reporting session has ended: `HeliosSignInHelper` starts one cheap turn
-in a hidden helper thread on the same provider and signs in through it (`McpSignIn.ts` hook).
+MCP sign-in, and a click in an MCP app (say, Send on a Slack draft), work after the thread's agent
+session has ended: `HeliosSignInHelper` starts one cheap turn in a hidden helper thread on the same
+provider and goes through it (`McpSignIn.ts`, `McpAppRequests.ts` and `McpAppFrame.tsx` hooks). The
+app keeps its own server and the callable-tool check; it asks before any call, since the tool's
+read-only flag can't be read without a session. An app that only renders never starts a helper.
 
 ## Change Helios (agents read this)
 

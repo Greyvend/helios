@@ -1,9 +1,9 @@
-// T3 signs an MCP server in through the live agent session that reported it, and an agent session
-// only exists while a turn has run recently. When that session is gone, Helios brings up a hidden
-// helper thread on the same provider with one cheap turn and signs in through it. The agent keeps
-// the credential itself, so every thread on that provider is signed in afterwards.
+// MCP sign-in and MCP app calls need a live agent session, which exists only after a recent turn.
+// With the thread's session gone, Helios runs one cheap turn in a hidden helper thread on the same
+// provider and goes through it. Credentials live in the agent, so a sign-in there holds everywhere.
 import {
   CommandId,
+  McpAppRequestError,
   MessageId,
   ProviderMcpSignInError,
   type ModelSelection,
@@ -28,12 +28,19 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 
 const HELPER_TAGS = ["helios:system", "helios:sign-in"] as const;
 const HELPER_PROMPT =
-  "Helios started this session only to sign an MCP server in. Reply with OK and nothing else.";
+  "Helios started this session only to reach an MCP server. Reply with OK and nothing else.";
 const HELPER_TURN_TIMEOUT_MS = 120_000;
+
+type SessionRuntime = ProviderAdapter.ProviderAdapterV2SessionRuntime;
 
 export interface LiveSignInSession {
   readonly providerThread: OrchestrationV2ProviderThread;
-  readonly mcpSignIn: NonNullable<ProviderAdapter.ProviderAdapterV2SessionRuntime["mcpSignIn"]>;
+  readonly mcpSignIn: NonNullable<SessionRuntime["mcpSignIn"]>;
+}
+
+export interface LiveAppSession {
+  readonly providerThread: OrchestrationV2ProviderThread;
+  readonly mcpApps: NonNullable<SessionRuntime["mcpApps"]>;
 }
 
 export class HeliosSignInHelper extends Context.Service<
@@ -44,6 +51,10 @@ export class HeliosSignInHelper extends Context.Service<
       threadId: ThreadId,
       server: string,
     ) => Effect.Effect<LiveSignInSession, ProviderMcpSignInError>;
+    /** A live session on `threadId`'s provider that can run an MCP app's tool calls. */
+    readonly liveAppSession: (
+      threadId: ThreadId,
+    ) => Effect.Effect<LiveAppSession, McpAppRequestError>;
   }
 >()("t3/helios/HeliosSignInHelper") {}
 
@@ -65,11 +76,12 @@ const make = Effect.gen(function* () {
     for (const providerThread of providerThreads.toReversed()) {
       if (providerThread.providerSessionId === null) continue;
       const runtime = Option.getOrUndefined(yield* sessions.get(providerThread.providerSessionId));
-      if (runtime?.mcpSignIn !== undefined) {
-        return Option.some({ providerThread, mcpSignIn: runtime.mcpSignIn });
-      }
+      if (runtime !== undefined) return Option.some({ providerThread, runtime });
     }
-    return Option.none<LiveSignInSession>();
+    return Option.none<{
+      providerThread: OrchestrationV2ProviderThread;
+      runtime: SessionRuntime;
+    }>();
   });
 
   /** The provider's cheapest model, so the helper turn costs next to nothing. */
@@ -87,7 +99,6 @@ const make = Effect.gen(function* () {
 
   const startHelperTurn = Effect.fn("HeliosSignInHelper.startHelperTurn")(function* (
     threadId: ThreadId,
-    server: string,
   ) {
     const { thread } = yield* threads.getThreadRecords(threadId, []);
     const instanceId = thread.modelSelection.instanceId;
@@ -147,19 +158,19 @@ const make = Effect.gen(function* () {
       timeoutMs: HELPER_TURN_TIMEOUT_MS,
     });
     const live = yield* liveOf(helper.threadId);
-    if (Option.isNone(live)) {
-      return yield* new ProviderMcpSignInError({
-        server,
-        detail: "The helper session did not stay open. Try again.",
-      });
-    }
+    if (Option.isNone(live)) return yield* Effect.fail("helper-session-closed" as const);
     return live.value;
   });
 
   const liveSession = (threadId: ThreadId, server: string) =>
     lock
-      .withPermits(1)(startHelperTurn(threadId, server))
+      .withPermits(1)(startHelperTurn(threadId))
       .pipe(
+        Effect.flatMap(({ providerThread, runtime }) =>
+          runtime.mcpSignIn === undefined
+            ? Effect.fail("no-sign-in" as const)
+            : Effect.succeed({ providerThread, mcpSignIn: runtime.mcpSignIn }),
+        ),
         Effect.catch((cause) =>
           Effect.logWarning("helios.sign-in-helper.failed", {
             threadId,
@@ -181,7 +192,31 @@ const make = Effect.gen(function* () {
         ),
       );
 
-  return HeliosSignInHelper.of({ liveSession });
+  const liveAppSession = (threadId: ThreadId) =>
+    lock
+      .withPermits(1)(startHelperTurn(threadId))
+      .pipe(
+        Effect.flatMap(({ providerThread, runtime }) =>
+          runtime.mcpApps === undefined
+            ? Effect.fail("no-mcp-apps" as const)
+            : Effect.succeed({ providerThread, mcpApps: runtime.mcpApps }),
+        ),
+        Effect.catch((cause) =>
+          Effect.logWarning("helios.app-helper.failed", {
+            threadId,
+            cause:
+              typeof cause === "object" && cause !== null && "_tag" in cause
+                ? cause._tag
+                : String(cause),
+          }).pipe(
+            Effect.andThen(
+              Effect.fail(new McpAppRequestError({ threadId, reason: "session-stopped" })),
+            ),
+          ),
+        ),
+      );
+
+  return HeliosSignInHelper.of({ liveSession, liveAppSession });
 });
 
 export const layer = Layer.effect(HeliosSignInHelper, make);
