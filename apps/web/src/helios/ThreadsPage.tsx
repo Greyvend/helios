@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -72,6 +71,7 @@ import {
   timeAgo,
   waitingOnUser,
 } from "./state";
+import { PullRequestBadge } from "./PullRequestBadge";
 import { TicketLinks } from "./TicketLinks";
 import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
 
@@ -589,9 +589,7 @@ function ThreadRow(props: {
             {[props.project, group, timeAgo(thread.updatedAt)].filter(Boolean).join(" · ")}
           </span>
           {pr === null ? null : (
-            <span className="inline-flex shrink-0 items-center gap-0.5">
-              <PullRequestGlyph.pullRequest className="size-3" />#{pr.number}
-            </span>
+            <PullRequestBadge environmentId={thread.environmentId} pullRequest={pr} />
           )}
           <TicketLinks tickets={props.tickets} />
         </div>

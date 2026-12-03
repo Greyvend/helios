@@ -8,23 +8,43 @@ const ticketLink = (id: string, children: ElementContent[]): Element => ({
   children,
 });
 
-/** Ticket ids in chat text (`ABC-12`) as links to Linear, which then preview like any Linear link. */
-export function linkTickets(parts: ElementContent[]): ElementContent[] {
+interface TextLink {
+  readonly index: number;
+  readonly text: string;
+  readonly href: string;
+}
+
+/** Splits text parts around what `find` returns, each found span becoming a link. */
+export function linkMatches(
+  parts: ElementContent[],
+  find: (text: string) => ReadonlyArray<TextLink>,
+): ElementContent[] {
   return parts.flatMap((part) => {
     if (part.type !== "text") return [part];
-    const found = ticketIdMatches(part.value);
+    const found = find(part.value);
     if (found.length === 0) return [part];
     const linked: ElementContent[] = [];
     let start = 0;
-    for (const { index, id } of found) {
+    for (const { index, text, href } of found) {
       if (start < index) linked.push({ type: "text", value: part.value.slice(start, index) });
-      linked.push(ticketLink(id, [{ type: "text", value: id }]));
-      start = index + id.length;
+      linked.push({
+        type: "element",
+        tagName: "a",
+        properties: { href },
+        children: [{ type: "text", value: text }],
+      });
+      start = index + text.length;
     }
     if (start < part.value.length) linked.push({ type: "text", value: part.value.slice(start) });
     return linked;
   });
 }
+
+/** Ticket ids in chat text (`ABC-12`) as links to Linear, which then preview like any Linear link. */
+export const linkTickets = (parts: ElementContent[]) =>
+  linkMatches(parts, (text) =>
+    ticketIdMatches(text).map(({ index, id }) => ({ index, text: id, href: linearIssueUrl(id) })),
+  );
 
 /** Inline code holding only a ticket id links too; code with more in it is a command, left alone. */
 export function linkTicketCode(code: Element): Element {

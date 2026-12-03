@@ -1,0 +1,45 @@
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import type { ElementContent } from "hast";
+
+import { readProjects } from "~/state/entities";
+import { linkMatches } from "./ticketAutolinks";
+
+// `owner/repo#12`, or a known repository's name before `#12`, ` #12` or ` PR #12`.
+const REFERENCE =
+  /(?<![\w./-])(?:([\w.-]+)\/([\w.-]+)#([1-9]\d*)|([\w.-]+)(?:#| #| PR #)([1-9]\d*))(?![\w])/giu;
+
+/** GitHub repositories of Serge's projects by name (`revaiapi` → `revdotcom/revaiapi`). */
+function knownRepositories(projects: ReadonlyArray<EnvironmentProject>) {
+  const known = new Map<string, string>();
+  for (const { repositoryIdentity: identity } of projects) {
+    if (identity?.provider !== "github" || !identity.owner || !identity.name) continue;
+    known.set(identity.name.toLowerCase(), `${identity.owner}/${identity.name}`);
+  }
+  return known;
+}
+
+/** Pull request references in chat text, linked to GitHub so they preview like any PR link. */
+export function pullRequestReferences(
+  text: string,
+  projects: ReadonlyArray<EnvironmentProject> = readProjects(),
+) {
+  if (!text.includes("#")) return [];
+  const known = knownRepositories(projects);
+  const links: Array<{ index: number; text: string; href: string }> = [];
+  for (const match of text.matchAll(REFERENCE)) {
+    const [matched, owner, repo, qualifiedNumber, name, number] = match;
+    const repository =
+      owner && repo ? `${owner}/${repo}` : name ? known.get(name.toLowerCase()) : undefined;
+    const pull = qualifiedNumber ?? number;
+    if (repository === undefined || pull === undefined) continue;
+    links.push({
+      index: match.index,
+      text: matched,
+      href: `https://github.com/${repository}/pull/${pull}`,
+    });
+  }
+  return links;
+}
+
+export const linkPullRequests = (parts: ElementContent[]) =>
+  linkMatches(parts, (text) => pullRequestReferences(text));

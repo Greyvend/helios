@@ -64,6 +64,10 @@ details window) shows Helios's card: title, status, assignee and last update, re
 (`HeliosLinear.ts`) with the Linear key saved under Settings → Source control → Issue trackers. A
 click still opens Linear. Without a key the card says so and links to that setting.
 
+Pull request references in chat (`owner/repo#12`, or a project's repository name before `#12`,
+` #12` or ` PR #12`) link to GitHub and show T3 Code's PR hover card; so does the PR number on a
+Threads row. A bare `PR #12` stays text, since chat Markdown has no thread context to resolve it.
+
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
 output, as a message saying Serge ran it (`HeliosTerminalRun.ts`). Its shell exits once the
@@ -127,7 +131,8 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 `DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `server.ts`
 (`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
 (title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
-text link to Linear, `helios/ticketAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
+text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,
+`helios/pullRequestAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
 links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`), `ChatView.tsx`
 (`HeliosChatHeader`), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
 (`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` and `<StartThreadButton>` beside the title).

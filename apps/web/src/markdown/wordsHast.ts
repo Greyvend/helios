@@ -21,6 +21,7 @@ import {
   sanitizeChatHast,
 } from "@t3tools/shared/markdownHast";
 
+import { linkPullRequests } from "../helios/pullRequestAutolinks";
 import { linkTicketCode, linkTickets } from "../helios/ticketAutolinks";
 import { rehypeChipPunctuation } from "../components/chat/markdownChipPunctuation";
 import { rehypeHeadingIds } from "../components/chat/markdownFragments";
@@ -611,7 +612,7 @@ function linkText(value: string, walk: Walk): ElementContent[] | null {
     offset = index + path.length;
   }
   if (offset < value.length) parts.push({ type: "text", value: value.slice(offset) });
-  parts = linkTickets(parts);
+  parts = linkPullRequests(linkTickets(parts));
   const autolinks = walk.options.extensions.changeRequest?.autolinks;
   if (autolinks) {
     parts = parts.flatMap((part) => {
