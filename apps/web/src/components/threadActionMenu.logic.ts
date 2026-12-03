@@ -188,8 +188,8 @@ export function buildThreadActionMenuItems(
     ...(state.supports.pinning
       ? [
           state.isPinned
-            ? { id: "unpin" as const, label: resolve(msg("Unpin thread")), icon: "pin-off" }
-            : { id: "pin" as const, label: resolve(msg("Pin thread")), icon: "pin" },
+            ? { id: "unpin" as const, label: resolve(msg("Unstar thread")), icon: "star-off" }
+            : { id: "pin" as const, label: resolve(msg("Star thread")), icon: "star" },
         ]
       : []),
     ...(state.supports.settlement

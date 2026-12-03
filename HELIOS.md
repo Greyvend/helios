@@ -128,6 +128,9 @@ text link to Linear, `helios/ticketAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketC
 links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`), `ChatView.tsx`
 (`HeliosChatHeader`), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
 (`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width).
+Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
+`threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,
+`useThreadActions.ts`, `useThreadActionMenu.ts`, `useThreadLifecycle.tsx` and the settings files.
 
 Verify with `effect-tsgo tsrs --noEmit` run in each package: `vp run typecheck` caches results and
 can report a stale pass.

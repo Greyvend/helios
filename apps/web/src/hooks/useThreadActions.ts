@@ -158,7 +158,9 @@ export class ThreadPinningUnsupportedError extends Schema.TaggedError<ThreadPinn
 ) {
   override get message(): string {
     return m(
-      msg("This environment's server does not support pinning yet. Update the server to use Pin."),
+      msg(
+        "This environment's server does not support starring yet. Update the server to use Star.",
+      ),
     );
   }
 }
@@ -205,9 +207,9 @@ async function requestThreadUnpinConfirmation(input: {
     confirm(
       [
         input.title === null
-          ? m(msg('Unpin thread "this thread"?'))
-          : m(msg('Unpin thread "{title}"?', { title: input.title })),
-        m(msg("This will move the thread out of your pinned section.")),
+          ? m(msg('Unstar thread "this thread"?'))
+          : m(msg('Unstar thread "{title}"?', { title: input.title })),
+        m(msg("This will move the thread out of Starred.")),
       ].join("\n"),
     ),
   );
@@ -812,7 +814,7 @@ export function useThreadActions() {
 
   const pinThread = async (target: ScopedThreadRef, opts: { orderKey?: string } = {}) => {
     const result = await sendPin(target, opts);
-    if (result._tag === "Success") announce(m(msg("Pinned 1 thread")));
+    if (result._tag === "Success") announce(m(msg("Starred 1 thread")));
     return result;
   };
 

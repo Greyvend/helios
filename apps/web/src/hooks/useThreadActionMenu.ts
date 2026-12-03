@@ -245,7 +245,7 @@ export function useThreadActionMenu(input: {
           await reportFailure(m(msg("Failed to wake thread")), () => unsnoozeThread(threadRef));
           return;
         case "pin":
-          await reportFailure(m(msg("Failed to pin thread")), () => pinThread(threadRef));
+          await reportFailure(m(msg("Failed to star thread")), () => pinThread(threadRef));
           return;
         case "unpin": {
           await reportFailure(m(msg("Failed to unpin thread")), () =>

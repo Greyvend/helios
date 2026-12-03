@@ -17,6 +17,8 @@ import {
   PinOffIcon,
   RefreshCwIcon,
   TimerIcon,
+  StarIcon,
+  StarOffIcon,
   Trash2Icon,
 } from "lucide-react";
 
@@ -45,6 +47,8 @@ const ICONS: Record<string, LucideIcon> = {
   pin: PinIcon,
   "pin-off": PinOffIcon,
   "refresh-cw": RefreshCwIcon,
+  star: StarIcon,
+  "star-off": StarOffIcon,
   timer: TimerIcon,
   trash: Trash2Icon,
 };

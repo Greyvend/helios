@@ -945,9 +945,9 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "unpin-confirmation",
-    title: msg("Unpin confirmation"),
+    title: msg("Unstar confirmation"),
     to: "/settings/general",
-    searchTerms: [msg("ask before thread pinned section")],
+    searchTerms: [msg("ask before thread starred section")],
   },
   {
     id: "archive-confirmation",
