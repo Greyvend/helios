@@ -130,7 +130,7 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 text link to Linear, `helios/ticketAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
 links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`), `ChatView.tsx`
 (`HeliosChatHeader`), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
-(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` beside the title).
+(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` and `<StartThreadButton>` beside the title).
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,
 `useThreadActions.ts`, `useThreadActionMenu.ts`, `useThreadLifecycle.tsx` and the settings files.

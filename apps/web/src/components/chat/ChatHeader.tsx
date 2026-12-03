@@ -5,6 +5,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { HeaderStar } from "~/helios/HeaderStar";
+import { StartThreadButton } from "~/helios/StartThreadButton";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -395,7 +396,10 @@ export const ChatHeader = memo(function ChatHeader({
             </SharedTooltipTrigger>
           )}
           {renamingTitle === null && isServerThread ? (
-            <HeaderStar threadRef={activeThreadRef} />
+            <>
+              <HeaderStar threadRef={activeThreadRef} />
+              <StartThreadButton threadRef={activeThreadRef} />
+            </>
           ) : null}
           {renamingTitle === null && activeThreadLinkOrigin ? (
             <SharedTooltipTrigger
