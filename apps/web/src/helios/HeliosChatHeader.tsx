@@ -1,0 +1,15 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { ComponentProps } from "react";
+
+import { ChatHeader } from "~/components/chat/ChatHeader";
+import { useThreadShell } from "~/state/entities";
+import { isOrchestrator } from "./state";
+
+/** Home shows no title, rename, menu or project above the orchestrator's chat. */
+export function HeliosChatHeader(props: ComponentProps<typeof ChatHeader>) {
+  const thread = useThreadShell(
+    scopeThreadRef(props.activeThreadEnvironmentId, props.activeThreadId),
+  );
+  if (thread !== null && isOrchestrator(thread)) return <div className="min-w-0 flex-1" />;
+  return <ChatHeader {...props} />;
+}

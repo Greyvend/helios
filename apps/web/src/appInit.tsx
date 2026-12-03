@@ -3,6 +3,7 @@ import {
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import { windowThreadTitle } from "~/helios/orchestratorLock";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import type { ClientSettings } from "@t3tools/contracts/settings";
 import { createBrowserHistory, createHashHistory } from "@tanstack/react-router";
@@ -179,7 +180,7 @@ function startDocumentTitle(router: AppRouter): void {
           appAtomRegistry.get(primaryServerConfigAtom)?.environment.serverVersion ?? null,
       }),
       projectTitle: project?.title ?? null,
-      threadTitle: thread?.title ?? null,
+      threadTitle: windowThreadTitle(thread),
       ...(getClientSettings().screenReaderWindowTitle && {
         screenReader: {
           threadStatus: windowTitleThreadStatus(thread),

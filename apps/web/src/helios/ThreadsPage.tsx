@@ -557,15 +557,18 @@ function ThreadRow(props: {
           {onRename === undefined || draftTitle === null ? (
             <span className="min-w-0 truncate text-sm">{thread.title}</span>
           ) : (
-            <ThreadRenameInput
-              title={draftTitle}
-              onTitleChange={setDraftTitle}
-              onCommit={() => {
-                setDraftTitle(null);
-                onRename(draftTitle);
-              }}
-              onCancel={() => setDraftTitle(null)}
-            />
+            // The field hugs the title rather than filling the row.
+            <span className="flex min-w-0 max-w-full [&>input]:field-sizing-content [&>input]:min-w-16 [&>input]:flex-none [&>input]:max-w-full">
+              <ThreadRenameInput
+                title={draftTitle}
+                onTitleChange={setDraftTitle}
+                onCommit={() => {
+                  setDraftTitle(null);
+                  onRename(draftTitle);
+                }}
+                onCancel={() => setDraftTitle(null)}
+              />
+            </span>
           )}
           {risk === null ? null : <RiskBadge risk={risk} />}
         </div>

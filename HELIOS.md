@@ -18,7 +18,7 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 | Area      | What it does                                                                                                                                                                                                                                                                                                                                                                              |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home      | The orchestrator: one chat, the main window, not listed among other threads. It reads the inbox, starts and messages other threads, runs the daily check-in, and reports; the work happens in separate threads you can open and take over.                                                                                                                                                |
+| Home      | The orchestrator: one chat, the main window, not listed among other threads, with no title bar and no rename, archive, star or move (`helios/orchestratorLock.ts`). It reads the inbox, starts and messages other threads, runs the daily check-in, and reports; the work happens in separate threads you can open and take over.                                                         |
 | Inbox     | Every 5 minutes: what Slack, the Linear inbox and Gmail need from you, filtered to things you must act on. List by default with the refresh time; card stack behind a switch. Any item can become a thread.                                                                                                                                                                               |
 | Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle, Settled), project or custom group. Clicking a row opens the thread in Helios, double-clicking renames it; every row has Go and Reply. The sidebar lists no threads. |
 | Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                                                           |
@@ -125,7 +125,9 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 (`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
 (title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
 text link to Linear, `helios/ticketAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
-links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`).
+links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`), `ChatView.tsx`
+(`HeliosChatHeader`), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
+(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width).
 
 Verify with `effect-tsgo tsrs --noEmit` run in each package: `vp run typecheck` caches results and
 can report a stale pass.

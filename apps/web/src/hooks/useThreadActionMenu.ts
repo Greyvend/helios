@@ -1,4 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { isLockedThread } from "~/helios/orchestratorLock";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { requestCustomSnooze } from "../components/CustomSnoozeDialog";
 import { openGuestShareDialog } from "../components/chat/guestShareDialogState";
@@ -124,7 +125,7 @@ export function useThreadActionMenu(input: {
   const readMenu = () => {
     if (threadRef === null) return null;
     const thread = readThreadShell(threadRef);
-    if (!thread) return null;
+    if (!thread || isLockedThread(threadRef)) return null;
     const now = new Date();
     const configLoaded = readEnvironmentServerConfigLoaded(threadRef.environmentId);
     const supports = {

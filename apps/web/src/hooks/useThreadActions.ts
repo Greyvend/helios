@@ -37,6 +37,7 @@ import { vcsEnvironment } from "../state/vcs";
 import { useNewThreadHandler } from "./useHandleNewThread";
 import { refreshArchivedThreadsForEnvironment } from "../lib/archivedThreadsState";
 import { releaseComposerDraftUploads } from "../lib/composerDraftUploads";
+import { lockOrchestrator } from "~/helios/orchestratorLock";
 import { announce } from "../lib/announce";
 import { m } from "../i18n/messages";
 import { readLocalApi } from "../localApi";
@@ -1063,7 +1064,7 @@ export function useThreadActions() {
     return deleteThread(target);
   };
 
-  return {
+  return lockOrchestrator({
     archiveThread,
     unarchiveThread,
     deleteThread,
@@ -1084,5 +1085,5 @@ export function useThreadActions() {
         environmentId: target.environmentId,
         input: { threadId: target.threadId },
       }),
-  };
+  });
 }

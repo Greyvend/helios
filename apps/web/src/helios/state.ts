@@ -14,6 +14,9 @@ import {
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { randomUUID } from "../lib/utils";
+import { isOrchestrator, ORCHESTRATOR_TAG } from "./orchestratorLock";
+
+export { isOrchestrator, ORCHESTRATOR_TAG };
 
 export const newCommandId = () => CommandId.make(randomUUID());
 
@@ -42,8 +45,6 @@ export const heliosAppUpdateApply = createEnvironmentRpcCommand(connectionAtomRu
   tag: WS_METHODS.heliosAppUpdateApply,
 });
 
-/** The one thread Helios treats as the orchestrator. The orchestrator tags itself on first run. */
-export const ORCHESTRATOR_TAG = "helios:orchestrator";
 /** Scanner, autopilot and other scheduled plumbing: shown under Schedules, not in Chats. */
 const SYSTEM_TAG = "helios:system";
 /** `group:<name>` puts a thread in a custom group on the Chats board. */
@@ -51,9 +52,6 @@ const GROUP_TAG_PREFIX = "group:";
 
 const threadTags = (thread: EnvironmentThreadShell): ReadonlyArray<string> =>
   thread.source.tags ?? [];
-
-export const isOrchestrator = (thread: EnvironmentThreadShell) =>
-  threadTags(thread).includes(ORCHESTRATOR_TAG);
 
 export const isSystemThread = (thread: EnvironmentThreadShell) =>
   threadTags(thread).includes(SYSTEM_TAG);
