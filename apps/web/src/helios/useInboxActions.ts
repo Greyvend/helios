@@ -5,6 +5,7 @@ import { useGT } from "gt-react";
 import { useState } from "react";
 
 import { newMessageId } from "~/lib/utils";
+import { readLocalApi } from "~/localApi";
 import { useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { threadEnvironment } from "~/state/threads";
@@ -140,5 +141,22 @@ export function useInboxActions() {
     });
   };
 
-  return { orchestrator, notice, answerItem, answerThread, openItem, sendTo, setItemState };
+  /** Opens where an item came from: its thread in Helios, else its page in the browser. */
+  const openOrigin = (item: HeliosInboxItem) => {
+    if (item.threadId !== null || item.source === "claude") return void openItem(item);
+    if (item.url === null) return;
+    void readLocalApi()
+      ?.shell.openExternal(item.url)
+      .catch(() => setNotice(gt("Couldn't open that link. Try again.")));
+  };
+
+  return {
+    orchestrator,
+    notice,
+    answerItem,
+    answerThread,
+    openOrigin,
+    sendTo,
+    setItemState,
+  };
 }

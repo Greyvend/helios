@@ -290,7 +290,7 @@ export function ThreadsPage() {
                 item={item}
                 onState={actions.setItemState}
                 onAnswer={actions.answerItem}
-                onOpen={(entry) => void actions.openItem(entry)}
+                onOpen={actions.openOrigin}
               />
             ))}
           </Section>

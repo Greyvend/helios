@@ -239,8 +239,8 @@ export function InboxItemRow(props: {
   readonly item: HeliosInboxItem;
   readonly onState: (item: HeliosInboxItem, state: HeliosInboxState) => void;
   readonly onAnswer: (item: HeliosInboxItem, answer: InboxAnswer) => Promise<boolean>;
-  /** Set where the item stands for a thread: clicking the row opens it. */
-  readonly onOpen?: (item: HeliosInboxItem) => void;
+  /** Clicking the row opens where the item came from, if it has anywhere to go. */
+  readonly onOpen: (item: HeliosInboxItem) => void;
 }) {
   const gt = useGT();
   const [replying, setReplying] = useState(false);
@@ -251,8 +251,8 @@ export function InboxItemRow(props: {
     await props.onAnswer(item, { thread: true });
     setStarting(false);
   };
-  const onOpen = props.onOpen;
-  const openRow = onOpen === undefined ? null : () => onOpen(item);
+  const hasOrigin = item.threadId !== null || item.source === "claude" || item.url !== null;
+  const openRow = hasOrigin ? () => props.onOpen(item) : null;
   return (
     <div
       {...(openRow === null ? {} : rowLinkProps(item.title, openRow))}

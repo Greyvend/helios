@@ -228,6 +228,7 @@ export function InboxPage() {
                         item={item}
                         onState={actions.setItemState}
                         onAnswer={actions.answerItem}
+                        onOpen={actions.openOrigin}
                       />
                     </SortableRow>
                   ))}
@@ -240,6 +241,7 @@ export function InboxPage() {
                     item={item}
                     onState={actions.setItemState}
                     onAnswer={actions.answerItem}
+                    onOpen={actions.openOrigin}
                   />
                 ))}
               </Section>
