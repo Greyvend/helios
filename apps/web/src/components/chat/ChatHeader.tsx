@@ -22,6 +22,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
+import { cancelPendingClick, openTitleMenu, useF2Rename } from "~/helios/doubleClick";
 import { Badge } from "../ui/badge";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
@@ -210,12 +211,13 @@ export const ChatHeader = memo(function ChatHeader({
   const openMenuFromTitle = (event: ReactMouseEvent<HTMLButtonElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    openMenu({ x: rect.left, y: rect.bottom + 4 }, contextMenuSourceOf(event));
+    const source = contextMenuSourceOf(event);
+    openTitleMenu(event, () => openMenu({ x: rect.left, y: rect.bottom + 4 }, source));
   };
-  // A native menu takes the second click, so only the in-page menu lets a double-click reach here.
   const handleTitleDoubleClick = (event: ReactMouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if ((event.target as HTMLElement).closest("[data-thread-title-chevron]") !== null) return;
+    cancelPendingClick();
     closeMenu();
     startRename();
   };
@@ -239,6 +241,7 @@ export const ChatHeader = memo(function ChatHeader({
     }
     openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
   };
+  useF2Rename(canOperateThread && renamingTitle === null ? startRename : null);
   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter") {

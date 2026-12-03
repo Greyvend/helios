@@ -116,7 +116,8 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 (brand mark), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `server.ts`
-(`HeliosTerminalRun.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`).
+(`HeliosTerminalRun.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
+(title double-click and F2 rename, `helios/doubleClick.ts`).
 
 Verify with `effect-tsgo tsrs --noEmit` run in each package: `vp run typecheck` caches results and
 can report a stale pass.

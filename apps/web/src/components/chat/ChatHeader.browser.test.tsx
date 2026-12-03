@@ -73,12 +73,34 @@ it.each(["blur", "Enter"] as const)(
   },
 );
 
-it("opens the thread menu on a desktop title click without waiting", async () => {
+it("on desktop, the chevron opens the menu at once and a title click once no second click follows", async () => {
   openMenu.mockClear();
   using _bridge = stubGlobal("desktopBridge", {});
   await using screen = await render(header("New thread"));
-  await screen.getByRole("button", { name: "Thread actions for New thread" }).click();
+  const title = screen.getByRole("button", { name: "Thread actions for New thread" });
+  await userEvent.click(title.element().querySelector("[data-thread-title-chevron]")!);
   expect(openMenu).toHaveBeenCalledOnce();
+  await title.click();
+  await expect.poll(() => openMenu.mock.calls.length).toBe(2);
+});
+
+it("on desktop, a title double-click renames without opening the menu", async () => {
+  openMenu.mockClear();
+  using _bridge = stubGlobal("desktopBridge", {});
+  await using screen = await render(header("New thread"));
+  await screen.getByRole("button", { name: "Thread actions for New thread" }).dblClick();
+  await expect
+    .element(screen.getByRole("textbox", { name: "Thread title" }))
+    .toHaveValue("New thread");
+  expect(openMenu).not.toHaveBeenCalled();
+});
+
+it("renames the thread on F2", async () => {
+  await using screen = await render(header("New thread"));
+  await userEvent.keyboard("{F2}");
+  await expect
+    .element(screen.getByRole("textbox", { name: "Thread title" }))
+    .toHaveValue("New thread");
 });
 
 it("keeps the Escape that cancels a rename from also reaching window shortcuts", async () => {

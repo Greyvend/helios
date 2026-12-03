@@ -14,6 +14,7 @@ import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
+import { afterDoubleClickWindow, cancelPendingClick } from "./doubleClick";
 import { SourceIcon, sourceLabel } from "./SourceIcon";
 import { timeAgo } from "./state";
 import type { InboxAnswer } from "./useInboxActions";
@@ -22,10 +23,6 @@ import type { InboxAnswer } from "./useInboxActions";
 const fromControl = (target: EventTarget) =>
   target instanceof Element &&
   target.closest("button, a, input, textarea, [data-row-control]") !== null;
-
-// A row that renames on double-click waits this long before a single click opens it.
-const DOUBLE_CLICK_MS = 250;
-let pendingOpen: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Makes a whole list row open its target on click or Enter. With `onRename`, a double-click or
@@ -43,14 +40,14 @@ export const rowLinkProps = (label: string, onOpen: () => void, onRename?: () =>
   },
   onClick: (event: MouseEvent) => {
     if (fromControl(event.target)) return;
-    clearTimeout(pendingOpen);
+    cancelPendingClick();
     if (onRename !== undefined && event.detail > 1) {
       onRename();
       return;
     }
     if (window.getSelection()?.toString()) return;
     if (onRename === undefined) onOpen();
-    else pendingOpen = setTimeout(onOpen, DOUBLE_CLICK_MS);
+    else afterDoubleClickWindow(event.detail, onOpen);
   },
   onKeyDown: (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
