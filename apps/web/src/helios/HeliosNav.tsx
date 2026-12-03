@@ -13,14 +13,7 @@ import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { HeliosUpdateRow } from "./HeliosUpdate";
 import { isInboxItem } from "./InboxPage";
-import {
-  heliosInboxLive,
-  isLiveThread,
-  isOrchestrator,
-  isSystemThread,
-  needsUser,
-  pickOrchestrator,
-} from "./state";
+import { heliosInboxLive, needsUser, pickOrchestrator, waitingOnUser } from "./state";
 
 function Count({ value, tone }: { value: number; tone: "attention" | "muted" }) {
   if (value === 0) return null;
@@ -64,16 +57,9 @@ export function HeliosNav() {
     environmentId === null ? null : heliosInboxLive({ environmentId, input: {} }),
   );
   const orchestrator = pickOrchestrator(threads);
-  const waiting = threads.filter(
-    (thread) =>
-      isLiveThread(thread) &&
-      !isSystemThread(thread) &&
-      !isOrchestrator(thread) &&
-      needsUser(thread),
-  ).length;
-  const open = inbox.data?.items.filter((item) => item.state === "open") ?? [];
-  const openItems = open.filter(isInboxItem).length;
-  const desktopWaiting = open.length - openItems;
+  const items = inbox.data?.items ?? [];
+  const waiting = waitingOnUser(threads, items);
+  const openItems = items.filter((item) => item.state === "open" && isInboxItem(item)).length;
   const appUpdate = inbox.data?.appUpdate ?? null;
   const orchestratorPath =
     orchestrator === null ? null : `/${orchestrator.environmentId}/${orchestrator.id}`;
@@ -119,7 +105,9 @@ export function HeliosNav() {
           icon={<ListTodoIcon />}
           label={gt("Threads")}
           to={<Link to="/threads" />}
-          trailing={<Count value={waiting + desktopWaiting} tone="attention" />}
+          trailing={
+            <Count value={waiting.requests.length + waiting.threads.length} tone="attention" />
+          }
         />
         <NavRow
           active={pathname === "/schedules"}

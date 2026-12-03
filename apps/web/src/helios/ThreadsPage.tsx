@@ -70,6 +70,7 @@ import {
   threadTickets,
   threadRisk,
   timeAgo,
+  waitingOnUser,
 } from "./state";
 import { TicketLinks } from "./TicketLinks";
 import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
@@ -137,10 +138,9 @@ export function ThreadsPage() {
   };
   // Sessions that asked for you stay here until you answer, settle or dismiss them; opening one
   // to read it does not count.
-  const waitingItems = (inbox.data?.items ?? []).filter(
-    (item) => item.source === "claude" && item.state === "open",
-  );
-  const waitingIds = new Set(waitingItems.flatMap((item) => item.threadId ?? []));
+  const waitingOn = waitingOnUser(work, inbox.data?.items ?? []);
+  const waitingItems = waitingOn.requests;
+  const waitingIds = waitingOn.requestThreadIds;
   const waiting = waitingItems.filter((item) =>
     matches(item.title, item.who, item.quote, projectOf(item.threadId)),
   );
@@ -148,7 +148,8 @@ export function ThreadsPage() {
     (thread) =>
       !onPriorities.has(thread.id) &&
       !waitingIds.has(thread.id) &&
-      (showSettled || !isSettled(thread)) &&
+      // A settled thread that still asks for something stays in Waiting on you, as the badge counts it.
+      (showSettled || !isSettled(thread) || needsUser(thread)) &&
       matches(
         thread.title,
         thread.branch,

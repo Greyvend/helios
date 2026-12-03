@@ -1,6 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   CommandId,
+  type HeliosInboxItem,
   type HeliosRisk,
   linearIssueUrl,
   ORCHESTRATION_V2_WS_METHODS,
@@ -120,12 +121,40 @@ export const threadTickets = (
 export const isLiveThread = (thread: EnvironmentThreadShell) =>
   thread.archivedAt === null && thread.deletedAt === null;
 
-/** Waits on the user: an approval, a question, or a failure they have not looked at. */
+/**
+ * Waits on the user: an approval, a question, or a failure they have neither opened nor settled.
+ * Settling is how Serge says he has seen it.
+ */
 export const needsUser = (thread: EnvironmentThreadShell) =>
   thread.hasPendingApprovals ||
   thread.hasPendingUserInput ||
   (thread.latestRun?.status === "failed" &&
+    !isSettled(thread) &&
     (thread.lastVisitedAt == null || thread.lastVisitedAt < thread.updatedAt));
+
+/**
+ * What sits in Threads' Waiting on you, and what the Threads badge counts: open session requests,
+ * then threads that need the user and have no open request of their own.
+ */
+export const waitingOnUser = (
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  items: ReadonlyArray<HeliosInboxItem>,
+) => {
+  const requests = items.filter((item) => item.source === "claude" && item.state === "open");
+  const requestThreadIds = new Set(requests.flatMap((item) => item.threadId ?? []));
+  return {
+    requests,
+    requestThreadIds,
+    threads: threads.filter(
+      (thread) =>
+        isLiveThread(thread) &&
+        !isSystemThread(thread) &&
+        !isOrchestrator(thread) &&
+        !requestThreadIds.has(thread.id) &&
+        needsUser(thread),
+    ),
+  };
+};
 
 export const pickOrchestrator = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
   threads
