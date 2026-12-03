@@ -18,6 +18,7 @@ import type {
   ProjectionRuntimeRecoveryState,
 } from "./ProjectionStore.ts";
 
+import { heliosResumeDeclined } from "../helios/HeliosResume.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { isNativeMaintenanceCommand } from "./CommandPolicy.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
@@ -318,6 +319,7 @@ export const continueRestartedRun = Effect.fn("RestartContinuation.continueResta
       messageIds: [source.userMessageId],
     })).messages.find((message) => message.id === source.userMessageId);
     if (sourceMessage !== undefined && isNativeMaintenanceCommand(sourceMessage)) return;
+    if (yield* heliosResumeDeclined(source, sourceMessage, projection.providerTurns)) return;
     const note = restartContinuationNote(
       source,
       projection.runs,

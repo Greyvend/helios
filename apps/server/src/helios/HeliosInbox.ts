@@ -23,6 +23,7 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -172,9 +173,28 @@ const make = Effect.gen(function* () {
     }
     return tickets;
   }).pipe(Effect.orElseSucceed(() => ({})));
+  const resumedThreads = Effect.gen(function* () {
+    const rows = yield* sql<{ readonly threadId: string; readonly requestedAt: string }>`
+      SELECT run.thread_id AS "threadId", run.requested_at AS "requestedAt"
+      FROM orchestration_v2_projection_runs AS run
+      WHERE run.ordinal = (
+          SELECT max(latest.ordinal) FROM orchestration_v2_projection_runs AS latest
+          WHERE latest.thread_id = run.thread_id)
+        AND json_extract(run.payload_json, '$.restartContinuationOfRunId') IS NOT NULL`;
+    return Object.fromEntries(rows.map((row) => [row.threadId, row.requestedAt]));
+  }).pipe(Effect.orElseSucceed((): Record<string, string> => ({})));
+  // Resumes start on their own shortly after a restart, so live views watch for a changed set.
+  const resumedChanges = Stream.fromEffectSchedule(
+    resumedThreads.pipe(Effect.map((resumed) => JSON.stringify(resumed))),
+    Schedule.spaced("15 seconds"),
+  ).pipe(Stream.changes, Stream.drop(1), Stream.as(undefined));
   const liveSnapshot = (input: HeliosInboxListInput) =>
-    Effect.all([snapshot(input), threadTickets]).pipe(
-      Effect.map(([inbox, tickets]) => ({ ...inbox, threadTickets: tickets })),
+    Effect.all([snapshot(input), threadTickets, resumedThreads]).pipe(
+      Effect.map(([inbox, tickets, resumed]) => ({
+        ...inbox,
+        threadTickets: tickets,
+        resumedThreads: resumed,
+      })),
     );
 
   const subscribe = (input: HeliosInboxListInput) =>
@@ -184,9 +204,12 @@ const make = Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(changes);
         return Stream.concat(
           Stream.fromEffect(liveSnapshot(input)),
-          Stream.merge(Stream.fromSubscription(subscription), appUpdate.changes).pipe(
-            Stream.mapEffect(() => liveSnapshot(input)),
-          ),
+          Stream.mergeAll(
+            [Stream.fromSubscription(subscription), appUpdate.changes, resumedChanges],
+            {
+              concurrency: "unbounded",
+            },
+          ).pipe(Stream.mapEffect(() => liveSnapshot(input))),
         );
       }),
     );

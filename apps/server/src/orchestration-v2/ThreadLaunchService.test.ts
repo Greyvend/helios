@@ -4353,10 +4353,19 @@ it.effect("runs a person's worktree request in a plain folder with nothing to ch
   Effect.gen(function* () {
     const harness = makeHarness({
       isGitRepository: (cwd) => Effect.succeed(cwd !== project.workspaceRoot),
+      hasCommit: () => Effect.succeed(true),
     });
+    const worktree = { type: "worktree", baseRef: "HEAD" } as const;
+    // A repository with no commit yet has nothing to check out either.
     yield* Effect.gen(function* () {
       const launches = yield* ThreadLaunch.ThreadLaunchService;
-      const worktree = { type: "worktree", baseRef: "HEAD" } as const;
+      assert.deepEqual(
+        yield* launches.resolveClientWorkspaceStrategy({ projectId, workspaceStrategy: worktree }),
+        { type: "root" },
+      );
+    }).pipe(Effect.provide(makeHarness({ hasCommit: () => Effect.succeed(false) }).layer));
+    yield* Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
       assert.deepEqual(
         yield* launches.resolveClientWorkspaceStrategy({ projectId, workspaceStrategy: worktree }),
         { type: "root" },

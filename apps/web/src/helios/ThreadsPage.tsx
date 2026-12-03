@@ -1,5 +1,13 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { HeliosPriorities, HeliosPriority } from "@t3tools/contracts";
+import {
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import {
+  AuthOrchestrationOperateScope,
+  type HeliosPriorities,
+  type HeliosPriority,
+} from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {
@@ -21,6 +29,9 @@ import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { SidebarInset } from "~/components/ui/sidebar";
+import { ThreadRenameInput } from "~/components/sidebar/SidebarThreadRow";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { toastManager } from "~/components/ui/toast";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
@@ -29,6 +40,9 @@ import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
+import { readEnvironmentScope } from "~/state/session";
+import { threadEnvironment } from "~/state/threads";
+import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import {
@@ -92,6 +106,9 @@ export function ThreadsPage() {
   const threads = useQuietThreadShells();
   const projects = useProjects();
   const threadActions = useThreadActions();
+  const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
+    reportFailure: false,
+  });
   const actions = useInboxActions();
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState(readGroupBy);
@@ -102,6 +119,7 @@ export function ThreadsPage() {
   const today = priorities !== null && priorities.date === localDay() ? priorities : null;
   const projectTitle = new Map(projects.map((project) => [project.id, project.title]));
   const firstMessageTickets = inbox.data?.threadTickets ?? {};
+  const resumedAt = inbox.data?.resumedThreads ?? {};
   const ticketsOf = (thread: EnvironmentThreadShell) =>
     threadTickets(thread, firstMessageTickets[thread.id]);
   const work = threads.filter(
@@ -208,6 +226,29 @@ export function ThreadsPage() {
     return sent._tag === "Success";
   };
 
+  // The same checks as renaming from the thread's header: no empty title, no-op when unchanged.
+  const rename = (thread: EnvironmentThreadShell, title: string) => {
+    const trimmed = title.trim();
+    if (trimmed.length === 0) {
+      toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
+      return;
+    }
+    if (trimmed === thread.title) return;
+    void updateThreadMetadata({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, title: trimmed },
+    }).then((result) => {
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        toastManager.add({
+          type: "error",
+          title: gt("Failed to rename thread"),
+          description: error instanceof Error ? error.message : gt("An error occurred."),
+        });
+      }
+    });
+  };
+
   /** Settling or archiving a thread also lets go of the request that put it in Waiting on you. */
   const letGo = (thread: EnvironmentThreadShell) => {
     for (const item of waitingItems) {
@@ -221,7 +262,13 @@ export function ThreadsPage() {
       thread={thread}
       project={projectTitle.get(thread.projectId) ?? null}
       tickets={ticketsOf(thread)}
+      resumedAt={resumedAt[thread.id] ?? null}
       onOpen={() => open(thread)}
+      onRename={
+        readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)
+          ? (title) => rename(thread, title)
+          : undefined
+      }
       onAnswer={(reply) => answer(thread, reply)}
       onStar={() =>
         void (thread.pinnedAt === null
@@ -468,7 +515,10 @@ function ThreadRow(props: {
   readonly thread: EnvironmentThreadShell;
   readonly project: string | null;
   readonly tickets: ReadonlyArray<ThreadTicket>;
+  /** Set while the thread's latest turn is the one Helios resumed after a restart. */
+  readonly resumedAt: string | null;
   readonly onOpen: () => void;
+  readonly onRename: ((title: string) => void) | undefined;
   readonly onAnswer: (answer: ThreadAnswer) => Promise<boolean>;
   readonly onStar: () => void;
   readonly onSettle: () => void;
@@ -477,7 +527,8 @@ function ThreadRow(props: {
   const gt = useGT();
   const m = useMessages();
   const [replying, setReplying] = useState(false);
-  const { thread } = props;
+  const [draftTitle, setDraftTitle] = useState<string | null>(null);
+  const { thread, onRename } = props;
   const risk = needsUser(thread) ? threadRisk(thread) : null;
   const pill = resolveThreadStatusPill({ thread });
   const starred = thread.pinnedAt !== null;
@@ -486,7 +537,13 @@ function ThreadRow(props: {
   const latest = thread.source.latestVisibleMessage;
   return (
     <div
-      {...rowLinkProps(thread.title, props.onOpen)}
+      {...(draftTitle === null
+        ? rowLinkProps(
+            thread.title,
+            props.onOpen,
+            onRename === undefined ? undefined : () => setDraftTitle(thread.title),
+          )
+        : {})}
       className={cn("group/row flex items-start gap-3 py-2.5 pr-3 pl-4", ROW_LINK_CLASS)}
     >
       <span
@@ -497,11 +554,33 @@ function ThreadRow(props: {
       />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate text-sm">{thread.title}</span>
+          {onRename === undefined || draftTitle === null ? (
+            <span className="min-w-0 truncate text-sm">{thread.title}</span>
+          ) : (
+            <ThreadRenameInput
+              title={draftTitle}
+              onTitleChange={setDraftTitle}
+              onCommit={() => {
+                setDraftTitle(null);
+                onRename(draftTitle);
+              }}
+              onCancel={() => setDraftTitle(null)}
+            />
+          )}
           {risk === null ? null : <RiskBadge risk={risk} />}
         </div>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
           {pill === null ? null : <span className={pill.colorClass}>{m(pill.label)}</span>}
+          {props.resumedAt === null ? null : (
+            <SharedTooltipTrigger
+              label={gt("Helios resumed this thread after a restart, {time}", {
+                time: timeAgo(props.resumedAt),
+              })}
+              render={<span className="shrink-0 cursor-default rounded bg-muted px-1" />}
+            >
+              {gt("Resumed")}
+            </SharedTooltipTrigger>
+          )}
           <span className="truncate">
             {[props.project, group, timeAgo(thread.updatedAt)].filter(Boolean).join(" · ")}
           </span>

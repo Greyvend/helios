@@ -552,9 +552,15 @@ const make = Effect.gen(function* () {
       .getById(projectId)
       .pipe(Effect.orElseSucceed(() => Option.none()));
     if (Option.isNone(project)) return false;
+    const root = project.value.workspaceRoot;
     // Unlike `git.repositoryRoot`, this fails on a repository Git cannot read, which is not "no repository".
-    return yield* checkpointStore.isGitRepository(project.value.workspaceRoot).pipe(
-      Effect.map((isRepository) => !isRepository),
+    // A repository with no commit yet has nothing to check out either, so it counts as a folder.
+    return yield* checkpointStore.isGitRepository(root).pipe(
+      Effect.flatMap((isRepository) =>
+        isRepository
+          ? git.hasCommit({ cwd: root, refName: "HEAD" }).pipe(Effect.map((has) => !has))
+          : Effect.succeed(true),
+      ),
       Effect.orElseSucceed(() => false),
     );
   });

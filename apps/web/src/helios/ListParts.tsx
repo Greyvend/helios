@@ -23,17 +23,42 @@ const fromControl = (target: EventTarget) =>
   target instanceof Element &&
   target.closest("button, a, input, textarea, [data-row-control]") !== null;
 
-/** Makes a whole list row open its target on click or Enter. */
-export const rowLinkProps = (label: string, onOpen: () => void) => ({
+// A row that renames on double-click waits this long before a single click opens it.
+const DOUBLE_CLICK_MS = 250;
+let pendingOpen: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Makes a whole list row open its target on click or Enter. With `onRename`, a double-click or
+ * F2 renames instead, so a single click opens only once no second click follows.
+ */
+export const rowLinkProps = (label: string, onOpen: () => void, onRename?: () => void) => ({
   role: "link",
   tabIndex: 0,
   "aria-label": label,
+  onMouseDown: (event: MouseEvent) => {
+    // Keeps a double-click from selecting a word of the row.
+    if (onRename !== undefined && event.detail > 1 && !fromControl(event.target)) {
+      event.preventDefault();
+    }
+  },
   onClick: (event: MouseEvent) => {
-    if (fromControl(event.target) || window.getSelection()?.toString()) return;
-    onOpen();
+    if (fromControl(event.target)) return;
+    clearTimeout(pendingOpen);
+    if (onRename !== undefined && event.detail > 1) {
+      onRename();
+      return;
+    }
+    if (window.getSelection()?.toString()) return;
+    if (onRename === undefined) onOpen();
+    else pendingOpen = setTimeout(onOpen, DOUBLE_CLICK_MS);
   },
   onKeyDown: (event: KeyboardEvent) => {
-    if (event.key === "Enter" && event.target === event.currentTarget) onOpen();
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter") onOpen();
+    else if (event.key === "F2" && onRename !== undefined) {
+      event.preventDefault();
+      onRename();
+    }
   },
 });
 

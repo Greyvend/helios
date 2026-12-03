@@ -49,19 +49,26 @@ export function ticketIds(
 
 export const linearIssueUrl = (id: string) => `https://linear.app/revdotcom/issue/${id}`;
 
-/** A generated title without ticket ids or the brackets and separators around them. */
+const LEADING_ID = /^\s*[[(]?([A-Za-z][A-Za-z0-9]{1,9}-\d{1,6})[\])]?\s*(?:[+,&/]|and\b)?\s*/;
+const TRAILING_ID = /\s*(?:[+,&/]|and\b)?\s*[[(]?([A-Za-z][A-Za-z0-9]{1,9}-\d{1,6})[\])]?\s*$/;
+const EDGE_SEPARATORS = /^[\s:|\u2013\u2014,-]+|[\s:|\u2013\u2014,-]+$/g;
+
+/**
+ * A generated title without the ticket ids that open or close it, with their brackets and
+ * separators. An id inside the sentence stays, since dropping it would break the sentence.
+ */
 export function withoutTicketIds(title: string): string {
   let next = title;
-  for (const id of ticketIds(title)) {
-    const escaped = id.replace(/[-]/g, "\\-");
-    next = next.replace(
-      new RegExp(`\\s*[[(]?\\b${escaped}\\b[\\])]?\\s*[:|\\u2013\\u2014-]?\\s*`, "gi"),
-      " ",
-    );
-  }
-  next = next
-    .replace(/\s{2,}/g, " ")
-    .replace(/^[\s:|\u2013\u2014,-]+|[\s:|\u2013\u2014,-]+$/g, "")
-    .trim();
-  return next === "" ? title.trim() : next;
+  const strip = (pattern: RegExp) => {
+    for (let match = next.match(pattern); match !== null; match = next.match(pattern)) {
+      if (ticketIds(match[1]!.toUpperCase()).length === 0) return;
+      next = next.slice(0, match.index) + next.slice(match.index! + match[0].length);
+    }
+  };
+  strip(LEADING_ID);
+  const leading = next !== title;
+  strip(TRAILING_ID);
+  next = next.replace(EDGE_SEPARATORS, "").trim();
+  if (next === "") return title.trim();
+  return leading ? next.charAt(0).toUpperCase() + next.slice(1) : next;
 }

@@ -34,10 +34,22 @@ describe("ticketIds", () => {
 
 describe("withoutTicketIds", () => {
   it("drops ids and the separators around them", () => {
-    expect(withoutTicketIds("NN-2704: large-chat case header")).toBe("large-chat case header");
+    expect(withoutTicketIds("NN-2704: large-chat case header")).toBe("Large-chat case header");
+    expect(
+      withoutTicketIds("AI-388 + AI-389 (AI-257): re-encode decode-unstable media (Phase 1)"),
+    ).toBe("Re-encode decode-unstable media (Phase 1)");
     expect(withoutTicketIds("[AI-592] Clear no-audio error")).toBe("Clear no-audio error");
     expect(withoutTicketIds("Deprecation audit (NN-2458)")).toBe("Deprecation audit");
     expect(withoutTicketIds("Bump sharp - FOX-50972")).toBe("Bump sharp");
+  });
+
+  it("keeps an id inside the sentence", () => {
+    expect(withoutTicketIds("NN-2235: check folders after FOX-50598 shipped")).toBe(
+      "Check folders after FOX-50598 shipped",
+    );
+    expect(withoutTicketIds("NN-1390: Rebuild definitions (NN-1050 follow-ups)")).toBe(
+      "Rebuild definitions (NN-1050 follow-ups)",
+    );
   });
 
   it("keeps a title that has no id, or that is only an id", () => {
