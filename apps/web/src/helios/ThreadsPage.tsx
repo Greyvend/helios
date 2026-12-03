@@ -20,7 +20,6 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
@@ -58,6 +57,7 @@ import {
   threadRisk,
   timeAgo,
 } from "./state";
+import { TicketLinks } from "./TicketLinks";
 import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
 
 type GroupBy = "project" | "group" | "status";
@@ -561,31 +561,5 @@ function ThreadRow(props: {
         </div>
       </div>
     </div>
-  );
-}
-
-/** The thread's first ticket as a link to Linear; any others behind a "+n" chip. */
-function TicketLinks({ tickets }: { readonly tickets: ReadonlyArray<ThreadTicket> }) {
-  const [first, ...rest] = tickets;
-  if (first === undefined) return null;
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1">
-      <a
-        href={first.url}
-        target="_blank"
-        rel="noreferrer"
-        className="tabular-nums hover:text-foreground hover:underline"
-      >
-        {first.id}
-      </a>
-      {rest.length === 0 ? null : (
-        <SharedTooltipTrigger
-          label={rest.map((ticket) => ticket.id).join(", ")}
-          render={<span data-row-control className="cursor-default rounded bg-muted px-1" />}
-        >
-          +{rest.length}
-        </SharedTooltipTrigger>
-      )}
-    </span>
   );
 }
