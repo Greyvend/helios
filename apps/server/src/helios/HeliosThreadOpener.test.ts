@@ -21,6 +21,7 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as Layer from "effect/Layer";
 
 import * as ServerConfig from "../config.ts";
@@ -371,6 +372,43 @@ it.layer(layer)("HeliosThreadOpener", (it) => {
       runs.push({});
       yield* opener.syncSessions;
       expect((yield* inbox.snapshot({ includeClosed: true })).items[0]?.state).toBe("done");
+    }),
+  );
+  it.effect("closes the inbox item of a thread archived anywhere", () =>
+    Effect.gen(function* () {
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      const opener = yield* HeliosThreadOpener.HeliosThreadOpener;
+      const sql = yield* SqlClient.SqlClient;
+      yield* inbox.sync({
+        items: [
+          {
+            source: "slack",
+            externalId: "archived-ask",
+            title: "Reply to Paul about the rollout",
+            who: "Paul",
+            quote: null,
+            url: null,
+            tier: 1,
+            at: "2026-12-01T10:00:00.000Z",
+          },
+        ],
+        sources: [{ source: "slack", ok: true }],
+      });
+      yield* inbox.update({
+        ids: ["slack:archived-ask"],
+        state: "open",
+        threadId: ThreadId.make("thread:archived"),
+      });
+      yield* sql`
+        INSERT INTO orchestration_v2_projection_threads (thread_id, project_id, title,
+          default_provider, runtime_mode, interaction_mode, created_at, updated_at, archived_at,
+          payload_json)
+        VALUES ('thread:archived', 'project', 'Reply to Paul', 'claudeAgent', 'full-access',
+          'default', '2026-12-01T10:00:00.000Z', '2026-12-01T11:00:00.000Z',
+          '2026-12-01T11:00:00.000Z', '{}')`;
+      yield* opener.syncSessions;
+      const { items } = yield* inbox.snapshot({ includeClosed: true });
+      expect(items.find((item) => item.id === "slack:archived-ask")?.state).toBe("done");
     }),
   );
 });

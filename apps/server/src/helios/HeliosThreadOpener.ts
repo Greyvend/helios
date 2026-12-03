@@ -439,6 +439,16 @@ const make = Effect.gen(function* () {
         newest.set(source, entry);
       }
     }
+    // An archived thread is finished with, from any surface, so the item that asked for it is too.
+    const archived = yield* sql<{ readonly id: string }>`
+      SELECT item.id AS id FROM helios_inbox_items AS item
+      JOIN orchestration_v2_projection_threads AS thread
+        ON thread.thread_id = json_extract(item.data, '$.threadId')
+      WHERE thread.archived_at IS NOT NULL
+        AND item.state IN ('open', 'later')`;
+    if (archived.length > 0) {
+      yield* inbox.update({ ids: archived.map((row) => row.id), state: "done" });
+    }
     const items = new Map<string, HeliosInboxItem>();
     const rows = yield* sql<{ readonly data: string }>`
       SELECT data FROM helios_inbox_items WHERE json_extract(data, '$.source') = 'claude'`;

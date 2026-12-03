@@ -51,7 +51,8 @@ names, with injected context (reminders, briefs, hook output) as muted rows. Ses
 two weeks start Settled. The thread follows its session until someone continues it in Helios.
 Sessions waiting on you also share the inbox table (source `claude`) and sit in **Waiting on you**
 on Threads, never named after the app they came from, until you answer, settle or dismiss them;
-opening one to read it keeps it there. **Go**, **Reply** and **Start a thread** on an item go to the
+opening one to read it keeps it there. Archiving a thread, from anywhere, marks the inbox item it
+belongs to done. **Go**, **Reply** and **Start a thread** on an item go to the
 orchestrator, which routes them by the rules in `~/work-os/helios/CLAUDE.md`; on a Helios thread
 they act directly (Go approves its pending request). The scan rates each decision's risk: items
 carry `risk`, Helios threads get a `risk:` tag. Those sessions are found by
