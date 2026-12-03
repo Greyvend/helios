@@ -33,6 +33,3 @@ export function linkTicketCode(code: Element): Element {
   const id = only.value.trim();
   return ticketIdMatches(id)[0]?.id === id ? ticketLink(id, [code]) : code;
 }
-
-/** A cheap pre-check, so the Linear connection is read only for text that names a ticket. */
-export const mayContainTicket = (text: string) => ticketIdMatches(text).length > 0;

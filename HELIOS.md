@@ -59,8 +59,10 @@ carry `risk`, Helios threads get a `risk:` tag. Those sessions are found by
 `~/work-os/helios/scripts/threads.py`, which reuses the Work OS orchestrator's `tick.py`.
 
 Ticket ids in any chat message (`NN-2269`, in text, bold, tables, lists or alone in inline code)
-link to their Linear issue. The hover card with the issue's title and state is T3 Code's issue
-preview, so it shows once Linear is connected under Settings → Issue trackers.
+link to their Linear issue. Hovering any Linear issue link (in chat, on Threads rows and in the
+details window) shows Helios's card: title, status, assignee and last update, read by the server
+(`HeliosLinear.ts`) with the Linear key saved under Settings → Source control → Issue trackers. A
+click still opens Linear. Without a key the card says so and links to that setting.
 
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
@@ -120,9 +122,10 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 (brand mark), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `server.ts`
-(`HeliosTerminalRun.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
-(title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` and `ChatMarkdown.tsx`
-(ticket ids in chat text link to Linear, `helios/ticketAutolinks.ts`).
+(`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
+(title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
+text link to Linear, `helios/ticketAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
+links).
 
 Verify with `effect-tsgo tsrs --noEmit` run in each package: `vp run typecheck` caches results and
 can report a stale pass.

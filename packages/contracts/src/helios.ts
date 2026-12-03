@@ -207,3 +207,29 @@ export const HeliosInboxOpenInput = Schema.Struct({ id: TrimmedNonEmptyString })
 export type HeliosInboxOpenInput = typeof HeliosInboxOpenInput.Type;
 export const HeliosInboxOpenResult = Schema.Struct({ threadId: ThreadId });
 export type HeliosInboxOpenResult = typeof HeliosInboxOpenResult.Type;
+
+export const HeliosTicketInput = Schema.Struct({ id: TrimmedNonEmptyString });
+
+/** A Linear issue as its hover card shows it. */
+export const HeliosTicket = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  url: Schema.String,
+  state: Schema.NullOr(
+    Schema.Struct({ name: Schema.String, type: Schema.String, color: Schema.String }),
+  ),
+  assignee: Schema.NullOr(Schema.String),
+  team: Schema.NullOr(Schema.String),
+  project: Schema.NullOr(Schema.String),
+  updatedAt: Schema.String,
+  dueDate: Schema.NullOr(Schema.String),
+});
+export type HeliosTicket = typeof HeliosTicket.Type;
+
+export const HeliosTicketResult = Schema.Union([
+  Schema.Struct({ status: Schema.Literal("found"), ticket: HeliosTicket }),
+  Schema.Struct({ status: Schema.Literal("not-connected") }),
+  Schema.Struct({ status: Schema.Literal("not-found") }),
+  Schema.Struct({ status: Schema.Literal("failed"), reason: Schema.String }),
+]);
+export type HeliosTicketResult = typeof HeliosTicketResult.Type;

@@ -4,6 +4,7 @@ import { useGT } from "gt-react";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useThreadShell } from "~/state/entities";
 import { useEnvironmentQuery } from "~/state/query";
+import { TicketCard } from "./TicketCard";
 import { heliosInboxLive, type ThreadTicket, threadTickets } from "./state";
 
 /** The first ticket as a link to Linear and the rest behind a "+n" chip, or every one as a link. */
@@ -17,15 +18,20 @@ export function TicketLinks(props: {
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
       {linked.map((ticket) => (
-        <a
+        <TicketCard
           key={ticket.id}
-          href={ticket.url}
-          target="_blank"
-          rel="noreferrer"
-          className="shrink-0 tabular-nums hover:text-foreground hover:underline"
-        >
-          {ticket.id}
-        </a>
+          id={ticket.id}
+          link={
+            <a
+              href={ticket.url}
+              target="_blank"
+              rel="noreferrer"
+              className="shrink-0 tabular-nums hover:text-foreground hover:underline"
+            >
+              {ticket.id}
+            </a>
+          }
+        />
       ))}
       {props.all === true || rest.length === 0 ? null : (
         <SharedTooltipTrigger

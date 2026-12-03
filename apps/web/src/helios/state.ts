@@ -187,3 +187,8 @@ export function writeInboxOrder(order: Record<string, number>, liveKeys: Readonl
   }
   return kept;
 }
+
+export const heliosTicketGet = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:helios:ticket-get",
+  tag: WS_METHODS.heliosTicketGet,
+});

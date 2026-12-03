@@ -126,6 +126,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.heliosInboxUpdate]: "helios",
   [WS_METHODS.heliosInboxOpen]: "helios",
   [WS_METHODS.heliosTerminalRunWatch]: "helios",
+  [WS_METHODS.heliosTicketGet]: "helios",
   [WS_METHODS.heliosAppUpdateApply]: "helios",
   [WS_METHODS.scheduledTasksUpsert]: "scheduledTasks",
   [WS_METHODS.scheduledTasksSetEnabled]: "scheduledTasks",

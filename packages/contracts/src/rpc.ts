@@ -478,6 +478,8 @@ import {
   HeliosInboxOpenInput,
   HeliosInboxOpenResult,
   HeliosTerminalRunInput,
+  HeliosTicketInput,
+  HeliosTicketResult,
   HeliosInboxError,
   HeliosInboxListInput,
   HeliosInboxSnapshot,
@@ -699,6 +701,7 @@ export const WS_METHODS = {
   heliosAppUpdateApply: "helios.appUpdate.apply",
   heliosInboxOpen: "helios.inbox.open",
   heliosTerminalRunWatch: "helios.terminalRun.watch",
+  heliosTicketGet: "helios.ticket.get",
 
   cloudGetRelayClientStatus: "cloud.getRelayClientStatus",
   cloudInstallRelayClient: "cloud.installRelayClient",
@@ -2533,6 +2536,12 @@ const WsHeliosTerminalRunWatchRpc = Rpc.make(WS_METHODS.heliosTerminalRunWatch, 
   error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
 });
 
+const WsHeliosTicketGetRpc = Rpc.make(WS_METHODS.heliosTicketGet, {
+  payload: HeliosTicketInput,
+  success: HeliosTicketResult,
+  error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
+});
+
 const WsHeliosAppUpdateApplyRpc = Rpc.make(WS_METHODS.heliosAppUpdateApply, {
   payload: HeliosAppUpdateApplyInput,
   error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
@@ -2736,6 +2745,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsHeliosAppUpdateApplyRpc,
   WsHeliosInboxOpenRpc,
   WsHeliosTerminalRunWatchRpc,
+  WsHeliosTicketGetRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,
   WsScheduledTasksRunNowRpc,
