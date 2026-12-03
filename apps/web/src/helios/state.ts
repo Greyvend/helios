@@ -32,6 +32,11 @@ export const heliosInboxOpen = createEnvironmentRpcCommand(connectionAtomRuntime
   tag: WS_METHODS.heliosInboxOpen,
 });
 
+export const heliosTerminalRunWatch = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:helios:terminal-run-watch",
+  tag: WS_METHODS.heliosTerminalRunWatch,
+});
+
 export const heliosAppUpdateApply = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:helios:app-update-apply",
   tag: WS_METHODS.heliosAppUpdateApply,

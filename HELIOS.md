@@ -57,6 +57,12 @@ they act directly (Go approves its pending request). The scan rates each decisio
 carry `risk`, Helios threads get a `risk:` tag. Those sessions are found by
 `~/work-os/helios/scripts/threads.py`, which reuses the Work OS orchestrator's `tick.py`.
 
+**Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
+terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
+output, as a message saying Serge ran it (`HeliosTerminalRun.ts`). Its shell exits once the
+command's program ends, which is where the exit code comes from; a command that never starts a
+program reports without one.
+
 MCP sign-in works after the reporting session has ended: `HeliosSignInHelper` starts one cheap turn
 in a hidden helper thread on the same provider and signs in through it (`McpSignIn.ts` hook).
 
@@ -108,7 +114,8 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 `_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
 (brand mark), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
-`DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`).
+`DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `server.ts`
+(`HeliosTerminalRun.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`).
 
 Verify with `effect-tsgo tsrs --noEmit` run in each package: `vp run typecheck` caches results and
 can report a stale pass.

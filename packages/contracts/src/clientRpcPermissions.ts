@@ -87,6 +87,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
   [WS_METHODS.heliosInboxUpdate]: AuthOrchestrationOperateScope,
   [WS_METHODS.heliosInboxOpen]: AuthOrchestrationOperateScope,
+  [WS_METHODS.heliosTerminalRunWatch]: AuthOrchestrationOperateScope,
   // Restarting installs a build of the repo: running new code on this machine.
   [WS_METHODS.heliosAppUpdateApply]: AuthTerminalOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.stopWorkflow]: AuthOrchestrationOperateScope,

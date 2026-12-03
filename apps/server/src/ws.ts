@@ -143,6 +143,7 @@ import * as DocumentText from "./provider/DocumentText.ts";
 import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as HeliosInbox from "./helios/HeliosInbox.ts";
 import * as HeliosThreadOpener from "./helios/HeliosThreadOpener.ts";
+import * as HeliosTerminalRun from "./helios/HeliosTerminalRun.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
 import * as SecretRequests from "./secrets/SecretRequests.ts";
@@ -2501,6 +2502,8 @@ export const layerWsRpc = (
         [WS_METHODS.heliosAppUpdateApply]: (input) => heliosInbox.applyAppUpdate(input),
         [WS_METHODS.heliosInboxOpen]: (input) =>
           HeliosThreadOpener.HeliosThreadOpener.use((opener) => opener.open(input)),
+        [WS_METHODS.heliosTerminalRunWatch]: (input) =>
+          HeliosTerminalRun.HeliosTerminalRun.use((runs) => runs.watch(input)),
         [WS_METHODS.scheduledTasksSubscribe]: (_input) =>
           scheduledTasks.subscribeList().pipe(Stream.map(withVisibleWebhookUrls)),
         [WS_METHODS.scheduledTasksUpsert]: (input) => scheduledTasks.upsert(input),

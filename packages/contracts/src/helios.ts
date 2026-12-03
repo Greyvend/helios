@@ -195,6 +195,14 @@ export class HeliosInboxError extends Schema.TaggedError<HeliosInboxError>()("He
 }) {}
 
 /** Opens the thread behind an inbox item, importing its session into Helios the first time. */
+/** A command Serge ran from a code block; the thread hears how it ended. */
+export const HeliosTerminalRunInput = Schema.Struct({
+  threadId: ThreadId,
+  terminalId: TrimmedNonEmptyString,
+  command: TrimmedNonEmptyString,
+});
+export type HeliosTerminalRunInput = typeof HeliosTerminalRunInput.Type;
+
 export const HeliosInboxOpenInput = Schema.Struct({ id: TrimmedNonEmptyString });
 export type HeliosInboxOpenInput = typeof HeliosInboxOpenInput.Type;
 export const HeliosInboxOpenResult = Schema.Struct({ threadId: ThreadId });
