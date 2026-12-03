@@ -200,6 +200,7 @@ import {
   isBrowserSettingsReadError,
 } from "../browser/openFileInPreview";
 import { resolveLinkTarget } from "../browser/browserLinkTarget";
+import { mayContainTicket } from "~/helios/ticketAutolinks";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
 import { MarkdownCodeBlock, SuspenseShikiCodeBlock } from "./chat/MarkdownCodeBlock";
@@ -751,7 +752,9 @@ function useChatMarkdownState(
   // Only text naming a standalone tracker asks for its bindings, whose read probes the tracker.
   const issueTrackers =
     useEnvironmentQuery(
-      issuesEnabled && environmentId !== null && mayContainStandaloneIssueLink(text)
+      issuesEnabled &&
+        environmentId !== null &&
+        (mayContainStandaloneIssueLink(text) || mayContainTicket(text))
         ? issueTrackerEnvironment.connections({ environmentId, input: {} })
         : null,
     ).data ?? undefined;

@@ -22,6 +22,7 @@ const NOT_TICKETS = new Set([
   "UTF",
   "WCAG",
 ]);
+const isTicketPrefix = (prefix: string) => /^[A-Z]{2}/.test(prefix) && !NOT_TICKETS.has(prefix);
 
 /**
  * Ticket ids in `text`, in order of appearance, without repeats. Linear URLs count too. Prose
@@ -41,10 +42,23 @@ export function ticketIds(
     .matchAll(TICKET_ID)) {
     if (options.anyCase !== true && match[1] !== match[1]!.toUpperCase()) continue;
     const prefix = match[1]!.toUpperCase();
-    if (!/^[A-Z]{2}/.test(prefix) || NOT_TICKETS.has(prefix)) continue;
+    if (!isTicketPrefix(prefix)) continue;
     found.push({ at: match.index, id: `${prefix}-${match[2]}` });
   }
   return [...new Set([...found].sort((a, b) => a.at - b.at).map((entry) => entry.id))];
+}
+
+/** Ticket ids written in prose (`ABC-12`, capitals only), with where each starts, to link them. */
+export function ticketIdMatches(
+  text: string,
+): ReadonlyArray<{ readonly index: number; readonly id: string }> {
+  const found: Array<{ readonly index: number; readonly id: string }> = [];
+  for (const match of text.matchAll(TICKET_ID)) {
+    if (match[1] === match[1]!.toUpperCase() && isTicketPrefix(match[1]!)) {
+      found.push({ index: match.index, id: match[0] });
+    }
+  }
+  return found;
 }
 
 export const linearIssueUrl = (id: string) => `https://linear.app/revdotcom/issue/${id}`;
