@@ -3,6 +3,8 @@ import { expect, it } from "@effect/vitest";
 import type { HeliosInboxSyncInput } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
+import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -32,6 +34,23 @@ const layer = HeliosInbox.layer.pipe(
 );
 
 it.layer(layer)("HeliosInbox", (it) => {
+  it.effect("tells live clients the tickets each thread's first message names", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const message = (id: string, threadId: string, role: string, at: string, text: string) =>
+        sql`INSERT INTO orchestration_v2_projection_messages
+              (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
+            VALUES (${id}, ${threadId}, ${role}, 0, ${at}, ${at}, ${JSON.stringify({ text })})`;
+      yield* message("m1", "t1", "user", "2026-12-01T10:00:00Z", "Implement NN-2704 please");
+      yield* message("m2", "t1", "user", "2026-12-01T11:00:00Z", "Also AI-1");
+      yield* message("m3", "t2", "user", "2026-12-01T10:00:00Z", "No ticket here");
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      const [first] = yield* inbox.subscribe({}).pipe(Stream.take(1), Stream.runCollect);
+      expect(first?.threadTickets).toEqual({ t1: ["NN-2704"] });
+      expect((yield* inbox.snapshot({})).threadTickets).toBeUndefined();
+    }),
+  );
+
   it.effect(
     "resolves an item a later scan no longer reports, and keeps it when the scan failed",
     () =>

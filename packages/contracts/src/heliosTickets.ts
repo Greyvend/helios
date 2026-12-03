@@ -1,0 +1,67 @@
+// Linear tickets named in thread titles, messages and branches. Pure helpers, shared by the
+// server (titles, first messages) and the web (Threads rows).
+
+const LINEAR_URL = /linear\.app\/[\w-]+\/issue\/([a-z][a-z0-9]{0,9}-\d{1,6})/gi;
+const TICKET_ID = /(?<![\w.-])([a-z][a-z0-9]{1,9})-(\d{1,6})(?![\w-])/gi;
+// Prefixes that look like ticket keys but name standards, versions and models.
+const NOT_TICKETS = new Set([
+  "AES",
+  "CVE",
+  "COVID",
+  "ES",
+  "GPT",
+  "HTTP",
+  "ISO",
+  "MD",
+  "PEP",
+  "RFC",
+  "RSA",
+  "SHA",
+  "SSL",
+  "TLS",
+  "UTF",
+  "WCAG",
+]);
+
+/**
+ * Ticket ids in `text`, in order of appearance, without repeats. Linear URLs count too. Prose
+ * needs capitals (`NN-12`); `anyCase` also takes branch names like `feature/nn-12`.
+ */
+export function ticketIds(
+  text: string | null | undefined,
+  options: { readonly anyCase?: boolean } = {},
+): ReadonlyArray<string> {
+  if (!text) return [];
+  const found: Array<{ readonly at: number; readonly id: string }> = [];
+  for (const match of text.matchAll(LINEAR_URL)) {
+    found.push({ at: match.index, id: match[1]!.toUpperCase() });
+  }
+  for (const match of text
+    .replace(LINEAR_URL, (url) => " ".repeat(url.length))
+    .matchAll(TICKET_ID)) {
+    if (options.anyCase !== true && match[1] !== match[1]!.toUpperCase()) continue;
+    const prefix = match[1]!.toUpperCase();
+    if (!/^[A-Z]{2}/.test(prefix) || NOT_TICKETS.has(prefix)) continue;
+    found.push({ at: match.index, id: `${prefix}-${match[2]}` });
+  }
+  return [...new Set([...found].sort((a, b) => a.at - b.at).map((entry) => entry.id))];
+}
+
+export const linearIssueUrl = (id: string) => `https://linear.app/revdotcom/issue/${id}`;
+
+/** A generated title without ticket ids or the brackets and separators around them. */
+export function withoutTicketIds(title: string): string {
+  let next = title;
+  for (const id of ticketIds(title)) {
+    const escaped = id.replace(/[-]/g, "\\-");
+    next = next.replace(
+      new RegExp(`\\s*[[(]?\\b${escaped}\\b[\\])]?\\s*[:|\\u2013\\u2014-]?\\s*`, "gi"),
+      " ",
+    );
+  }
+  next = next
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s:|\u2013\u2014,-]+|[\s:|\u2013\u2014,-]+$/g, "")
+    .trim();
+  return next === "" ? title.trim() : next;
+}

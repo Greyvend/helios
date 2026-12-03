@@ -2,7 +2,9 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import {
   CommandId,
   type HeliosRisk,
+  linearIssueUrl,
   ORCHESTRATION_V2_WS_METHODS,
+  ticketIds,
   WS_METHODS,
 } from "@t3tools/contracts";
 import {
@@ -87,6 +89,29 @@ export const localDay = (at = new Date()) =>
 export const threadGroup = (thread: EnvironmentThreadShell): string | null => {
   const tag = threadTags(thread).find((value) => value.startsWith(GROUP_TAG_PREFIX));
   return tag === undefined ? null : tag.slice(GROUP_TAG_PREFIX.length).trim() || null;
+};
+
+export interface ThreadTicket {
+  readonly id: string;
+  readonly url: string;
+}
+
+/** Linked Linear issues first, then ids named in the title, the first message and the branch. */
+export const threadTickets = (
+  thread: EnvironmentThreadShell,
+  firstMessage: ReadonlyArray<string> = [],
+): ReadonlyArray<ThreadTicket> => {
+  const tickets = new Map<string, string>();
+  for (const issue of thread.issues ?? []) {
+    if (issue.tracker === "linear") tickets.set(issue.displayKey.toUpperCase(), issue.url);
+  }
+  const named = [
+    ...ticketIds(thread.title),
+    ...firstMessage,
+    ...ticketIds(thread.branch, { anyCase: true }),
+  ];
+  for (const id of named) if (!tickets.has(id)) tickets.set(id, linearIssueUrl(id));
+  return [...tickets].map(([id, url]) => ({ id, url }));
 };
 
 export const isLiveThread = (thread: EnvironmentThreadShell) =>

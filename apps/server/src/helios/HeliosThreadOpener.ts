@@ -16,6 +16,7 @@ import {
   ProviderInstanceId,
   CommandId,
   ThreadId,
+  withoutTicketIds,
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -53,6 +54,7 @@ const SessionFile = Schema.Struct({
   cliSessionId: Schema.String,
   cwd: Schema.String,
   title: Schema.optional(Schema.String),
+  titleSource: Schema.optional(Schema.String),
   model: Schema.optional(Schema.String),
   isArchived: Schema.optional(Schema.Boolean),
   lastActivityAt: Schema.optional(Schema.Number),
@@ -360,7 +362,11 @@ const make = Effect.gen(function* () {
         handoffId: "helios-open",
       },
       projectId: project.id,
-      title: session.title?.trim().slice(0, 512) || "Untitled session",
+      // A generated title leaves its ticket to the row's link; a typed or tool-set one stays.
+      title:
+        (session.titleSource === "auto" ? withoutTicketIds : (title: string) => title)(
+          session.title?.trim().slice(0, 512) ?? "",
+        ) || "Untitled session",
       modelSelection: {
         instanceId: CLAUDE,
         model:

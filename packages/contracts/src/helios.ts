@@ -134,6 +134,8 @@ export const HeliosInboxSnapshot = Schema.Struct({
   priorities: Schema.optional(Schema.NullOr(HeliosPriorities)),
   /** Set only inside the desktop app, while a rebuilt Helios waits for a restart. */
   appUpdate: Schema.optional(Schema.NullOr(HeliosAppUpdate)),
+  /** Ticket ids each thread's first message names, by thread id; live subscriptions only. */
+  threadTickets: Schema.optional(Schema.Record(Schema.String, Schema.Array(Schema.String))),
 });
 export type HeliosInboxSnapshot = typeof HeliosInboxSnapshot.Type;
 

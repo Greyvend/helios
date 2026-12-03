@@ -16,6 +16,7 @@ import {
   type HeliosJobReportInput,
   HeliosPriorities,
   type HeliosPrioritiesSetInput,
+  ticketIds,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -151,15 +152,40 @@ const make = Effect.gen(function* () {
     Effect.mapError(inboxError("Could not read the Helios inbox.")),
   );
 
+  // A thread's first message never changes, so its tickets are read once.
+  const firstMessageTickets = new Map<string, ReadonlyArray<string>>();
+  const threadTickets = Effect.gen(function* () {
+    const rows = yield* sql<{ readonly threadId: string; readonly text: string | null }>`
+      SELECT thread_id AS "threadId", json_extract(payload_json, '$.text') AS text,
+        min(created_at)
+      FROM orchestration_v2_projection_messages
+      WHERE role = 'user'
+      GROUP BY thread_id`;
+    const tickets: Record<string, ReadonlyArray<string>> = {};
+    for (const row of rows) {
+      let ids = firstMessageTickets.get(row.threadId);
+      if (ids === undefined) {
+        ids = ticketIds(row.text);
+        firstMessageTickets.set(row.threadId, ids);
+      }
+      if (ids.length > 0) tickets[row.threadId] = ids;
+    }
+    return tickets;
+  }).pipe(Effect.orElseSucceed(() => ({})));
+  const liveSnapshot = (input: HeliosInboxListInput) =>
+    Effect.all([snapshot(input), threadTickets]).pipe(
+      Effect.map(([inbox, tickets]) => ({ ...inbox, threadTickets: tickets })),
+    );
+
   const subscribe = (input: HeliosInboxListInput) =>
     Stream.unwrap(
       Effect.gen(function* () {
         // Subscribe before reading so a change between the two is not lost.
         const subscription = yield* PubSub.subscribe(changes);
         return Stream.concat(
-          Stream.fromEffect(snapshot(input)),
+          Stream.fromEffect(liveSnapshot(input)),
           Stream.merge(Stream.fromSubscription(subscription), appUpdate.changes).pipe(
-            Stream.mapEffect(() => snapshot(input)),
+            Stream.mapEffect(() => liveSnapshot(input)),
           ),
         );
       }),

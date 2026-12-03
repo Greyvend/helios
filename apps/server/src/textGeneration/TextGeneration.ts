@@ -1,7 +1,12 @@
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import type { ModelSelection, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
+import {
+  type ModelSelection,
+  type ProjectId,
+  type ProviderInstanceId,
+  withoutTicketIds,
+} from "@t3tools/contracts";
 import {
   isProviderAvailable,
   isProviderTextGenerationCapable,
@@ -232,11 +237,12 @@ export const make = Effect.gen(function* () {
                   sourceControl,
                 ),
               ));
-            return yield* textGeneration.generateThreadTitle({
+            const generated = yield* textGeneration.generateThreadTitle({
               ...input,
               linkedContext,
               modelSelection,
             });
+            return { ...generated, title: withoutTicketIds(generated.title) };
           }),
       );
     }),

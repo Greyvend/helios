@@ -434,7 +434,7 @@ ${lengthRule(hasInstructions)}
 - For research, name the question domain rather than the requested research process.
 - Do not claim the work is complete.
 - Do not copy and truncate the user's message.
-${avoidRule(projectTitle, "quotes, labels, filler, and trailing punctuation")}
+${avoidRule(projectTitle, "ticket ids such as ABC-123, quotes, labels, filler, and trailing punctuation")}
 - Use attached images as primary context for UI issues.
 - When a URL or attachment is the only source of the subject, use available tools to inspect it directly.
 - Local git history is not evidence of what a linked PR or issue is about. Never title the thread after branch names, commit messages, or merged commits found in the checkout.
@@ -469,7 +469,7 @@ ${lengthRule(hasInstructions)}
 - For research, name the question domain rather than the research process.
 - Do not claim the work is complete.
 - Do not copy and truncate a thread message.
-${avoidRule(projectTitle, "PR numbers, quotes, labels, filler, and trailing punctuation")}
+${avoidRule(projectTitle, "PR numbers, ticket ids such as ABC-123, quotes, labels, filler, and trailing punctuation")}
 - Use attached images as primary context for UI issues.
 - When a URL or attachment is the only source of the subject, use available tools to inspect it directly.
 - Local git history is not evidence of what a linked PR or issue is about. Never title the thread after branch names, commit messages, or merged commits found in the checkout.

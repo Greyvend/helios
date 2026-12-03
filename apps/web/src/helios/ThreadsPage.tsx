@@ -20,6 +20,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
@@ -51,7 +52,9 @@ import {
   isWorking,
   localDay,
   needsUser,
+  type ThreadTicket,
   threadGroup,
+  threadTickets,
   threadRisk,
   timeAgo,
 } from "./state";
@@ -98,6 +101,9 @@ export function ThreadsPage() {
   const priorities = inbox.data?.priorities ?? null;
   const today = priorities !== null && priorities.date === localDay() ? priorities : null;
   const projectTitle = new Map(projects.map((project) => [project.id, project.title]));
+  const firstMessageTickets = inbox.data?.threadTickets ?? {};
+  const ticketsOf = (thread: EnvironmentThreadShell) =>
+    threadTickets(thread, firstMessageTickets[thread.id]);
   const work = threads.filter(
     (thread) => isLiveThread(thread) && !isSystemThread(thread) && !isOrchestrator(thread),
   );
@@ -125,7 +131,13 @@ export function ThreadsPage() {
       !onPriorities.has(thread.id) &&
       !waitingIds.has(thread.id) &&
       (showSettled || !isSettled(thread)) &&
-      matches(thread.title, thread.branch, threadGroup(thread), projectTitle.get(thread.projectId)),
+      matches(
+        thread.title,
+        thread.branch,
+        threadGroup(thread),
+        projectTitle.get(thread.projectId),
+        ...ticketsOf(thread).map((ticket) => ticket.id),
+      ),
   );
   const waitingThreads = visible.filter(needsUser).toSorted(newestFirst);
   const starred = visible
@@ -208,6 +220,7 @@ export function ThreadsPage() {
       key={`${thread.environmentId}:${thread.id}`}
       thread={thread}
       project={projectTitle.get(thread.projectId) ?? null}
+      tickets={ticketsOf(thread)}
       onOpen={() => open(thread)}
       onAnswer={(reply) => answer(thread, reply)}
       onStar={() =>
@@ -454,6 +467,7 @@ function PriorityBlock(props: {
 function ThreadRow(props: {
   readonly thread: EnvironmentThreadShell;
   readonly project: string | null;
+  readonly tickets: ReadonlyArray<ThreadTicket>;
   readonly onOpen: () => void;
   readonly onAnswer: (answer: ThreadAnswer) => Promise<boolean>;
   readonly onStar: () => void;
@@ -496,6 +510,7 @@ function ThreadRow(props: {
               <PullRequestGlyph.pullRequest className="size-3" />#{pr.number}
             </span>
           )}
+          <TicketLinks tickets={props.tickets} />
         </div>
         {latest === null || latest.text.trim() === "" ? null : (
           <p className="mt-1 line-clamp-2 text-muted-foreground text-xs">{latest.text}</p>
@@ -546,5 +561,31 @@ function ThreadRow(props: {
         </div>
       </div>
     </div>
+  );
+}
+
+/** The thread's first ticket as a link to Linear; any others behind a "+n" chip. */
+function TicketLinks({ tickets }: { readonly tickets: ReadonlyArray<ThreadTicket> }) {
+  const [first, ...rest] = tickets;
+  if (first === undefined) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <a
+        href={first.url}
+        target="_blank"
+        rel="noreferrer"
+        className="tabular-nums hover:text-foreground hover:underline"
+      >
+        {first.id}
+      </a>
+      {rest.length === 0 ? null : (
+        <SharedTooltipTrigger
+          label={rest.map((ticket) => ticket.id).join(", ")}
+          render={<span data-row-control className="cursor-default rounded bg-muted px-1" />}
+        >
+          +{rest.length}
+        </SharedTooltipTrigger>
+      )}
+    </span>
   );
 }
