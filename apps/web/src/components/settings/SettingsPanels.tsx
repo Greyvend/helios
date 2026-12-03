@@ -864,17 +864,11 @@ export function GeneralSettingsPanel() {
           {...setting("in-app-notifications")}
           description={
             <T>
-              Show a toast when another thread finishes, fails, or needs input or approval while
-              this app has focus.
+              Helios shows a toast when another thread finishes, fails, or needs input or approval,
+              and keeps it in the Activity Center.
             </T>
           }
-          control={
-            <Switch
-              checked={settings.inAppNotificationsEnabled}
-              onCheckedChange={(checked) => updateSettings({ inAppNotificationsEnabled: checked })}
-              aria-label={gt("In-app notifications")}
-            />
-          }
+          control={<Switch checked disabled aria-label={gt("In-app notifications")} />}
         />
       </SettingsSection>
 

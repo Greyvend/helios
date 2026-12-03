@@ -42,6 +42,7 @@ import {
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
 import { toastManager } from "./ui/toast";
+import { heliosNotificationSettings, recordThreadActivity } from "~/helios/activity";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -142,7 +143,8 @@ export function startThreadNotifications(
         .has(threadKey({ environmentId, threadId: thread.id }))
     )
       return;
-    const { notificationMode: mode, inAppNotificationsEnabled } = getClientSettings();
+    const { notificationMode: mode, inAppNotificationsEnabled } =
+      heliosNotificationSettings(getClientSettings());
     const active = activeThread();
     const title =
       kind === "completion"
@@ -156,6 +158,11 @@ export function startThreadNotifications(
               : status === "request"
                 ? m(msg("Guest request"))
                 : m(msg("Input needed"));
+    const viewing =
+      document.visibilityState === "visible" &&
+      active.environmentId === environmentId &&
+      active.threadId === thread.id;
+    if (!recordThreadActivity({ environmentId, thread, kind, status, title, viewing })) return;
     if (hasNotificationSound(mode)) {
       void playNotificationSound(kind, () =>
         hasNotificationSound(getClientSettings().notificationMode),
@@ -164,12 +171,13 @@ export function startThreadNotifications(
     if (
       inAppNotificationsEnabled &&
       document.visibilityState === "visible" &&
-      document.hasFocus() &&
+      (document.hasFocus() || !hasDesktopNotifications(mode)) &&
       (active.environmentId !== environmentId || active.threadId !== thread.id)
     ) {
       const toastKey = threadKey({ environmentId, threadId: thread.id });
       const toastId: ToastId = toastManager.add({
         onRemove: (): void => forgetToast(toastKey, toastId),
+        timeout: 0,
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
         description: thread.title,
@@ -361,7 +369,8 @@ export function startThreadNotifications(
   };
 
   const syncEnvironments = () => {
-    const { notificationMode, inAppNotificationsEnabled } = getClientSettings();
+    const { notificationMode, inAppNotificationsEnabled } =
+      heliosNotificationSettings(getClientSettings());
     const enabled = notificationMode !== "off" || inAppNotificationsEnabled;
     if (!enabled) closeToasts(() => true);
     const environmentIds = enabled ? registry.get(environmentSummaries.environmentIdsAtom) : [];

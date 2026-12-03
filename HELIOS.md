@@ -68,6 +68,10 @@ Pull request references in chat (`owner/repo#12`, or a project's repository name
 ` #12` or ` PR #12`) link to GitHub and show T3 Code's PR hover card; so does the PR number on a
 Threads row. A bare `PR #12` stays text, since chat Markdown has no thread context to resolve it.
 
+Every thread notifies: a finished turn, a question, an approval or a failure shows a toast that
+stays until closed, whatever the notification settings say (scheduled jobs' threads only on
+failure). Closed toasts stay in the Activity Center (`helios/activity.ts`).
+
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
 output, as a message saying Serge ran it (`HeliosTerminalRun.ts`). Its shell exits once the
@@ -128,7 +132,9 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 `_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
 (brand mark), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
-`DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `server.ts`
+`DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
+`recordThreadActivity`, hanging toasts, toasts while unfocused without desktop notifications),
+`SettingsPanels.tsx` (in-app notifications switch fixed on), `server.ts`
 (`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
 (title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
 text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,
