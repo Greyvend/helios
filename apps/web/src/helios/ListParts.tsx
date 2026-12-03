@@ -4,7 +4,6 @@ import {
   CheckIcon,
   ClockIcon,
   CornerDownLeftIcon,
-  ExternalLinkIcon,
   MessageSquarePlusIcon,
   MessageSquareReplyIcon,
   XIcon,
@@ -304,18 +303,6 @@ export function InboxItemRow(props: {
             onClick={() => void startThread()}
           >
             <MessageSquarePlusIcon />
-          </IconAction>
-        )}
-        {item.url === null ? (
-          // Holds the link's place so Go lines up on every row.
-          <span aria-hidden className="size-8 sm:size-7" />
-        ) : (
-          <IconAction
-            label={gt("Open at the source")}
-            tooltip={gt("Open where it came from, in the browser")}
-            href={item.url}
-          >
-            <ExternalLinkIcon />
           </IconAction>
         )}
         {item.state === "later" ? null : (
