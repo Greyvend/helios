@@ -92,6 +92,7 @@ import {
 } from "./usePullRequestListView";
 import { pullRequestGroups, pullRequestListEntryId } from "./pullRequestListGroups.logic";
 import { PullRequestListEmptyState } from "./PullRequestListEmptyState";
+import { useRepositoryFilter } from "~/helios/RepositoryFilter";
 import { PullRequestListGhost } from "./PullRequestGhosts";
 import { type PullRequestRowTarget } from "./PullRequestRow";
 import { PullRequestsUnavailableState } from "./PullRequestsUnavailableState";
@@ -999,6 +1000,7 @@ export function PullRequestsPage() {
     refreshListAndStats(requestedStatsScope);
     setDetailRefreshToken((token) => token + 1);
   };
+  const repositoryFilter = useRepositoryFilter(groups);
   const {
     hosts,
     displayGroups,
@@ -1009,7 +1011,7 @@ export function PullRequestsPage() {
   } = usePullRequestDisplayGroups({
     answered,
     host: search.host,
-    groups,
+    groups: repositoryFilter.groups,
     statsByRow,
     overrides,
     state: search.state,
@@ -1287,6 +1289,8 @@ export function PullRequestsPage() {
         />
       ) : carriedToNothing ? (
         <PullRequestListGhost rows={7} />
+      ) : repositoryFilter.empty !== null && shownCount === 0 ? (
+        repositoryFilter.empty
       ) : shownCount === 0 ? (
         <PullRequestListEmptyState
           hasProjects={!projectsKnown || projects.length > 0}
@@ -1447,7 +1451,12 @@ export function PullRequestsPage() {
     onHost: (host: string | undefined) => updateListScope({ host }),
     searchInput,
     sortMenu,
-    filtersMenu,
+    filtersMenu: (
+      <>
+        {filtersMenu}
+        {repositoryFilter.control}
+      </>
+    ),
     savedViewsMenu: (
       <SavedViewsMenu
         kind={PULL_REQUEST_SAVED_VIEWS}

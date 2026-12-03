@@ -125,7 +125,7 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 (`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
 (title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
 text link to Linear, `helios/ticketAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
-links).
+links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`).
 
 Verify with `effect-tsgo tsrs --noEmit` run in each package: `vp run typecheck` caches results and
 can report a stale pass.
