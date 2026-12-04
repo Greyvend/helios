@@ -4119,11 +4119,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               {composerAttachmentFileList}
 
               <div
+                data-chat-composer-input-row="true"
                 className={cn(
                   "relative transition-opacity duration-150",
                   composerSendHeld && "opacity-65",
                 )}
               >
+                {composerAttachButton && !dictationTakesFooter && !isComposerCollapsedMobile ? (
+                  <div data-chat-composer-attach="true">{composerAttachButton}</div>
+                ) : null}
                 {previewFile ? (
                   <ComposerFilePreviewDialog
                     file={previewFile}
@@ -4269,9 +4273,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton && !dictationTakesFooter ? (
-                  <div className="me-2">{composerAttachButton}</div>
-                ) : null}
                 <div
                   data-chat-composer-actions="right"
                   data-chat-composer-transition-actions="true"

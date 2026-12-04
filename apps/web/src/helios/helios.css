@@ -1,0 +1,63 @@
+/*
+ * Helios layout overrides, unlayered so they win over Tailwind's utility layer.
+ * A compact chat composer: the field is one line high with the attach button inside it, the
+ * controls sit on a bare row under it, and nothing pads the bottom of the window.
+ */
+
+:root:not(.wco) {
+  /* As high as the 28px header icons need, with 4px above and below. */
+  --workspace-topbar-height: 36px;
+}
+
+[data-chat-composer-input-row] {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+[data-chat-composer-input-row] > :not([data-chat-composer-attach]) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Phones keep T3 Code's card, which collapses to one row when the field loses focus. */
+@media (min-width: 640px) {
+  /* The field is the only card; the rest of the composer is page-coloured glass. */
+  [data-slot="composer-shell"]::before,
+  [data-slot="composer-host"]::before {
+    background-color: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
+  }
+
+  [data-slot="composer-host"] {
+    box-shadow: none;
+  }
+
+  [data-slot="composer-host"]::after,
+  [data-chat-composer-main-surface]::after {
+    display: none;
+  }
+
+  [data-chat-composer-main-surface] {
+    background: none;
+    box-shadow: none;
+  }
+
+  [data-chat-composer-body] {
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background-color: var(--chat-composer-glass-surface);
+    padding: 0.375rem 0.75rem 0.375rem 0.375rem;
+  }
+
+  [data-chat-composer-body] .composer-tiptap {
+    min-height: calc(1lh + 0.5rem);
+  }
+
+  [data-chat-composer-footer] {
+    padding: 0.25rem 0;
+  }
+
+  [data-chat-composer-bottom-spacer] {
+    height: env(safe-area-inset-bottom);
+  }
+}
