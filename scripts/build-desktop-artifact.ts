@@ -2925,6 +2925,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           name: "T3 Code",
           schemes: ["t3code", "t3code-dev"],
         },
+        { name: "Helios", schemes: ["helios"] },
         {
           name: "Web site URL",
           schemes: ["http", "https"],

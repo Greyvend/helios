@@ -32,7 +32,7 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 | Piece                                                    | Code                                                                                                                |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Inbox store, RPC, MCP tools                              | `apps/server/src/helios/HeliosInbox.ts`, `apps/server/src/mcp/toolkits/helios/`, `packages/contracts/src/helios.ts` |
-| Views and sidebar nav                                    | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules}.tsx` only import from it)              |
+| Views and sidebar nav                                    | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules,ticket.$key}.tsx` only import from it)  |
 | Orchestrator rules, scan, check-in and autopilot recipes | `~/work-os/helios/CLAUDE.md`, the orchestrator project's folder, not this repo                                      |
 
 The inbox table is created by the service on start (`CREATE TABLE IF NOT EXISTS`), outside the
@@ -63,6 +63,13 @@ link to their Linear issue. Hovering any Linear issue link (in chat, on Threads 
 details window) shows Helios's card: title, status, assignee and last update, read by the server
 (`HeliosLinear.ts`) with the Linear key saved under Settings → Source control → Issue trackers. A
 click still opens Linear. Without a key the card says so and links to that setting.
+
+A `helios://ticket/NN-1234` link opens that ticket's thread (`helios/TicketPage.tsx`): the newest
+thread whose title, branch, linked issue or first message names it, live, settled or archived
+(brought back first), with a toast and **Show all** when others exist. With none, **Start a thread
+for this ticket** puts a brief in Home's composer for Serge to send. The packaged app owns the
+`helios` scheme (Info.plist and `setAsDefaultProtocolClient`), apart from T3 Code's `t3code`, so it
+works whether Helios is running or not.
 
 Pull request references in chat (`owner/repo#12`, or a project's repository name before `#12`,
 ` #12` or ` PR #12`) link to GitHub and show T3 Code's PR hover card; so does the PR number on a
@@ -157,7 +164,7 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 `_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
 (brand mark, `<ActivityCenter>` in place of Issues), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
-`DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
+`DesktopStatePaths.ts` (`~/.helios2` home), `DesktopClerk.ts` (`helios://ticket` links, scheme registration), `build-desktop-artifact.ts` (`helios` scheme), `DesktopWebLinkCoordinator.tsx` (`heliosLinkAppPath`), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
 `recordThreadActivity`, hanging toasts, toasts while unfocused without desktop notifications),
 `SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view),
 `ThreadContextChip.tsx` (Cmd-click opens a pane), `ThreadNotificationCoordinator.tsx` also

@@ -86,3 +86,19 @@ export function withoutTicketIds(title: string): string {
   if (next === "") return title.trim();
   return leading ? next.charAt(0).toUpperCase() + next.slice(1) : next;
 }
+
+/** The URL scheme the packaged Helios app owns, apart from T3 Code's `t3code`. */
+export const HELIOS_URL_SCHEME = "helios";
+const TICKET_LINK = /^\/*([A-Za-z][A-Za-z0-9]{1,9}-\d{1,6})\/?$/;
+
+/**
+ * The ticket a `helios://ticket/NN-12` link opens, upper-cased, or null for any other link.
+ * The key must look like a ticket id; anything else in the path is refused.
+ */
+export function heliosTicketLinkKey(value: string): string | null {
+  if (!URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (url.protocol !== `${HELIOS_URL_SCHEME}:` || url.host.toLowerCase() !== "ticket") return null;
+  const key = TICKET_LINK.exec(url.pathname)?.[1];
+  return key === undefined ? null : key.toUpperCase();
+}

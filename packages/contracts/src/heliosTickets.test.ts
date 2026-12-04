@@ -1,6 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { linearIssueUrl, ticketIds, withoutTicketIds } from "./heliosTickets.ts";
+import {
+  heliosTicketLinkKey,
+  linearIssueUrl,
+  ticketIds,
+  withoutTicketIds,
+} from "./heliosTickets.ts";
 
 describe("ticketIds", () => {
   it("finds ids from every team, in order, once each", () => {
@@ -55,5 +60,19 @@ describe("withoutTicketIds", () => {
   it("keeps a title that has no id, or that is only an id", () => {
     expect(withoutTicketIds("Grafana Slack alerts")).toBe("Grafana Slack alerts");
     expect(withoutTicketIds("NN-2704")).toBe("NN-2704");
+  });
+});
+
+describe("heliosTicketLinkKey", () => {
+  it("reads the ticket from a helios://ticket link and refuses anything else", () => {
+    expect(heliosTicketLinkKey("helios://ticket/NN-1234")).toBe("NN-1234");
+    expect(heliosTicketLinkKey("helios://ticket/nn-1234/")).toBe("NN-1234");
+    expect(heliosTicketLinkKey("HELIOS://Ticket/ai-7")).toBe("AI-7");
+    expect(heliosTicketLinkKey("helios://ticket/NN-1234/extra")).toBeNull();
+    expect(heliosTicketLinkKey("helios://ticket/")).toBeNull();
+    expect(heliosTicketLinkKey("helios://thread/NN-1234")).toBeNull();
+    expect(heliosTicketLinkKey("t3code://ticket/NN-1234")).toBeNull();
+    expect(heliosTicketLinkKey("https://linear.app/x/issue/NN-1234")).toBeNull();
+    expect(heliosTicketLinkKey("not a url")).toBeNull();
   });
 });
