@@ -35,7 +35,7 @@ import {
 } from "./toast.logic";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 import { SharedTooltipTrigger } from "./shared-tooltip";
-import { ToastStackHeader } from "~/helios/ToastStackHeader";
+import { ToastStackCorner, ToastStackCount, toastStack } from "~/helios/ToastStack";
 
 export type ThreadToastData = {
   threadRef?: ScopedThreadRef | null;
@@ -586,6 +586,7 @@ function Toasts({ position }: { position: ToastPosition }) {
     shouldRenderThreadScopedToast(toast.data, activeThreadRef),
   );
   const visibleToastLayout = buildVisibleToastLayout(visibleToasts);
+  const stack = toastStack(visibleToasts);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- prunes the module-level remaining-time map of toasts the manager has dropped
   useEffect(() => {
@@ -617,11 +618,6 @@ function Toasts({ position }: { position: ToastPosition }) {
           } as CSSProperties
         }
       >
-        <ToastStackHeader
-          toasts={visibleToasts}
-          close={(id) => toastManager.close(id)}
-          isTop={isTop}
-        />
         {visibleToastLayout.items.map(({ toast, visibleIndex, offsetY }) => {
           const hideCollapsedContent = shouldHideCollapsedToastContent(
             visibleIndex,
@@ -693,19 +689,24 @@ function Toasts({ position }: { position: ToastPosition }) {
                 dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
                 toastId={toast.id}
               />
-              <div className={toastCornerDismissClass}>
-                <button
-                  aria-label={gt("Dismiss notification")}
-                  className={toastCornerOrbClass}
-                  data-slot="toast-close"
-                  onClick={() =>
-                    handleToastDismissClick(toastManager, toast.id, toast.data?.onClose)
-                  }
-                  type="button"
-                >
-                  <XIcon className="size-3" strokeWidth={2.25} />
-                </button>
-              </div>
+              <ToastStackCorner
+                stack={visibleIndex === 0 && toast.transitionStatus !== "ending" ? stack : null}
+                close={(id) => toastManager.close(id)}
+              >
+                <div className={toastCornerDismissClass}>
+                  <button
+                    aria-label={gt("Dismiss notification")}
+                    className={toastCornerOrbClass}
+                    data-slot="toast-close"
+                    onClick={() =>
+                      handleToastDismissClick(toastManager, toast.id, toast.data?.onClose)
+                    }
+                    type="button"
+                  >
+                    <XIcon className="size-3" strokeWidth={2.25} />
+                  </button>
+                </div>
+              </ToastStackCorner>
               <Toast.Content
                 className={cn(
                   // overflow-x:clip preserves visible vertical overflow; hidden would force overflow-y:auto
@@ -726,6 +727,9 @@ function Toasts({ position }: { position: ToastPosition }) {
                   toastType={toast.type}
                 />
               </Toast.Content>
+              <ToastStackCount
+                stack={visibleIndex === 0 && toast.transitionStatus !== "ending" ? stack : null}
+              />
             </Toast.Root>
           );
         })}
