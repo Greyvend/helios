@@ -3,8 +3,8 @@ import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react";
 import { MessageSquarePlusIcon } from "lucide-react";
 
-import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { headerIconClass } from "~/helios/HeaderStar";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useThreadShell } from "~/state/entities";
 
@@ -22,9 +22,8 @@ export function StartThreadButton({ threadRef }: { readonly threadRef: ScopedThr
     <SharedTooltipTrigger
       label={gt("Start a thread from here: a new thread that links back to this one")}
       render={
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
+        <button
+          type="button"
           aria-label={gt("Start a thread from here")}
           onClick={() =>
             void newThread(
@@ -32,7 +31,7 @@ export function StartThreadButton({ threadRef }: { readonly threadRef: ScopedThr
               { prompt: startedFromPrompt(threadRef, thread.title) },
             )
           }
-          className="shrink-0"
+          className={headerIconClass}
         />
       }
     >
