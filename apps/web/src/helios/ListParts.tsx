@@ -28,7 +28,15 @@ const fromControl = (target: EventTarget) =>
  * Makes a whole list row open its target on click or Enter. With `onRename`, a double-click or
  * F2 renames instead, so a single click opens only once no second click follows.
  */
-export const rowLinkProps = (label: string, onOpen: () => void, onRename?: () => void) => ({
+const withModifier = (event: { readonly metaKey: boolean; readonly ctrlKey: boolean }) =>
+  navigator.platform.startsWith("Mac") ? event.metaKey : event.ctrlKey;
+
+/** A row that opens on click or Enter; with Cmd (Ctrl off macOS) it opens beside, in a pane. */
+export const rowLinkProps = (
+  label: string,
+  onOpen: (beside: boolean) => void,
+  onRename?: () => void,
+) => ({
   role: "link",
   tabIndex: 0,
   "aria-label": label,
@@ -41,17 +49,21 @@ export const rowLinkProps = (label: string, onOpen: () => void, onRename?: () =>
   onClick: (event: MouseEvent) => {
     if (fromControl(event.target)) return;
     cancelPendingClick();
+    if (withModifier(event)) {
+      onOpen(true);
+      return;
+    }
     if (onRename !== undefined && event.detail > 1) {
       onRename();
       return;
     }
     if (window.getSelection()?.toString()) return;
-    if (onRename === undefined) onOpen();
-    else afterDoubleClickWindow(event.detail, onOpen);
+    if (onRename === undefined) onOpen(false);
+    else afterDoubleClickWindow(event.detail, () => onOpen(false));
   },
   onKeyDown: (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter") onOpen();
+    if (event.key === "Enter") onOpen(withModifier(event));
     else if (event.key === "F2" && onRename !== undefined) {
       event.preventDefault();
       onRename();

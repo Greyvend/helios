@@ -77,6 +77,16 @@ or focus); the top card shows the count and has **Clear all** in its close butto
 (`helios/ToastStack.tsx`), which turns into that card's close once the pointer is on the card. Clear
 all closes every toast but the Restart one and marks the Activity Center read.
 
+Threads open side by side in one window (`helios/HeliosPanes.tsx`): Cmd-click a row on Threads, or
+its **Open beside** button, or Cmd-click a thread link in chat, and the thread opens in a pane to the
+right of the main view, which can be any page. Each pane is a full chat (T3 Code's embedded
+`ChatView`, the one side chats use) with its own composer; its diffs and **Run** open the thread in
+the main view, where its panel and terminal live. Plain navigation still replaces the main view, and
+a thread moved there leaves its pane. Panes resize by their dividers (mouse or arrow keys), reorder
+by dragging their header, and stay across restarts (local storage). Cmd+Option+←/→ moves focus
+between the main view and the panes; Cmd+Option+W closes the focused pane. A thread in a pane counts
+as on screen: no toast for it, and it is marked read.
+
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
 output, as a message saying Serge ran it (`HeliosTerminalRun.ts`). Its shell exits once the
@@ -139,9 +149,11 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
 `recordThreadActivity`, hanging toasts, toasts while unfocused without desktop notifications),
-`SettingsPanels.tsx` (in-app notifications switch fixed on), `toast.tsx` (`<ToastStackCorner>` around the top card's close
+`SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view),
+`ThreadContextChip.tsx` (Cmd-click opens a pane), `ThreadNotificationCoordinator.tsx` also
+(`isPaneOpen` counts a pane as on screen), `toast.tsx` (`<ToastStackCorner>` around the top card's close
 button, `<ToastStackCount>`), `server.ts`
-(`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
+(`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`, `usePaneRunHandoff`), `ChatHeader.tsx`
 (title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
 text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,
 `helios/pullRequestAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear

@@ -43,6 +43,7 @@ import {
 } from "./ThreadNotificationCoordinator.logic";
 import { toastManager } from "./ui/toast";
 import { heliosNotificationSettings, recordThreadActivity } from "~/helios/activity";
+import { isPaneOpen } from "~/helios/panes";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -158,10 +159,10 @@ export function startThreadNotifications(
               : status === "request"
                 ? m(msg("Guest request"))
                 : m(msg("Input needed"));
-    const viewing =
-      document.visibilityState === "visible" &&
-      active.environmentId === environmentId &&
-      active.threadId === thread.id;
+    const onScreen =
+      (active.environmentId === environmentId && active.threadId === thread.id) ||
+      isPaneOpen(environmentId, thread.id);
+    const viewing = document.visibilityState === "visible" && onScreen;
     if (!recordThreadActivity({ environmentId, thread, kind, status, title, viewing })) return;
     if (hasNotificationSound(mode)) {
       void playNotificationSound(kind, () =>
@@ -172,7 +173,7 @@ export function startThreadNotifications(
       inAppNotificationsEnabled &&
       document.visibilityState === "visible" &&
       (document.hasFocus() || !hasDesktopNotifications(mode)) &&
-      (active.environmentId !== environmentId || active.threadId !== thread.id)
+      !onScreen
     ) {
       const toastKey = threadKey({ environmentId, threadId: thread.id });
       const toastId: ToastId = toastManager.add({

@@ -8,6 +8,7 @@ import { resolveThreadRouteTarget } from "../threadRoutes";
 import { retainThreadFindForRoute } from "../components/chat/threadFindStore";
 import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
+import { HeliosPanes } from "../helios/HeliosPanes";
 
 function ChatRouteLayout() {
   // Render both routes here so draft promotion keeps the same ChatView mounted.
@@ -24,6 +25,10 @@ function ChatRouteLayout() {
       ) : (
         <Outlet />
       )}
+      <HeliosPanes
+        mainThreadRef={shownTarget?.kind === "server" ? shownTarget.threadRef : null}
+        hidden={modalOpen}
+      />
       {modalOpen ? <Outlet /> : null}
       <GlobalVoiceInputIndicator hidden={modalOpen} />
     </>

@@ -17,6 +17,7 @@ import {
   CircleDotIcon,
   CircleIcon,
   CircleSlashIcon,
+  Columns2Icon,
   ExternalLinkIcon,
   MessageSquareReplyIcon,
   StarIcon,
@@ -71,6 +72,7 @@ import {
   timeAgo,
   waitingOnUser,
 } from "./state";
+import { openPane } from "./panes";
 import { PullRequestBadge } from "./PullRequestBadge";
 import { TicketLinks } from "./TicketLinks";
 import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
@@ -200,11 +202,13 @@ export function ThreadsPage() {
     }
   };
 
-  const open = (thread: EnvironmentThreadShell) =>
-    void navigate({
-      to: "/$environmentId/$threadId",
-      params: buildThreadRouteParams(refOf(thread)),
-    });
+  const open = (thread: EnvironmentThreadShell, beside = false) =>
+    beside
+      ? openPane(refOf(thread))
+      : void navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(refOf(thread)),
+        });
 
   const answer = async (thread: EnvironmentThreadShell, reply: ThreadAnswer) => {
     const done = await actions.answerThread(thread, reply);
@@ -264,7 +268,7 @@ export function ThreadsPage() {
       project={projectTitle.get(thread.projectId) ?? null}
       tickets={ticketsOf(thread)}
       resumedAt={resumedAt[thread.id] ?? null}
-      onOpen={() => open(thread)}
+      onOpen={(beside) => open(thread, beside)}
       onRename={
         readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope)
           ? (title) => rename(thread, title)
@@ -518,7 +522,7 @@ function ThreadRow(props: {
   readonly tickets: ReadonlyArray<ThreadTicket>;
   /** Set while the thread's latest turn is the one Helios resumed after a restart. */
   readonly resumedAt: string | null;
-  readonly onOpen: () => void;
+  readonly onOpen: (beside: boolean) => void;
   readonly onRename: ((title: string) => void) | undefined;
   readonly onAnswer: (answer: ThreadAnswer) => Promise<boolean>;
   readonly onStar: () => void;
@@ -624,6 +628,13 @@ function ThreadRow(props: {
           <StarIcon className={cn(starred && "fill-warning text-warning-foreground")} />
         </IconAction>
         <div className="flex gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+          <IconAction
+            label={gt("Open beside")}
+            tooltip={gt("Open beside: in a pane next to the current view (Cmd-click a row)")}
+            onClick={() => props.onOpen(true)}
+          >
+            <Columns2Icon />
+          </IconAction>
           <IconAction
             label={gt("Settle")}
             tooltip={gt("Settle: done for now; it moves to Settled")}
