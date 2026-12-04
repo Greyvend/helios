@@ -33,7 +33,7 @@ export const findArchivedThreads = (
     .pipe(
       Effect.map((snapshot) => {
         const words = (input.text ?? "").toLocaleLowerCase().split(/\s+/).filter(Boolean);
-        return snapshot.threads
+        return snapshot.archivedThreads
           .filter(
             (thread: OrchestrationV2ThreadShell) =>
               thread.archivedAt !== null &&

@@ -172,7 +172,7 @@ links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`
 `withSettledSection`), `OrchestratorMcpService.ts` (`listThreads` appends archived matches),
 `toolkits/orchestrator/handlers.ts` (send unarchives), `toolkits/thread/handlers.ts` (search appends
 archived matches, organize unarchives) and `tools.ts` (search `archived` field), `orchestratorMcp.ts`
-(list item `archived`), `McpToolAccess.testkit.ts` (`getShellSnapshot`), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
+(list item `archived`), `McpToolAccess.testkit.ts` (`getShellSnapshot`), `toolkits/core.test.ts` (`archivedThreads` in a snapshot mock), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
 (`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` and `<StartThreadButton>` beside the title).
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,

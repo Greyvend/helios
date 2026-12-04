@@ -22,7 +22,11 @@ const shell = (
 
 const threadsWith = (shells: ReadonlyArray<ReturnType<typeof shell>>, dispatched: Array<unknown>) =>
   ({
-    getShellSnapshot: () => Effect.succeed({ threads: shells }),
+    getShellSnapshot: () =>
+      Effect.succeed({
+        threads: shells.filter((thread) => thread.archivedAt === null),
+        archivedThreads: shells.filter((thread) => thread.archivedAt !== null),
+      }),
     getThreadShell: (id: ThreadId) =>
       Effect.succeed(shells.find((thread) => thread.id === id) ?? null),
     dispatch: (command: unknown) => {

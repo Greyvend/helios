@@ -696,16 +696,16 @@ function SettledSection(props: {
   const Chevron = props.open ? ChevronDownIcon : ChevronRightIcon;
   return (
     <section className="flex flex-col gap-1">
-      <h2 className="px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
+      <h2 className="flex items-center px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
         <button
           type="button"
           aria-expanded={props.open}
           onClick={props.onToggle}
-          className="flex cursor-pointer items-center gap-1 rounded outline-none hover:text-foreground focus-visible:text-foreground"
+          className="flex cursor-pointer items-center gap-2 rounded uppercase tracking-wide outline-none hover:text-foreground focus-visible:text-foreground"
         >
-          <Chevron className="size-3.5" />
           {gt("Settled")}
-          <span className="ms-1 tabular-nums">{props.count}</span>
+          <span className="tabular-nums">{props.count}</span>
+          <Chevron className="-ms-1 size-3.5" />
         </button>
       </h2>
       {props.open ? (

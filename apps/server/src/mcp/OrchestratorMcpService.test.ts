@@ -5976,7 +5976,8 @@ describe("OrchestratorMcpService thread list", () => {
           getShellSnapshot: (options) => {
             if (options?.location === "archive") {
               return Effect.succeed({
-                threads: archivedShells.filter(
+                threads: [],
+                archivedThreads: archivedShells.filter(
                   (thread) =>
                     options.projectId === undefined || thread.projectId === options.projectId,
                 ),
