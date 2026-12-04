@@ -188,6 +188,7 @@ import {
 } from "../rightPanelStore";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { useArchivedPaletteItems, withArchivedSection } from "~/helios/paletteArchive";
 import {
   cn,
   getLocalFileManagerName,
@@ -1046,12 +1047,17 @@ function OpenCommandPaletteDialog(props: {
   );
 
   const {
-    threadItems: allThreadItems,
-    threadMessageItems,
+    threadItems: paletteThreadItems,
+    threadMessageItems: paletteMessageItems,
     now: searchNow,
     isSearchPending: isThreadSearchPending,
     isSearchFailed: isThreadSearchFailed,
   } = useCommandPaletteThreadItems({ activeThread: activeThread ?? null, threadSearchQuery });
+  const {
+    threadItems: allThreadItems,
+    messageItems: threadMessageItems,
+    archived: archivedThreadItems,
+  } = useArchivedPaletteItems(paletteThreadItems, paletteMessageItems);
   // Recent means used recently: written in or opened, whichever is later. The
   // open thread would always lead that list, so it is left out.
   const activeThreadValue = activeThread
@@ -1986,49 +1992,55 @@ function OpenCommandPaletteDialog(props: {
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;
-  const searchedGroups = filterCommandPaletteGroups(
-    {
-      activeGroups,
-      query: deferredQuery,
-      isInSubmenu: currentView !== null,
-      ...(deferredQuery.trim().length > 0
-        ? {
-            allOptions: {
-              rootGroups,
-              nestedItems: buildNestedSearchItems(actionItems, deferredQuery),
-            },
-          }
-        : {}),
-      projectSearchItems: projectSearchItems,
-      settingsSearchItems,
-      threadSearchItems:
-        isLinkedThreadSearch && linkedThreadSearch?.linkedThreads
-          ? buildLinkedThreadActionItems(
-              {
-                ...linkedThreadSearch.linkedThreads,
-                threads: visibleLinkedThreads(
-                  linkedThreadSearch.linkedThreads.threads,
-                  linkedThreadSearch.linkedThreads.environmentId,
-                  linkedThreadRefs,
-                  hiddenKeys,
-                  hidingAnywhere,
-                ),
-                query: linkedThreadSearch.query,
-                icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
-                runThread: async (thread) => {
-                  await navigate({
-                    to: "/$environmentId/$threadId",
-                    params: buildThreadRouteParams(scopeThreadRef(thread.environmentId, thread.id)),
-                  });
-                },
+  const searchedGroups = withArchivedSection(
+    filterCommandPaletteGroups(
+      {
+        activeGroups,
+        query: deferredQuery,
+        isInSubmenu: currentView !== null,
+        ...(deferredQuery.trim().length > 0
+          ? {
+              allOptions: {
+                rootGroups,
+                nestedItems: buildNestedSearchItems(actionItems, deferredQuery),
               },
-              messages,
-            )
-          : allThreadItems,
-      threadMessageItems: isLinkedThreadSearch ? [] : threadMessageItems,
-      now: searchNow,
-    },
-    messages,
+            }
+          : {}),
+        projectSearchItems: projectSearchItems,
+        settingsSearchItems,
+        threadSearchItems:
+          isLinkedThreadSearch && linkedThreadSearch?.linkedThreads
+            ? buildLinkedThreadActionItems(
+                {
+                  ...linkedThreadSearch.linkedThreads,
+                  threads: visibleLinkedThreads(
+                    linkedThreadSearch.linkedThreads.threads,
+                    linkedThreadSearch.linkedThreads.environmentId,
+                    linkedThreadRefs,
+                    hiddenKeys,
+                    hidingAnywhere,
+                  ),
+                  query: linkedThreadSearch.query,
+                  icon: <MessageSquareIcon className={ITEM_ICON_CLASS} />,
+                  runThread: async (thread) => {
+                    await navigate({
+                      to: "/$environmentId/$threadId",
+                      params: buildThreadRouteParams(
+                        scopeThreadRef(thread.environmentId, thread.id),
+                      ),
+                    });
+                  },
+                },
+                messages,
+              )
+            : allThreadItems,
+        threadMessageItems: isLinkedThreadSearch ? [] : threadMessageItems,
+        now: searchNow,
+      },
+      messages,
+    ),
+    archivedThreadItems,
+    { query: deferredQuery, isInSubmenu: currentView !== null, now: searchNow },
   );
   // Jump shortcuts number the project rows as shown, so a pin cannot move a number to another row.
   const filteredGroups = searchedGroups.map((group) => {

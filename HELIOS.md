@@ -16,16 +16,16 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 ## What Helios adds
 
-| Area      | What it does                                                                                                                                                                                                                                                                                                                                                                              |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home      | The orchestrator: one chat, the main window, not listed among other threads, with no title bar and no rename, archive, star or move (`helios/orchestratorLock.ts`). It reads the inbox, starts and messages other threads, runs the daily check-in, and reports; the work happens in separate threads you can open and take over.                                                         |
-| Inbox     | Every 5 minutes: what Slack, the Linear inbox and Gmail need from you, filtered to things you must act on. List by default with the refresh time; card stack behind a switch. Any item can become a thread.                                                                                                                                                                               |
-| Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle, Settled), project or custom group. Clicking a row opens the thread in Helios, double-clicking renames it; every row has Go and Reply. The sidebar lists no threads. |
-| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                                                           |
-| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                                                                                                               |
-| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                                                                                                   |
-| Autopilot | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                                                                                                                                                                                 |
-| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                                                                                                        |
+| Area      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home      | The orchestrator: one chat, the main window, not listed among other threads, with no title bar and no rename, archive, star or move (`helios/orchestratorLock.ts`). It reads the inbox, starts and messages other threads, runs the daily check-in, and reports; the work happens in separate threads you can open and take over.                                                                                                            |
+| Inbox     | Every 5 minutes: what Slack, the Linear inbox and Gmail need from you, filtered to things you must act on. List by default with the refresh time; card stack behind a switch. Any item can become a thread.                                                                                                                                                                                                                                  |
+| Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle), project or custom group; archived threads stay off the list unless you ask for them. Clicking a row opens the thread in Helios, double-clicking renames it; every row has Go and Reply. The sidebar lists no threads. |
+| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                                                                                                              |
+| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                                                                                                                                                                  |
+| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                                                                                                                                                      |
+| Autopilot | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                                                                                                                                                                                                                                    |
+| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                                                                                                                                                           |
 
 ## Where it lives
 
@@ -48,9 +48,9 @@ item keeps its place on that device. Every Claude Code session on this Mac that 
 has a Helios thread (`HeliosThreadOpener`, a pass every 30 seconds): every message and tool call,
 across compactions (shown as dividers) and the earlier transcript files a continued session
 names, with injected context (reminders, briefs, hook output) as muted rows. Sessions idle for
-two weeks start Settled. The thread follows its session until someone continues it in Helios.
+two weeks start Archived. The thread follows its session until someone continues it in Helios.
 Sessions waiting on you also share the inbox table (source `claude`) and sit in **Waiting on you**
-on Threads, never named after the app they came from, until you answer, settle or dismiss them;
+on Threads, never named after the app they came from, until you answer, archive or dismiss them;
 opening one to read it keeps it there. Archiving a thread, from anywhere, marks the inbox item it
 belongs to done. **Go**, **Reply** and **Start a thread** on an item go to the
 orchestrator, which routes them by the rules in `~/work-os/helios/CLAUDE.md`; on a Helios thread
@@ -76,6 +76,13 @@ in each device's local storage. Two or more toasts stack (Base UI's stack, which
 or focus); the top card shows the count and has **Clear all** in its close button's corner
 (`helios/ToastStack.tsx`), which turns into that card's close once the pointer is on the card. Clear
 all closes every toast but the Restart one and marks the Activity Center read.
+
+Helios has one Archived state. Archive, on a Threads row or in the thread menu, is T3 Code's
+settle underneath (threads also settle on their own after days without activity or when their PR
+merges), and T3 Code's own archive counts too (`helios/archived.ts`). An archived thread leaves
+Threads, shows an archive mark beside its title, and has an **Unarchive** bar where the composer
+was (`ArchivedBar.tsx`). Cmd-K lists archived threads that match the search last, under
+**Archived**, folded behind a **Show N archived threads** row (`paletteArchive.tsx`).
 
 Threads open side by side in one window (`helios/HeliosPanes.tsx`): Cmd-click a row on Threads, or
 its **Open beside** button, or Cmd-click a thread link in chat, and the thread opens in a pane to the
@@ -158,7 +165,9 @@ button, `<ToastStackCount>`), `server.ts`
 text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,
 `helios/pullRequestAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
 links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`), `ChatView.tsx`
-(`HeliosChatHeader`), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
+(`HeliosChatHeader`, `ArchivedBar` in place of the composer), `CommandPalette.tsx` (`useArchivedPaletteItems`,
+`withArchivedSection`), `useThreadActionMenu.ts` (`oneArchiveItem`, `isArchived`), `showThreadUndoNotice.ts` and
+`useThreadLifecycle.tsx` (settle copy reads Archived), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
 (`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` and `<StartThreadButton>` beside the title).
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,

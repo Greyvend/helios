@@ -681,11 +681,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
       icon={<CheckCircle2Icon />}
       label={
         settledAt
-          ? gt("Settled {time}", { time: formatRelativeTimeLabel(settledAt, undefined, messages) })
-          : gt("Settled", { $context: "thread status" })
+          ? gt("Archived {time}", { time: formatRelativeTimeLabel(settledAt, undefined, messages) })
+          : gt("Archived", { $context: "thread status" })
       }
       clockMinute={nowMinute}
-      actionLabel={isUnsettling ? gt("Un-settling...") : gt("Un-settle")}
+      actionLabel={isUnsettling ? gt("Unarchiving...") : gt("Unarchive")}
       actionDisabled={!canTriageThread || isUnsettling}
       onAction={() => void handleUnsettleActiveThreadStable()}
     />

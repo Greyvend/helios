@@ -440,11 +440,15 @@ const make = Effect.gen(function* () {
       }
     }
     // An archived thread is finished with, from any surface, so the item that asked for it is too.
+    // Helios archives by settling, so a settled thread counts as archived.
     const archived = yield* sql<{ readonly id: string }>`
       SELECT item.id AS id FROM helios_inbox_items AS item
       JOIN orchestration_v2_projection_threads AS thread
         ON thread.thread_id = json_extract(item.data, '$.threadId')
-      WHERE thread.archived_at IS NOT NULL
+      WHERE (thread.archived_at IS NOT NULL
+          OR json_extract(thread.payload_json, '$.settledOverride') = 'settled'
+          OR (json_extract(thread.payload_json, '$.settledAt') IS NOT NULL
+            AND COALESCE(json_extract(thread.payload_json, '$.settledOverride'), '') != 'active'))
         AND item.state IN ('open', 'later')`;
     if (archived.length > 0) {
       yield* inbox.update({ ids: archived.map((row) => row.id), state: "done" });

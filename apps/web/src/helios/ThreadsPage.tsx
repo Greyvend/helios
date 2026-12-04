@@ -12,7 +12,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {
   ArchiveIcon,
-  CheckCheckIcon,
+  ArchiveRestoreIcon,
   CircleCheckIcon,
   CircleDotIcon,
   CircleIcon,
@@ -60,7 +60,7 @@ import {
   heliosInboxLive,
   isLiveThread,
   isOrchestrator,
-  isSettled,
+  isArchived,
   isSystemThread,
   isWorking,
   localDay,
@@ -72,6 +72,7 @@ import {
   timeAgo,
   waitingOnUser,
 } from "./state";
+import { unarchive } from "./archived";
 import { openPane } from "./panes";
 import { PullRequestBadge } from "./PullRequestBadge";
 import { TicketLinks } from "./TicketLinks";
@@ -115,7 +116,7 @@ export function ThreadsPage() {
   const actions = useInboxActions();
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState(readGroupBy);
-  const [showSettled, setShowSettled] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
 
   const priorities = inbox.data?.priorities ?? null;
@@ -150,8 +151,8 @@ export function ThreadsPage() {
     (thread) =>
       !onPriorities.has(thread.id) &&
       !waitingIds.has(thread.id) &&
-      // A settled thread that still asks for something stays in Waiting on you, as the badge counts it.
-      (showSettled || !isSettled(thread) || needsUser(thread)) &&
+      // An archived thread that still asks for something stays in Waiting on you, as the badge counts it.
+      (showArchived || !isArchived(thread) || needsUser(thread)) &&
       matches(
         thread.title,
         thread.branch,
@@ -168,9 +169,9 @@ export function ThreadsPage() {
     .filter((thread) => thread.pinnedAt === null && !needsUser(thread))
     .toSorted(newestFirst);
 
-  const statusOrder = [gt("Working"), gt("Idle"), gt("Settled")] as const;
+  const statusOrder = [gt("Working"), gt("Idle"), gt("Archived")] as const;
   const statusGroup = (thread: EnvironmentThreadShell) =>
-    isWorking(thread) ? statusOrder[0] : isSettled(thread) ? statusOrder[2] : statusOrder[1];
+    isWorking(thread) ? statusOrder[0] : isArchived(thread) ? statusOrder[2] : statusOrder[1];
   const statusRank = (title: string) => (statusOrder as ReadonlyArray<string>).indexOf(title);
   const keyOf = (thread: EnvironmentThreadShell) =>
     groupBy === "project"
@@ -181,7 +182,7 @@ export function ThreadsPage() {
   const groups = new Map<string, EnvironmentThreadShell[]>(
     groupBy === "status" && needle !== ""
       ? statusOrder
-          .filter((title) => showSettled || title !== statusOrder[2])
+          .filter((title) => showArchived || title !== statusOrder[2])
           .map((title) => [title, []])
       : [],
   );
@@ -280,14 +281,11 @@ export function ThreadsPage() {
           ? threadActions.pinThread(refOf(thread))
           : threadActions.unpinThread(refOf(thread)))
       }
-      onSettle={() => {
+      onArchive={() => {
         letGo(thread);
         void threadActions.settleThread(refOf(thread));
       }}
-      onArchive={() => {
-        letGo(thread);
-        void threadActions.archiveThread(refOf(thread));
-      }}
+      onUnarchive={() => void unarchive(threadActions, thread)}
     />
   );
 
@@ -307,10 +305,10 @@ export function ThreadsPage() {
         <div className="ml-auto flex items-center gap-2">
           <Button
             size="sm"
-            variant={showSettled ? "outline" : "ghost-muted"}
-            onClick={() => setShowSettled((value) => !value)}
+            variant={showArchived ? "outline" : "ghost-muted"}
+            onClick={() => setShowArchived((value) => !value)}
           >
-            {gt("Show settled")}
+            {gt("Show archived")}
           </Button>
           <ToggleGroup
             aria-label={gt("Group threads by")}
@@ -526,8 +524,8 @@ function ThreadRow(props: {
   readonly onRename: ((title: string) => void) | undefined;
   readonly onAnswer: (answer: ThreadAnswer) => Promise<boolean>;
   readonly onStar: () => void;
-  readonly onSettle: () => void;
   readonly onArchive: () => void;
+  readonly onUnarchive: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -635,21 +633,23 @@ function ThreadRow(props: {
           >
             <Columns2Icon />
           </IconAction>
-          <IconAction
-            label={gt("Settle")}
-            tooltip={gt("Settle: done for now; it moves to Settled")}
-            onClick={props.onSettle}
-          >
-            <CheckCheckIcon />
-          </IconAction>
-          <IconAction
-            label={gt("Archive")}
-            tooltip={gt("Archive: remove it from Threads")}
-            destructive
-            onClick={props.onArchive}
-          >
-            <ArchiveIcon />
-          </IconAction>
+          {isArchived(thread) ? (
+            <IconAction
+              label={gt("Unarchive")}
+              tooltip={gt("Unarchive: back to Threads")}
+              onClick={props.onUnarchive}
+            >
+              <ArchiveRestoreIcon />
+            </IconAction>
+          ) : (
+            <IconAction
+              label={gt("Archive")}
+              tooltip={gt("Archive: done for now; Cmd-K still finds it")}
+              onClick={props.onArchive}
+            >
+              <ArchiveIcon />
+            </IconAction>
+          )}
         </div>
       </div>
     </div>

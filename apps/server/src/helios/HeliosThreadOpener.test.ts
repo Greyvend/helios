@@ -374,7 +374,7 @@ it.layer(layer)("HeliosThreadOpener", (it) => {
       expect((yield* inbox.snapshot({ includeClosed: true })).items[0]?.state).toBe("done");
     }),
   );
-  it.effect("closes the inbox item of a thread archived anywhere", () =>
+  it.effect("closes the inbox item of a thread archived or settled anywhere", () =>
     Effect.gen(function* () {
       const inbox = yield* HeliosInbox.HeliosInbox;
       const opener = yield* HeliosThreadOpener.HeliosThreadOpener;
@@ -391,6 +391,16 @@ it.layer(layer)("HeliosThreadOpener", (it) => {
             tier: 1,
             at: "2026-12-01T10:00:00.000Z",
           },
+          {
+            source: "slack",
+            externalId: "settled-ask",
+            title: "Answer Leo about the alert",
+            who: "Leo",
+            quote: null,
+            url: null,
+            tier: 1,
+            at: "2026-12-01T10:00:00.000Z",
+          },
         ],
         sources: [{ source: "slack", ok: true }],
       });
@@ -399,16 +409,25 @@ it.layer(layer)("HeliosThreadOpener", (it) => {
         state: "open",
         threadId: ThreadId.make("thread:archived"),
       });
+      yield* inbox.update({
+        ids: ["slack:settled-ask"],
+        state: "open",
+        threadId: ThreadId.make("thread:settled"),
+      });
       yield* sql`
         INSERT INTO orchestration_v2_projection_threads (thread_id, project_id, title,
           default_provider, runtime_mode, interaction_mode, created_at, updated_at, archived_at,
           payload_json)
         VALUES ('thread:archived', 'project', 'Reply to Paul', 'claudeAgent', 'full-access',
           'default', '2026-12-01T10:00:00.000Z', '2026-12-01T11:00:00.000Z',
-          '2026-12-01T11:00:00.000Z', '{}')`;
+          '2026-12-01T11:00:00.000Z', '{}'),
+          ('thread:settled', 'project', 'Answer Leo', 'claudeAgent', 'full-access',
+          'default', '2026-12-01T10:00:00.000Z', '2026-12-01T11:00:00.000Z', NULL,
+          '{"settledAt":"2026-12-01T11:00:00.000Z","settledOverride":"settled"}')`;
       yield* opener.syncSessions;
       const { items } = yield* inbox.snapshot({ includeClosed: true });
       expect(items.find((item) => item.id === "slack:archived-ask")?.state).toBe("done");
+      expect(items.find((item) => item.id === "slack:settled-ask")?.state).toBe("done");
     }),
   );
 });

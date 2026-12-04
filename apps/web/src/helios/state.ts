@@ -15,9 +15,10 @@ import {
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { randomUUID } from "../lib/utils";
+import { isArchived } from "./archived";
 import { isOrchestrator, ORCHESTRATOR_TAG } from "./orchestratorLock";
 
-export { isOrchestrator, ORCHESTRATOR_TAG };
+export { isArchived, isOrchestrator, ORCHESTRATOR_TAG };
 
 export const newCommandId = () => CommandId.make(randomUUID());
 
@@ -82,10 +83,6 @@ export const threadRisk = (thread: EnvironmentThreadShell): HeliosRisk | null =>
 export const isWorking = (thread: EnvironmentThreadShell) =>
   thread.runtime?.status === "running" || thread.runtime?.status === "waiting";
 
-export const isSettled = (thread: EnvironmentThreadShell) =>
-  thread.settledOverride === "settled" ||
-  (thread.settledAt !== null && thread.settledOverride !== "active");
-
 /** The user's local day, as the check-in stores it. */
 export const localDay = (at = new Date()) =>
   `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
@@ -122,14 +119,14 @@ export const isLiveThread = (thread: EnvironmentThreadShell) =>
   thread.archivedAt === null && thread.deletedAt === null;
 
 /**
- * Waits on the user: an approval, a question, or a failure they have neither opened nor settled.
- * Settling is how Serge says he has seen it.
+ * Waits on the user: an approval, a question, or a failure they have neither opened nor archived.
+ * Archiving is how Serge says he has seen it.
  */
 export const needsUser = (thread: EnvironmentThreadShell) =>
   thread.hasPendingApprovals ||
   thread.hasPendingUserInput ||
   (thread.latestRun?.status === "failed" &&
-    !isSettled(thread) &&
+    !isArchived(thread) &&
     (thread.lastVisitedAt == null || thread.lastVisitedAt < thread.updatedAt));
 
 /**
