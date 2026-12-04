@@ -72,7 +72,9 @@ Every thread notifies: a finished turn, a question, an approval or a failure sho
 stays until closed, whatever the notification settings say (scheduled jobs' threads only on
 failure). Closed toasts stay in the Activity Center, the bell that replaces Issues in the sidebar
 footer (`helios/ActivityCenter.tsx`); it also keeps each **Helios rebuilt** notice. The list lives
-in each device's local storage.
+in each device's local storage. Two or more toasts stack (Base UI's stack, which expands on hover
+or focus) under a count and **Clear all** (`helios/ToastStackHeader.tsx`), which closes them all but
+the Restart toast and marks the Activity Center read.
 
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
@@ -136,7 +138,8 @@ Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
 `recordThreadActivity`, hanging toasts, toasts while unfocused without desktop notifications),
-`SettingsPanels.tsx` (in-app notifications switch fixed on), `server.ts`
+`SettingsPanels.tsx` (in-app notifications switch fixed on), `toast.tsx` (`<ToastStackHeader>` in the corner
+viewport), `server.ts`
 (`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`), `ChatHeader.tsx`
 (title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
 text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,

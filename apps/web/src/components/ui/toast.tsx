@@ -35,6 +35,7 @@ import {
 } from "./toast.logic";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 import { SharedTooltipTrigger } from "./shared-tooltip";
+import { ToastStackHeader } from "~/helios/ToastStackHeader";
 
 export type ThreadToastData = {
   threadRef?: ScopedThreadRef | null;
@@ -616,6 +617,11 @@ function Toasts({ position }: { position: ToastPosition }) {
           } as CSSProperties
         }
       >
+        <ToastStackHeader
+          toasts={visibleToasts}
+          close={(id) => toastManager.close(id)}
+          isTop={isTop}
+        />
         {visibleToastLayout.items.map(({ toast, visibleIndex, offsetY }) => {
           const hideCollapsedContent = shouldHideCollapsedToastContent(
             visibleIndex,
