@@ -188,7 +188,7 @@ import {
 } from "../rightPanelStore";
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import { useArchivedPaletteItems, withArchivedSection } from "~/helios/paletteArchive";
+import { useSettledPaletteItems, withSettledSection } from "~/helios/paletteSettled";
 import {
   cn,
   getLocalFileManagerName,
@@ -1056,8 +1056,8 @@ function OpenCommandPaletteDialog(props: {
   const {
     threadItems: allThreadItems,
     messageItems: threadMessageItems,
-    archived: archivedThreadItems,
-  } = useArchivedPaletteItems(paletteThreadItems, paletteMessageItems);
+    settled: settledThreadItems,
+  } = useSettledPaletteItems(paletteThreadItems, paletteMessageItems);
   // Recent means used recently: written in or opened, whichever is later. The
   // open thread would always lead that list, so it is left out.
   const activeThreadValue = activeThread
@@ -1992,7 +1992,7 @@ function OpenCommandPaletteDialog(props: {
 
   const isLinkedThreadSearch =
     linkedThreadSearch?.linkedThreads !== undefined && deferredQuery === linkedThreadSearch.query;
-  const searchedGroups = withArchivedSection(
+  const searchedGroups = withSettledSection(
     filterCommandPaletteGroups(
       {
         activeGroups,
@@ -2039,7 +2039,7 @@ function OpenCommandPaletteDialog(props: {
       },
       messages,
     ),
-    archivedThreadItems,
+    settledThreadItems,
     { query: deferredQuery, isInSubmenu: currentView !== null, now: searchNow },
   );
   // Jump shortcuts number the project rows as shown, so a pin cannot move a number to another row.

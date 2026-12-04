@@ -12,7 +12,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {
   ArchiveIcon,
-  ArchiveRestoreIcon,
+  CheckCheckIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   CircleCheckIcon,
   CircleDotIcon,
   CircleIcon,
@@ -20,10 +22,11 @@ import {
   Columns2Icon,
   ExternalLinkIcon,
   MessageSquareReplyIcon,
+  RotateCcwIcon,
   StarIcon,
   SunIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
 import { Button } from "~/components/ui/button";
@@ -60,7 +63,7 @@ import {
   heliosInboxLive,
   isLiveThread,
   isOrchestrator,
-  isArchived,
+  isSettled,
   isSystemThread,
   isWorking,
   localDay,
@@ -72,7 +75,6 @@ import {
   timeAgo,
   waitingOnUser,
 } from "./state";
-import { unarchive } from "./archived";
 import { openPane } from "./panes";
 import { PullRequestBadge } from "./PullRequestBadge";
 import { TicketLinks } from "./TicketLinks";
@@ -116,7 +118,8 @@ export function ThreadsPage() {
   const actions = useInboxActions();
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState(readGroupBy);
-  const [showArchived, setShowArchived] = useState(false);
+  // Folded whenever the view opens or its grouping changes; never remembered.
+  const [settledOpen, setSettledOpen] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
 
   const priorities = inbox.data?.priorities ?? null;
@@ -151,8 +154,8 @@ export function ThreadsPage() {
     (thread) =>
       !onPriorities.has(thread.id) &&
       !waitingIds.has(thread.id) &&
-      // An archived thread that still asks for something stays in Waiting on you, as the badge counts it.
-      (showArchived || !isArchived(thread) || needsUser(thread)) &&
+      // A settled thread that still asks for something stays in Waiting on you, as the badge counts it.
+      (!isSettled(thread) || needsUser(thread)) &&
       matches(
         thread.title,
         thread.branch,
@@ -162,6 +165,21 @@ export function ThreadsPage() {
       ),
   );
   const waitingThreads = visible.filter(needsUser).toSorted(newestFirst);
+  const settled = work
+    .filter(
+      (thread) =>
+        isSettled(thread) &&
+        !needsUser(thread) &&
+        !onPriorities.has(thread.id) &&
+        !waitingIds.has(thread.id) &&
+        matches(
+          thread.title,
+          thread.branch,
+          threadGroup(thread),
+          projectTitle.get(thread.projectId),
+        ),
+    )
+    .toSorted(newestFirst);
   const starred = visible
     .filter((thread) => thread.pinnedAt !== null && !needsUser(thread))
     .toSorted(newestFirst);
@@ -169,9 +187,9 @@ export function ThreadsPage() {
     .filter((thread) => thread.pinnedAt === null && !needsUser(thread))
     .toSorted(newestFirst);
 
-  const statusOrder = [gt("Working"), gt("Idle"), gt("Archived")] as const;
+  const statusOrder = [gt("Working"), gt("Idle")] as const;
   const statusGroup = (thread: EnvironmentThreadShell) =>
-    isWorking(thread) ? statusOrder[0] : isArchived(thread) ? statusOrder[2] : statusOrder[1];
+    isWorking(thread) ? statusOrder[0] : statusOrder[1];
   const statusRank = (title: string) => (statusOrder as ReadonlyArray<string>).indexOf(title);
   const keyOf = (thread: EnvironmentThreadShell) =>
     groupBy === "project"
@@ -180,11 +198,7 @@ export function ThreadsPage() {
         ? (threadGroup(thread) ?? gt("Ungrouped"))
         : statusGroup(thread);
   const groups = new Map<string, EnvironmentThreadShell[]>(
-    groupBy === "status" && needle !== ""
-      ? statusOrder
-          .filter((title) => showArchived || title !== statusOrder[2])
-          .map((title) => [title, []])
-      : [],
+    groupBy === "status" && needle !== "" ? statusOrder.map((title) => [title, []]) : [],
   );
   for (const thread of rest) {
     const key = keyOf(thread);
@@ -196,6 +210,7 @@ export function ThreadsPage() {
 
   const changeGroupBy = (next: GroupBy) => {
     setGroupBy(next);
+    setSettledOpen(false);
     try {
       localStorage.setItem(GROUP_BY_KEY, next);
     } catch {
@@ -281,11 +296,15 @@ export function ThreadsPage() {
           ? threadActions.pinThread(refOf(thread))
           : threadActions.unpinThread(refOf(thread)))
       }
-      onArchive={() => {
+      onSettle={() => {
         letGo(thread);
         void threadActions.settleThread(refOf(thread));
       }}
-      onUnarchive={() => void unarchive(threadActions, thread)}
+      onUnsettle={() => void threadActions.unsettleThread(refOf(thread))}
+      onArchive={() => {
+        letGo(thread);
+        void threadActions.archiveThread(refOf(thread));
+      }}
     />
   );
 
@@ -303,13 +322,6 @@ export function ThreadsPage() {
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
-          <Button
-            size="sm"
-            variant={showArchived ? "outline" : "ghost-muted"}
-            onClick={() => setShowArchived((value) => !value)}
-          >
-            {gt("Show archived")}
-          </Button>
           <ToggleGroup
             aria-label={gt("Group threads by")}
             variant="segmented"
@@ -367,6 +379,13 @@ export function ThreadsPage() {
               {members.map(row)}
             </Section>
           ))}
+          <SettledSection
+            count={settled.length}
+            open={settledOpen}
+            onToggle={() => setSettledOpen((value) => !value)}
+          >
+            {settled.map(row)}
+          </SettledSection>
           {needle === "" && visible.length === 0 && waiting.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground text-sm">
               {gt("No background threads.")}
@@ -524,8 +543,9 @@ function ThreadRow(props: {
   readonly onRename: ((title: string) => void) | undefined;
   readonly onAnswer: (answer: ThreadAnswer) => Promise<boolean>;
   readonly onStar: () => void;
+  readonly onSettle: () => void;
+  readonly onUnsettle: () => void;
   readonly onArchive: () => void;
-  readonly onUnarchive: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -633,25 +653,66 @@ function ThreadRow(props: {
           >
             <Columns2Icon />
           </IconAction>
-          {isArchived(thread) ? (
+          {isSettled(thread) ? (
             <IconAction
-              label={gt("Unarchive")}
-              tooltip={gt("Unarchive: back to Threads")}
-              onClick={props.onUnarchive}
+              label={gt("Unsettle")}
+              tooltip={gt("Unsettle: back with the active threads")}
+              onClick={props.onUnsettle}
             >
-              <ArchiveRestoreIcon />
+              <RotateCcwIcon />
             </IconAction>
           ) : (
             <IconAction
-              label={gt("Archive")}
-              tooltip={gt("Archive: done for now; Cmd-K still finds it")}
-              onClick={props.onArchive}
+              label={gt("Settle")}
+              tooltip={gt("Settle: not now; it folds into Settled")}
+              onClick={props.onSettle}
             >
-              <ArchiveIcon />
+              <CheckCheckIcon />
             </IconAction>
           )}
+          <IconAction
+            label={gt("Archive")}
+            tooltip={gt("Archive: put it away for good")}
+            destructive
+            onClick={props.onArchive}
+          >
+            <ArchiveIcon />
+          </IconAction>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Settled threads under the rest, folded behind a chevron; their rows stay dimmed when open. */
+function SettledSection(props: {
+  readonly count: number;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+  readonly children: ReactNode;
+}) {
+  const gt = useGT();
+  if (props.count === 0) return null;
+  const Chevron = props.open ? ChevronDownIcon : ChevronRightIcon;
+  return (
+    <section className="flex flex-col gap-1">
+      <h2 className="px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
+        <button
+          type="button"
+          aria-expanded={props.open}
+          onClick={props.onToggle}
+          className="flex cursor-pointer items-center gap-1 rounded outline-none hover:text-foreground focus-visible:text-foreground"
+        >
+          <Chevron className="size-3.5" />
+          {gt("Settled")}
+          <span className="ms-1 tabular-nums">{props.count}</span>
+        </button>
+      </h2>
+      {props.open ? (
+        <div className="flex flex-col divide-y divide-border rounded-lg border opacity-60">
+          {props.children}
+        </div>
+      ) : null}
+    </section>
   );
 }

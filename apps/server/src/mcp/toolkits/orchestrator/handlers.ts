@@ -7,6 +7,8 @@ import * as PeerLinkRequests from "../../../peer/PeerLinkRequests.ts";
 import * as PeerLinks from "../../../peer/PeerLinks.ts";
 import * as RemoteDelegation from "../../../peer/RemoteDelegation.ts";
 import * as ThreadHandoff from "../../../peer/handoff/ThreadHandoff.ts";
+import { unarchiveIfArchived } from "../../../helios/archivedThreads.ts";
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import { readCaller } from "../../threadAccess.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
@@ -182,6 +184,10 @@ const handlers = {
         Effect.gen(function* () {
           const scope = yield* McpInvocationContext.McpInvocationContext;
           const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+          yield* unarchiveIfArchived(
+            yield* ThreadManagementService.ThreadManagementService,
+            input.threadId,
+          ).pipe(Effect.mapError(OrchestratorMcpService.threadManagementFailure));
           return yield* service.sendToThread(scope, input);
         }),
     ),

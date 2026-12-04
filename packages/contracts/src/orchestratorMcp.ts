@@ -432,6 +432,8 @@ export const OrchestratorMcpThreadListItem = Schema.Struct({
   itemCount: NonNegativeInt,
   createdAt: IsoDateTime,
   updatedAt: IsoDateTime,
+  /** Archived: listed after the live threads. Sending to it unarchives it. */
+  archived: Schema.optional(Schema.Literal(true)),
 });
 export type OrchestratorMcpThreadListItem = typeof OrchestratorMcpThreadListItem.Type;
 

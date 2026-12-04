@@ -1,4 +1,4 @@
-import { ArchiveIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
+import { CheckCheckIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
@@ -9,11 +9,11 @@ import {
   ITEM_ICON_CLASS,
 } from "~/components/CommandPalette.logic";
 import { useVisibleThreadShells } from "~/state/entities";
-import { isArchived } from "./archived";
+import { isSettled } from "./settled";
 
-const TOGGLE_VALUE = "helios:archived-toggle";
+const TOGGLE_VALUE = "helios:settled-toggle";
 
-export interface ArchivedPaletteItems {
+export interface SettledPaletteItems {
   readonly threadItems: ReadonlyArray<CommandPaletteActionItem>;
   readonly messageItems: ReadonlyArray<CommandPaletteActionItem>;
   readonly open: boolean;
@@ -23,59 +23,59 @@ export interface ArchivedPaletteItems {
 }
 
 /**
- * Takes archived threads out of the palette's thread and message rows, so Recent and search list
- * only live threads; `withArchivedSection` brings the archived ones back behind a toggle.
+ * Takes settled threads out of the palette's thread and message rows, so Recent and search list
+ * only active work; `withSettledSection` brings the settled ones back, dimmed, behind a toggle.
  */
-export function useArchivedPaletteItems(
+export function useSettledPaletteItems(
   threadItems: ReadonlyArray<CommandPaletteActionItem>,
   messageItems: ReadonlyArray<CommandPaletteActionItem>,
 ) {
   const gt = useGT();
   const threads = useVisibleThreadShells();
   const [open, setOpen] = useState(false);
-  const archivedValues = new Set(
-    threads.filter(isArchived).map((thread) => `thread:${thread.environmentId}:${thread.id}`),
+  const settledValues = new Set(
+    threads.filter(isSettled).map((thread) => `thread:${thread.environmentId}:${thread.id}`),
   );
-  const isArchivedItem = (item: CommandPaletteActionItem) => archivedValues.has(item.value);
+  const isSettledItem = (item: CommandPaletteActionItem) => settledValues.has(item.value);
   const mark = (item: CommandPaletteActionItem): CommandPaletteActionItem => ({
     ...item,
-    icon: <ArchiveIcon className={ITEM_ICON_CLASS} />,
+    icon: <CheckCheckIcon className={ITEM_ICON_CLASS} />,
     title: <span className="text-muted-foreground">{item.title}</span>,
     ...(typeof item.title === "string" ? { searchTitle: item.title } : {}),
   });
   return {
-    threadItems: threadItems.filter((item) => !isArchivedItem(item)),
-    messageItems: messageItems.filter((item) => !isArchivedItem(item)),
-    archived: {
-      threadItems: threadItems.filter(isArchivedItem).map(mark),
-      messageItems: messageItems.filter(isArchivedItem).map(mark),
+    threadItems: threadItems.filter((item) => !isSettledItem(item)),
+    messageItems: messageItems.filter((item) => !isSettledItem(item)),
+    settled: {
+      threadItems: threadItems.filter(isSettledItem).map(mark),
+      messageItems: messageItems.filter(isSettledItem).map(mark),
       open,
       toggle: () => setOpen((value) => !value),
-      label: gt("Archived"),
+      label: gt("Settled"),
       toggleTitle: (count: number) =>
         open
-          ? gt("Hide archived threads")
-          : gt("Show {count, plural, one {# archived thread} other {# archived threads}}", {
+          ? gt("Hide settled threads")
+          : gt("Show {count, plural, one {# settled thread} other {# settled threads}}", {
               count,
             }),
-    } satisfies ArchivedPaletteItems,
+    } satisfies SettledPaletteItems,
   };
 }
 
-/** Archived threads that match the query, last and folded behind a toggle row. */
-export function withArchivedSection(
+/** Settled threads that match the query, last and folded behind a toggle row. */
+export function withSettledSection(
   groups: ReadonlyArray<CommandPaletteGroup>,
-  archived: ArchivedPaletteItems,
+  settled: SettledPaletteItems,
   search: { readonly query: string; readonly isInSubmenu: boolean; readonly now: number },
 ): ReadonlyArray<CommandPaletteGroup> {
-  if (archived.threadItems.length === 0 && archived.messageItems.length === 0) return groups;
+  if (settled.threadItems.length === 0 && settled.messageItems.length === 0) return groups;
   const matches = filterCommandPaletteGroups({
     activeGroups: [],
     query: search.query,
     isInSubmenu: search.isInSubmenu,
     projectSearchItems: [],
-    threadSearchItems: archived.threadItems,
-    threadMessageItems: archived.messageItems,
+    threadSearchItems: settled.threadItems,
+    threadMessageItems: settled.messageItems,
     now: search.now,
   }).flatMap((group) => group.items);
   if (matches.length === 0) return groups;
@@ -83,21 +83,21 @@ export function withArchivedSection(
     kind: "action",
     value: TOGGLE_VALUE,
     searchTerms: [],
-    title: archived.toggleTitle(matches.length),
-    icon: archived.open ? (
+    title: settled.toggleTitle(matches.length),
+    icon: settled.open ? (
       <ChevronDownIcon className={ITEM_ICON_CLASS} />
     ) : (
       <ChevronRightIcon className={ITEM_ICON_CLASS} />
     ),
     keepOpen: true,
-    run: async () => archived.toggle(),
+    run: async () => settled.toggle(),
   };
   return [
     ...groups,
     {
-      value: "helios-archived",
-      label: archived.label,
-      items: [toggle, ...(archived.open ? matches : [])],
+      value: "helios-settled",
+      label: settled.label,
+      items: [toggle, ...(settled.open ? matches : [])],
     },
   ];
 }

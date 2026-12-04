@@ -90,6 +90,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
+import { findArchivedThreads } from "../helios/archivedThreads.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import {
   SUBAGENT_RESULT_TURN_ITEM_TYPES,
@@ -3719,10 +3720,24 @@ const make = Effect.gen(function* () {
         page = filtered.slice(cursor, cursor + limit);
       }
       const nextCursor = cursor + limit < total ? cursor + limit : null;
+      const archived =
+        nextCursor === null && statuses === null && input.snoozed === undefined && !input.settled
+          ? yield* findArchivedThreads(threadManagement, {
+              projectId,
+              text: input.titleContains,
+              includeSubagents: input.includeSubagents !== false,
+            }).pipe(Effect.mapError(listFailure))
+          : [];
       return {
         projectId,
         currentThreadId: parent?.thread.id ?? null,
-        threads: page.map((shell) => listItemFromShell(scope, shell, nowMs)),
+        threads: [
+          ...page.map((shell) => listItemFromShell(scope, shell, nowMs)),
+          ...archived.map((shell) => ({
+            ...listItemFromShell(scope, shell, nowMs),
+            archived: true as const,
+          })),
+        ],
         nextCursor,
         total,
       } satisfies OrchestratorMcpThreadListResult;

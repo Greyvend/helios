@@ -23,7 +23,8 @@ import {
 import { providerOptionDescriptors, refuseAgentModePick } from "../../delegatedTaskModes.ts";
 import { firstLineTitle } from "../../firstLineTitle.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
-import type * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
+import { findArchivedThreads, unarchiveIfArchived } from "../../../helios/archivedThreads.ts";
 import * as ThreadMessageIntake from "../../../orchestration-v2/ThreadMessageIntake.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ScheduledTasks from "../../../scheduledTasks/ScheduledTaskService.ts";
@@ -153,12 +154,27 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       const { matches } = yield* threadSearch
         .searchThreads({ ...input, projectId: input.projectId ?? caller?.projectId })
         .pipe(Effect.mapError(unavailable));
+      const projectId = input.projectId ?? caller?.projectId ?? null;
+      const archived = yield* findArchivedThreads(yield* ThreadManagement.ThreadManagementService, {
+        projectId,
+        text: input.query,
+      }).pipe(Effect.mapError(unavailable));
       return {
         currentThreadId: scope.thread?.threadId ?? null,
-        matches: matches.map((match) => ({
-          ...match,
-          link: McpInvocationContext.threadLinkFor(scope, match.threadId, match.title),
-        })),
+        matches: [
+          ...matches.map((match) => ({
+            ...match,
+            link: McpInvocationContext.threadLinkFor(scope, match.threadId, match.title),
+          })),
+          ...archived.map((thread) => ({
+            threadId: thread.id,
+            projectId: thread.projectId,
+            title: thread.title,
+            link: McpInvocationContext.threadLinkFor(scope, thread.id, thread.title),
+            source: "title" as const,
+            archived: true as const,
+          })),
+        ],
       };
     }),
   ),
@@ -417,6 +433,11 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
   t3_thread_organize: writesThread((input) =>
     Effect.gen(function* () {
       const { threads, projection, caller } = yield* readThread(input.threadId);
+      if (input.action !== "archive" && input.action !== "unarchive") {
+        yield* unarchiveIfArchived(threads, projection.thread.id).pipe(
+          Effect.mapError(dispatchFailure),
+        );
+      }
       const common = { commandId: yield* newCommandId(), threadId: projection.thread.id };
       if (input.action === "settle") {
         return yield* threads

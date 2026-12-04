@@ -15,10 +15,10 @@ import {
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { randomUUID } from "../lib/utils";
-import { isArchived } from "./archived";
+import { isSettled } from "./settled";
 import { isOrchestrator, ORCHESTRATOR_TAG } from "./orchestratorLock";
 
-export { isArchived, isOrchestrator, ORCHESTRATOR_TAG };
+export { isOrchestrator, isSettled, ORCHESTRATOR_TAG };
 
 export const newCommandId = () => CommandId.make(randomUUID());
 
@@ -119,14 +119,14 @@ export const isLiveThread = (thread: EnvironmentThreadShell) =>
   thread.archivedAt === null && thread.deletedAt === null;
 
 /**
- * Waits on the user: an approval, a question, or a failure they have neither opened nor archived.
- * Archiving is how Serge says he has seen it.
+ * Waits on the user: an approval, a question, or a failure they have neither opened nor settled.
+ * Settling is how Serge says he has seen it.
  */
 export const needsUser = (thread: EnvironmentThreadShell) =>
   thread.hasPendingApprovals ||
   thread.hasPendingUserInput ||
   (thread.latestRun?.status === "failed" &&
-    !isArchived(thread) &&
+    !isSettled(thread) &&
     (thread.lastVisitedAt == null || thread.lastVisitedAt < thread.updatedAt));
 
 /**

@@ -5940,6 +5940,18 @@ describe("OrchestratorMcpService thread list", () => {
       ],
     },
   ];
+  const archivedShells = [
+    {
+      ...shell("thread:a-archived-review", "project:a", false),
+      title: "PR review and profile discussion",
+      archivedAt: DateTime.makeUnsafe("2026-01-03T00:00:00Z"),
+    },
+    {
+      ...shell("thread:a-archived-other", "project:a", false),
+      title: "Old spike",
+      archivedAt: DateTime.makeUnsafe("2026-01-03T00:00:00Z"),
+    },
+  ];
   const shellRequests: Array<ReadonlyArray<ThreadId>> = [];
   const service = layerOrchestratorService.pipe(
     Layer.provide(
@@ -5962,6 +5974,14 @@ describe("OrchestratorMcpService thread list", () => {
               })),
             ),
           getShellSnapshot: (options) => {
+            if (options?.location === "archive") {
+              return Effect.succeed({
+                threads: archivedShells.filter(
+                  (thread) =>
+                    options.projectId === undefined || thread.projectId === options.projectId,
+                ),
+              } as never);
+            }
             const threadIds = options?.threadIds ?? shells.map((thread) => thread.id);
             shellRequests.push(threadIds);
             return Effect.succeed({
@@ -6034,6 +6054,28 @@ describe("OrchestratorMcpService thread list", () => {
           ],
         ],
       );
+    }).pipe(Effect.provide(service)),
+  );
+
+  it.effect("lists matching archived threads after the live ones, marked archived", () =>
+    Effect.gen(function* () {
+      const mcp = yield* OrchestratorMcpService.OrchestratorMcpService;
+      const listed = yield* mcp.listThreads(client, {
+        projectId: ProjectId.make("project:a"),
+        titleContains: "review",
+      });
+      const archived = listed.threads.filter((thread) => thread.archived === true);
+      assert.deepStrictEqual(
+        archived.map((thread) => thread.threadId),
+        ["thread:a-archived-review"],
+      );
+      assert.equal(listed.threads.at(-1)?.threadId, "thread:a-archived-review");
+
+      const snoozed = yield* mcp.listThreads(client, {
+        projectId: ProjectId.make("project:a"),
+        snoozed: true,
+      });
+      assert.isFalse(snoozed.threads.some((thread) => thread.archived === true));
     }).pipe(Effect.provide(service)),
   );
 

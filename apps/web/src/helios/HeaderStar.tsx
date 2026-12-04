@@ -6,7 +6,7 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { useThreadActions } from "~/hooks/useThreadActions";
 import { cn } from "~/lib/utils";
 import { useThreadShell } from "~/state/entities";
-import { isArchived, unarchive } from "./archived";
+import { isArchived } from "./settled";
 
 /** An icon beside the thread title: no border or fill, only the icon brightening on hover or focus. */
 export const headerIconClass =
@@ -32,7 +32,7 @@ export function HeaderStar({ threadRef }: { readonly threadRef: ScopedThreadRef 
             <button
               type="button"
               aria-label={gt("Unarchive")}
-              onClick={() => void unarchive(actions, thread)}
+              onClick={() => void actions.unarchiveThread(threadRef)}
               className={headerIconClass}
             />
           }
