@@ -193,6 +193,7 @@ type AcpAppContextEntry = NonNullable<
 >[number];
 
 function formatAcpAppContextEntry(entry: AcpAppContextEntry): string {
+  if (entry.instruction) return `<system-reminder>${entry.text}</system-reminder>`;
   const updatedAt = entry.updatedAt === undefined ? "" : ` updated_at="${entry.updatedAt}"`;
   return `<external_${entry.key}${updatedAt}>${entry.text}</external_${entry.key}>`;
 }

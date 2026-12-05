@@ -609,6 +609,8 @@ export interface ProviderAdapterV2TurnInput {
   readonly appContext?: ReadonlyArray<{
     readonly key: string;
     readonly text: string;
+    /** Set only for instructions supplied by the server, never for notes from MCP apps. */
+    readonly instruction?: true;
     /** ISO time the note was last set, so a resent note reads as earlier state, not news. */
     readonly updatedAt?: string;
   }>;

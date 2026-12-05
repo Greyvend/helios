@@ -1,3 +1,5 @@
+import { HELIOS_ORCHESTRATOR_TAG } from "@t3tools/contracts";
+import { HELIOS_HOME_INSTRUCTIONS } from "../helios/homeInstructions.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -2284,10 +2286,20 @@ export const layer: Layer.Layer<
           }),
         );
         yield* touchMcpCredential;
-        const appContext = yield* McpAppModelContext.forProvider(
+        const appNotes = yield* McpAppModelContext.forProvider(
           mcpAppModelContext,
           input.run.threadId,
         );
+        const appContext: NonNullable<
+          ProviderAdapter.ProviderAdapterV2TurnInput["appContext"]
+        >[number][] = appNotes;
+        if (input.appThread.tags?.includes(HELIOS_ORCHESTRATOR_TAG)) {
+          appContext.unshift({
+            key: "helios_home",
+            text: HELIOS_HOME_INSTRUCTIONS,
+            instruction: true,
+          });
+        }
         const turnInput = {
           appThread: input.appThread,
           threadId: input.run.threadId,

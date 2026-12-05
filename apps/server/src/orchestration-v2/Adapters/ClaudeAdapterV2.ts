@@ -3601,7 +3601,9 @@ const withClaudeAppContext = (
     const updatedAt = entry.updatedAt === undefined ? "" : ` updated_at="${entry.updatedAt}"`;
     return {
       type: "text" as const,
-      text: `<external_${entry.key}${updatedAt}>${entry.text}</external_${entry.key}>`,
+      text: entry.instruction
+        ? `<system-reminder>${entry.text}</system-reminder>`
+        : `<external_${entry.key}${updatedAt}>${entry.text}</external_${entry.key}>`,
     };
   });
   const bytes = Buffer.byteLength(encodeClaudeJson(contextBlocks));
