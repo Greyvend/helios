@@ -65,6 +65,10 @@ The most common defect in this repo is a change that works on the path you teste
 - **Languages.** Translate user-facing copy in `apps/{web,mobile}/src/i18n/translations` (`vp run i18n:generate` / `vp run i18n:check`) and `apps/marketing/src/i18n`. See [14_i18n.md](docs/internals/14_i18n.md).
 - **Docs.** Check whether the change makes existing guidance inaccurate. Follow [Documentation](#documentation).
 
+## Helios development
+
+Helios uses trunk-based development. Make and commit app changes on `main`. If another worktree already has `main` checked out, use that worktree. Follow the [Helios release workflow](HELIOS.md) for builds.
+
 ## Helios Home
 
 Keep Home’s standing instructions in [homeInstructions.ts](apps/server/src/helios/homeInstructions.ts). The server supplies them to Home turns across providers.
