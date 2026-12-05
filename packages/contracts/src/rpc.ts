@@ -483,6 +483,8 @@ import {
   HeliosInboxError,
   HeliosInboxListInput,
   HeliosInboxSnapshot,
+  HeliosInboxCreateInput,
+  HeliosInboxItem,
   HeliosInboxUpdateInput,
   HeliosInboxUpdateResult,
 } from "./helios.ts";
@@ -697,6 +699,7 @@ export const WS_METHODS = {
   scheduledTasksListWebhookDeliveries: "scheduledTasks.listWebhookDeliveries",
   scheduledTasksGetWebhookDelivery: "scheduledTasks.getWebhookDelivery",
   heliosInboxSubscribe: "helios.inbox.subscribe",
+  heliosInboxCreate: "helios.inbox.create",
   heliosInboxUpdate: "helios.inbox.update",
   heliosAppUpdateApply: "helios.appUpdate.apply",
   heliosInboxOpen: "helios.inbox.open",
@@ -2519,6 +2522,12 @@ const WsHeliosInboxSubscribeRpc = Rpc.make(WS_METHODS.heliosInboxSubscribe, {
   stream: true,
 });
 
+const WsHeliosInboxCreateRpc = Rpc.make(WS_METHODS.heliosInboxCreate, {
+  payload: HeliosInboxCreateInput,
+  success: HeliosInboxItem,
+  error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
+});
+
 const WsHeliosInboxUpdateRpc = Rpc.make(WS_METHODS.heliosInboxUpdate, {
   payload: HeliosInboxUpdateInput,
   success: HeliosInboxUpdateResult,
@@ -2741,6 +2750,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsScheduledTasksSubscribeRpc,
   WsScheduledTasksUpsertRpc,
   WsHeliosInboxSubscribeRpc,
+  WsHeliosInboxCreateRpc,
   WsHeliosInboxUpdateRpc,
   WsHeliosAppUpdateApplyRpc,
   WsHeliosInboxOpenRpc,

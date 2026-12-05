@@ -1,6 +1,8 @@
 // Helios keeps its inbox outside the numbered migrations so upstream migrations never collide
 // with it: the tables are created here, idempotently, when the service starts.
 import {
+  ThreadId,
+  type HeliosInboxCreateInput,
   type HeliosAppUpdateApplyInput,
   HeliosInboxError,
   HeliosInboxItem,
@@ -19,6 +21,7 @@ import {
   ticketIds,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -42,6 +45,9 @@ export class HeliosInbox extends Context.Service<
     readonly subscribe: (
       input: HeliosInboxListInput,
     ) => Stream.Stream<HeliosInboxSnapshot, HeliosInboxError>;
+    readonly create: (
+      input: HeliosInboxCreateInput,
+    ) => Effect.Effect<HeliosInboxItem, HeliosInboxError>;
     readonly sync: (
       input: HeliosInboxSyncInput,
     ) => Effect.Effect<HeliosInboxSyncResult, HeliosInboxError>;
@@ -74,11 +80,19 @@ const time = (iso: string) => {
   return Number.isNaN(value) ? 0 : value;
 };
 
+const sameSuggestions = (a: readonly string[] | undefined, b: readonly string[] | undefined) =>
+  a === b ||
+  (a !== undefined &&
+    b !== undefined &&
+    a.length === b.length &&
+    a.every((value, i) => value === b[i]));
+
 const sortItems = (items: ReadonlyArray<HeliosInboxItem>) =>
   [...items].sort((a, b) => a.tier - b.tier || time(b.at) - time(a.at));
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const random = yield* SecureRandom.SecureRandom;
   yield* sql`
     CREATE TABLE IF NOT EXISTS helios_inbox_items (
       id TEXT PRIMARY KEY,
@@ -130,6 +144,91 @@ const make = Effect.gen(function* () {
         ON CONFLICT(id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at,
           data = excluded.data`;
 
+  const pendingItems = Effect.gen(function* () {
+    const rows = yield* sql<{
+      readonly detail: string | null;
+      readonly threadId: string;
+      readonly title: string;
+      readonly question: number;
+      readonly approval: number;
+      readonly at: string;
+    }>`
+      SELECT t.thread_id AS "threadId", t.title, min(CASE WHEN r.kind = 'user_input' THEN
+          json_extract(item.payload_json, '$.questions[0].question')
+          ELSE coalesce(json_extract(item.payload_json, '$.prompt'), json_extract(item.payload_json, '$.reason'))
+        END) AS detail,
+        max(r.kind = 'user_input') AS question, max(r.kind <> 'user_input') AS approval,
+        min(r.created_at) AS at
+      FROM orchestration_v2_projection_runtime_requests r
+      JOIN orchestration_v2_projection_threads t ON t.thread_id = r.thread_id
+      LEFT JOIN orchestration_v2_projection_turn_items item ON item.thread_id = r.thread_id
+        AND item.type IN ('user_input_request', 'approval_request')
+        AND json_extract(item.payload_json, '$.requestId') = r.runtime_request_id
+      WHERE r.status = 'pending' AND t.deleted_at IS NULL
+        AND r.kind IN ('user_input', 'command', 'file-read', 'file-change', 'mcp-elicitation', 'permission')
+      GROUP BY t.thread_id, t.title
+      ORDER BY t.thread_id`;
+    return rows.map((row): HeliosInboxItem => {
+      const action = row.question
+        ? row.approval
+          ? "Answer the question and review the approval in the thread."
+          : "Answer the question in the thread."
+        : "Review the approval in the thread.";
+      return {
+        id: `helios:request:${row.threadId}`,
+        source: "helios",
+        externalId: row.threadId,
+        title: row.title,
+        action,
+        summary: row.detail ?? action,
+        tier: 1,
+        who: null,
+        quote: null,
+        url: null,
+        threadId: ThreadId.make(row.threadId),
+        state: "open",
+        snoozedUntil: null,
+        at: row.at,
+        firstSeenAt: row.at,
+        updatedAt: row.at,
+      };
+    });
+  });
+  const pendingChanges = Stream.fromEffectSchedule(
+    pendingItems.pipe(
+      Effect.map((items) => JSON.stringify(items)),
+      Effect.orElseSucceed(() => ""),
+    ),
+    Schedule.spaced("2 seconds"),
+  ).pipe(Stream.changes, Stream.as(undefined));
+
+  const create = Effect.fn("HeliosInbox.create")(
+    function* (input: HeliosInboxCreateInput) {
+      const at = DateTime.formatIso(yield* DateTime.now);
+      const externalId = yield* random.uuidV4();
+      const item: HeliosInboxItem = {
+        ...input,
+        url: input.url ?? null,
+        id: `manual:${externalId}`,
+        externalId,
+        source: "manual",
+        who: null,
+        quote: null,
+        tier: 2,
+        at,
+        firstSeenAt: at,
+        updatedAt: at,
+        state: "open",
+        snoozedUntil: null,
+        threadId: null,
+      };
+      yield* write(item);
+      yield* notify;
+      return item;
+    },
+    Effect.mapError(inboxError("Could not add the Inbox item.")),
+  );
+
   const snapshot = Effect.fn("HeliosInbox.snapshot")(
     function* (input: HeliosInboxListInput) {
       const now = DateTime.toEpochMillis(yield* DateTime.now);
@@ -141,8 +240,8 @@ const make = Effect.gen(function* () {
       return {
         items: sortItems(
           input.includeClosed === true
-            ? items
-            : items.filter((item) => OPEN_STATES.has(item.state)),
+            ? [...items, ...(yield* pendingItems)]
+            : [...items.filter((item) => OPEN_STATES.has(item.state)), ...(yield* pendingItems)],
         ),
         lastScan: yield* readLastScan,
         jobs: yield* readJobs,
@@ -205,7 +304,12 @@ const make = Effect.gen(function* () {
         return Stream.concat(
           Stream.fromEffect(liveSnapshot(input)),
           Stream.mergeAll(
-            [Stream.fromSubscription(subscription), appUpdate.changes, resumedChanges],
+            [
+              Stream.fromSubscription(subscription),
+              appUpdate.changes,
+              resumedChanges,
+              pendingChanges,
+            ],
             {
               concurrency: "unbounded",
             },
@@ -228,6 +332,8 @@ const make = Effect.gen(function* () {
           let updated = 0;
           let resolved = 0;
           for (const incoming of input.items) {
+            if (incoming.source === "manual" || incoming.source === "helios") continue;
+            if (seen.has(`${incoming.source}:${incoming.externalId}`)) continue;
             const id = `${incoming.source}:${incoming.externalId}`;
             seen.add(id);
             const previous = existing.get(id);
@@ -256,6 +362,14 @@ const make = Effect.gen(function* () {
               incoming.title !== previous.title ||
               incoming.tier !== previous.tier ||
               incoming.risk !== previous.risk ||
+              incoming.who !== previous.who ||
+              incoming.quote !== previous.quote ||
+              incoming.url !== previous.url ||
+              incoming.summary !== previous.summary ||
+              incoming.action !== previous.action ||
+              incoming.decision !== previous.decision ||
+              incoming.mailMessageId !== previous.mailMessageId ||
+              !sameSuggestions(incoming.suggestions, previous.suggestions) ||
               newerActivity
             ) {
               updated += 1;
@@ -263,7 +377,12 @@ const make = Effect.gen(function* () {
             }
           }
           for (const item of existing.values()) {
-            if (OPEN_STATES.has(item.state) && scanned.has(item.source) && !seen.has(item.id)) {
+            if (
+              item.source !== "manual" &&
+              OPEN_STATES.has(item.state) &&
+              scanned.has(item.source) &&
+              !seen.has(item.id)
+            ) {
               resolved += 1;
               yield* write({ ...item, state: "resolved", updatedAt: now });
             }
@@ -352,6 +471,7 @@ const make = Effect.gen(function* () {
   );
 
   return HeliosInbox.of({
+    create,
     snapshot,
     subscribe,
     sync,
@@ -362,4 +482,6 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(HeliosInbox, make);
+export const layer = Layer.effect(HeliosInbox, make).pipe(
+  Layer.provide(SecureRandom.layerWebCrypto),
+);

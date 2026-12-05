@@ -13313,5 +13313,21 @@
   "34623847be6cf110": "Start the orchestrator",
   "c606ab548f7dbf0a": "One chat for all your projects. It reads your inbox, coordinates work in project threads, and tells you what needs your attention.",
   "d8c737dd658627ec": "No provider is ready on this machine.",
-  "2621a858811e6ffa": "Start orchestrator"
+  "2621a858811e6ffa": "Start orchestrator",
+  "8021f21ac4ae81d5": "你需要做什么",
+  "7b5e60bcd0879fc2": "决定",
+  "13a06fda7c30fb5c": "建议操作",
+  "aad098966e34622b": "无法在邮件中打开此消息。",
+  "ad706edf5b91310f": "在邮件中打开",
+  "7655b2f759befee9": "打开来源",
+  "562eff8d3a897844": "移至收件箱",
+  "668ee353271b746a": "添加到收件箱",
+  "d6f1af13d0823691": "保存待办事项，无需开始聊天。",
+  "deffd652411ae4cb": "建议操作，每行一项",
+  "38c29a5979294a31": "来源链接",
+  "10423177ca92634b": "无法保存此事项。请检查标题和 HTTPS 链接，然后重试。",
+  "ab47f58386924b4f": "Previous",
+  "7f8cb8174c6d288f": "Next",
+  "9a1dafe07b8ce33d": "{current} of {total}",
+  "c3ea24ac809a5ed5": "Title"
 }

@@ -13299,5 +13299,21 @@
   "34623847be6cf110": "Start the orchestrator",
   "c606ab548f7dbf0a": "One chat for all your projects. It reads your inbox, coordinates work in project threads, and tells you what needs your attention.",
   "d8c737dd658627ec": "No provider is ready on this machine.",
-  "2621a858811e6ffa": "Start orchestrator"
+  "2621a858811e6ffa": "Start orchestrator",
+  "8021f21ac4ae81d5": "O que você precisa fazer",
+  "7b5e60bcd0879fc2": "Decisão",
+  "13a06fda7c30fb5c": "Ações sugeridas",
+  "aad098966e34622b": "Não foi possível abrir a mensagem no Mail.",
+  "ad706edf5b91310f": "Abrir no Mail",
+  "7655b2f759befee9": "Abrir origem",
+  "562eff8d3a897844": "Mover para a caixa de entrada",
+  "668ee353271b746a": "Adicionar à caixa de entrada",
+  "d6f1af13d0823691": "Salve uma tarefa sem iniciar uma conversa.",
+  "deffd652411ae4cb": "Ações sugeridas, uma por linha",
+  "38c29a5979294a31": "Link da origem",
+  "10423177ca92634b": "Não foi possível salvar. Verifique o título e o link HTTPS e tente novamente.",
+  "ab47f58386924b4f": "Previous",
+  "7f8cb8174c6d288f": "Next",
+  "9a1dafe07b8ce33d": "{current} of {total}",
+  "c3ea24ac809a5ed5": "Title"
 }

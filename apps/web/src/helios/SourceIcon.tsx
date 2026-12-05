@@ -18,6 +18,7 @@ const SOURCE_LABEL: Record<EntrySource, string> = {
   claude: "Thread",
   helios: "Helios",
   other: "Other",
+  manual: "To-do",
 };
 
 export const sourceLabel = (source: EntrySource) => SOURCE_LABEL[source];

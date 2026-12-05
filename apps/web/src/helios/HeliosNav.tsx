@@ -12,7 +12,6 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { HeliosUpdateRow } from "./HeliosUpdate";
-import { isInboxItem } from "./InboxPage";
 import { heliosInboxLive, needsUser, pickOrchestrator, waitingOnUser } from "./state";
 
 function Count({ value, tone }: { value: number; tone: "attention" | "muted" }) {
@@ -59,7 +58,7 @@ export function HeliosNav() {
   const orchestrator = pickOrchestrator(threads);
   const items = inbox.data?.items ?? [];
   const waiting = waitingOnUser(threads, items);
-  const openItems = items.filter((item) => item.state === "open" && isInboxItem(item)).length;
+  const openItems = items.filter((item) => item.state === "open").length;
   const appUpdate = inbox.data?.appUpdate ?? null;
   const orchestratorPath =
     orchestrator === null ? null : `/${orchestrator.environmentId}/${orchestrator.id}`;

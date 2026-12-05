@@ -1,4 +1,6 @@
 import {
+  HeliosInboxCreateInput,
+  HeliosInboxItem,
   HeliosInboxListInput,
   HeliosInboxSnapshot,
   HeliosInboxSyncInput,
@@ -49,6 +51,14 @@ const InboxSyncTool = Tool.make("helios_inbox_sync", {
   success: HeliosInboxSyncResult,
 }).annotate(Tool.Destructive, false);
 
+const InboxCreateTool = Tool.make("helios_inbox_create", {
+  ...shared,
+  description:
+    "When the user asks to add a to-do, save it in their Inbox without starting a chat. Return the saved item and its ID.",
+  parameters: HeliosInboxCreateInput,
+  success: HeliosInboxItem,
+}).annotate(Tool.Destructive, false);
+
 const InboxUpdateTool = Tool.make("helios_inbox_update", {
   ...shared,
   description:
@@ -94,6 +104,7 @@ const ThreadTagTool = Tool.make("helios_thread_tag", {
 export const HeliosToolkit = Toolkit.make(
   InboxReadTool,
   InboxSyncTool,
+  InboxCreateTool,
   InboxUpdateTool,
   JobReportTool,
   PrioritiesSetTool,

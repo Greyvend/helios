@@ -13,19 +13,10 @@ import {
   HELIOS_INBOX_SCAN_TITLE,
   HELIOS_SCAN_PROMPT,
   type HeliosInboxItem,
-  type HeliosInboxState,
 } from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import {
-  CheckIcon,
-  ClockIcon,
-  ExternalLinkIcon,
-  GripVerticalIcon,
-  MessageSquarePlusIcon,
-  MessageSquareReplyIcon,
-  RefreshCwIcon,
-} from "lucide-react";
+import { GripVerticalIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -40,23 +31,20 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
-import {
-  GoButton,
-  InboxItemRow,
-  itemMeta,
-  Notice,
-  ReplyBox,
-  RiskBadge,
-  Section,
-} from "./ListParts";
+import { itemMeta, Notice, RiskBadge, Section } from "./ListParts";
+import { InboxCreateDialog, InboxDetailsDialog } from "./InboxDialogs";
 import { SourceIcon, sourceLabel } from "./SourceIcon";
-import { clockTime, heliosInboxLive, readInboxOrder, urgencyScore, writeInboxOrder } from "./state";
-import { type InboxAnswer, useInboxActions } from "./useInboxActions";
+import {
+  clockTime,
+  heliosInboxCreate,
+  heliosInboxLive,
+  readInboxOrder,
+  urgencyScore,
+  writeInboxOrder,
+} from "./state";
+import { useInboxActions } from "./useInboxActions";
 
 const VIEW_KEY = "helios:inbox-view";
-
-/** Threads waiting on the user live under Threads, not here. */
-export const isInboxItem = (item: HeliosInboxItem) => item.source !== "claude";
 
 function readView(): "list" | "cards" {
   try {
@@ -86,7 +74,11 @@ export function InboxPage() {
   const [scanning, setScanning] = useState(false);
   const [order, setOrder] = useState(readInboxOrder);
 
-  const items = (inbox.data?.items ?? []).filter(isInboxItem);
+  const create = useAtomCommand(heliosInboxCreate, { label: "helios inbox create" });
+  const [creating, setCreating] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const items = inbox.data?.items ?? [];
+  const selected = items.find((item) => item.id === selectedId);
   const lastScan = inbox.data?.lastScan ?? null;
   const later = items.filter((item) => item.state === "later");
   const scanTask = tasks.data?.tasks.find((task) => task.title === HELIOS_INBOX_SCAN_TITLE) ?? null;
@@ -163,6 +155,10 @@ export function InboxPage() {
             ))}
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <Button size="sm" disabled={environmentId === null} onClick={() => setCreating(true)}>
+            <PlusIcon />
+            {gt("Add to Inbox")}
+          </Button>
           {scanTask === null ? null : (
             <Button size="sm" variant="ghost" disabled={scanning} onClick={() => void scanNow()}>
               <RefreshCwIcon className={cn(scanning && "animate-spin")} />
@@ -216,8 +212,7 @@ export function InboxPage() {
               items={open}
               index={Math.min(cardIndex, Math.max(open.length - 1, 0))}
               onIndex={setCardIndex}
-              onState={actions.setItemState}
-              onAnswer={actions.answerItem}
+              onOpen={setSelectedId}
             />
           ) : (
             <>
@@ -225,25 +220,14 @@ export function InboxPage() {
                 <SortableList ids={open.map((item) => item.id)} onDragEnd={onDragEnd}>
                   {open.map((item) => (
                     <SortableRow key={item.id} id={item.id}>
-                      <InboxItemRow
-                        item={item}
-                        onState={actions.setItemState}
-                        onAnswer={actions.answerItem}
-                        onOpen={actions.openOrigin}
-                      />
+                      <InboxEntry item={item} onOpen={setSelectedId} />
                     </SortableRow>
                   ))}
                 </SortableList>
               </Section>
               <Section title={gt("Later")} count={later.length} muted>
                 {later.map((item) => (
-                  <InboxItemRow
-                    key={item.id}
-                    item={item}
-                    onState={actions.setItemState}
-                    onAnswer={actions.answerItem}
-                    onOpen={actions.openOrigin}
-                  />
+                  <InboxEntry key={item.id} item={item} onOpen={setSelectedId} />
                 ))}
               </Section>
               {open.length === 0 ? (
@@ -255,6 +239,34 @@ export function InboxPage() {
           )}
         </div>
       </div>
+      {creating ? (
+        <InboxCreateDialog
+          onClose={() => setCreating(false)}
+          onSave={async (input) =>
+            environmentId !== null && (await create({ environmentId, input }))._tag === "Success"
+          }
+        />
+      ) : null}
+      {selected === undefined ? null : (
+        <InboxDetailsDialog
+          key={selected.id}
+          item={selected}
+          onClose={() => setSelectedId(null)}
+          onOpenThread={() => {
+            setSelectedId(null);
+            void actions.openItem(selected);
+          }}
+          {...(selected.threadId !== null ||
+          selected.source === "claude" ||
+          actions.orchestrator === null
+            ? {}
+            : { onStartThread: () => actions.answerItem(selected, { thread: true }) })}
+          onState={(state) => {
+            actions.setItemState(selected, state);
+            setSelectedId(null);
+          }}
+        />
+      )}
     </SidebarInset>
   );
 }
@@ -305,15 +317,46 @@ function SortableRow(props: { readonly id: string; readonly children: ReactNode 
   );
 }
 
+function InboxEntry({
+  item,
+  onOpen,
+  card,
+}: {
+  readonly item: HeliosInboxItem;
+  readonly onOpen: (id: string) => void;
+  readonly card?: boolean;
+}) {
+  const gt = useGT();
+  const summary = item.summary ?? item.quote;
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(item.id)}
+      className={cn(
+        "flex w-full items-start gap-3 bg-background text-start hover:bg-accent focus-visible:outline-ring",
+        card ? "rounded-xl border p-6" : "py-2.5 pr-3 pl-5",
+      )}
+    >
+      <SourceIcon source={item.source} className="mt-0.5" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{item.title}</span>
+        <span className="block text-muted-foreground text-xs">{itemMeta(item, gt("Urgent"))}</span>
+        {summary === null ? null : (
+          <span className="line-clamp-2 text-muted-foreground text-xs">{summary}</span>
+        )}
+      </span>
+      {item.risk == null ? null : <RiskBadge risk={item.risk} />}
+    </button>
+  );
+}
+
 function CardStack(props: {
   readonly items: ReadonlyArray<HeliosInboxItem>;
   readonly index: number;
   readonly onIndex: (index: number) => void;
-  readonly onState: (item: HeliosInboxItem, state: HeliosInboxState) => void;
-  readonly onAnswer: (item: HeliosInboxItem, answer: InboxAnswer) => Promise<boolean>;
+  readonly onOpen: (id: string) => void;
 }) {
   const gt = useGT();
-  const [replying, setReplying] = useState(false);
   const item = props.items[props.index];
   if (item === undefined) {
     return (
@@ -322,81 +365,28 @@ function CardStack(props: {
       </p>
     );
   }
-  const next = () => props.onIndex((props.index + 1) % props.items.length);
+  const move = (offset: number) =>
+    props.onIndex((props.index + offset + props.items.length) % props.items.length);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (replying) return;
-    if (event.key === "j" || event.key === "ArrowRight") next();
-    else if (event.key === "k" || event.key === "ArrowLeft")
-      props.onIndex((props.index - 1 + props.items.length) % props.items.length);
-    // A red decision takes a click on Go and its confirm, never a stray key.
-    else if (event.key === "g" && item.risk !== "high") void props.onAnswer(item, { go: true });
-    else if (event.key === "r") setReplying(true);
-    else if (event.key === "t") void props.onAnswer(item, { thread: true });
-    else if (event.key === "d") props.onState(item, "done");
-    else if (event.key === "l") props.onState(item, "later");
+    if (event.key === "j" || event.key === "ArrowRight") move(1);
+    else if (event.key === "k" || event.key === "ArrowLeft") move(-1);
     else return;
     event.preventDefault();
   };
-
   return (
-    <div
-      className="flex flex-col items-center gap-3 outline-hidden"
-      tabIndex={0}
-      onKeyDown={onKeyDown}
-    >
-      <div className="text-muted-foreground text-xs tabular-nums">
-        {gt("{current} of {total}", { current: props.index + 1, total: props.items.length })}
-      </div>
-      <div className="w-full rounded-xl border bg-card p-6 shadow-sm">
-        <div className="flex items-center gap-2 text-muted-foreground text-xs">
-          <SourceIcon source={item.source} />
-          <span className="truncate">{itemMeta(item, gt("Urgent"))}</span>
-          {item.risk == null ? null : <RiskBadge risk={item.risk} />}
-        </div>
-        <h2 className="mt-3 text-lg leading-snug">{item.title}</h2>
-        {item.quote === null ? null : (
-          <blockquote className="mt-3 border-l-2 pl-3 text-muted-foreground text-sm">
-            {item.quote}
-          </blockquote>
-        )}
-        {replying ? (
-          <ReplyBox
-            onSend={(text) => props.onAnswer(item, { text })}
-            onClose={() => setReplying(false)}
-          />
-        ) : null}
-      </div>
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        <GoButton size="default" risk={item.risk} onGo={() => props.onAnswer(item, { go: true })} />
-        <Button variant="outline" onClick={() => setReplying(true)}>
-          <MessageSquareReplyIcon />
-          {gt("Reply")}
+    <div className="space-y-3" onKeyDown={onKeyDown}>
+      <InboxEntry item={item} onOpen={props.onOpen} card />
+      <div className="flex items-center justify-center gap-3">
+        <Button variant="ghost" onClick={() => move(-1)}>
+          {gt("Previous")}
         </Button>
-        <Button variant="outline" onClick={() => void props.onAnswer(item, { thread: true })}>
-          <MessageSquarePlusIcon />
-          {gt("Start a thread")}
-        </Button>
-        {item.url === null ? null : (
-          <Button variant="outline" render={<a href={item.url} target="_blank" rel="noreferrer" />}>
-            <ExternalLinkIcon />
-            {gt("Open")}
-          </Button>
-        )}
-        <Button variant="outline" onClick={() => props.onState(item, "later")}>
-          <ClockIcon />
-          {gt("Later")}
-        </Button>
-        <Button variant="outline" onClick={() => props.onState(item, "done")}>
-          <CheckIcon />
-          {gt("Done")}
-        </Button>
-        <Button variant="ghost" onClick={next}>
-          {gt("Skip")}
+        <span className="text-muted-foreground text-xs">
+          {gt("{current} of {total}", { current: props.index + 1, total: props.items.length })}
+        </span>
+        <Button variant="ghost" onClick={() => move(1)}>
+          {gt("Next")}
         </Button>
       </div>
-      <p className="text-muted-foreground text-xs">
-        {gt("Keys: g go, r reply, t start a thread, j/k move, d done, l later")}
-      </p>
     </div>
   );
 }

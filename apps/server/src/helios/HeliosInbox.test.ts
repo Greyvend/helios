@@ -1,7 +1,24 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import * as McpToolAccess from "../mcp/McpToolAccess.ts";
+import { liveThreadsLayer } from "../mcp/McpToolAccess.testkit.ts";
+import * as HeliosHandlers from "../mcp/toolkits/helios/handlers.ts";
+import { HeliosToolkit } from "../mcp/toolkits/helios/tools.ts";
+import * as PeerForwarding from "../peer/PeerForwarding.ts";
 import { expect, it } from "@effect/vitest";
-import type { HeliosInboxSyncInput } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProviderInstanceId,
+  ThreadId,
+  heliosMailMessageUrl,
+  isHeliosMailMessageUrl,
+  type HeliosInboxSyncInput,
+  type HeliosInboxItem,
+} from "@t3tools/contracts";
+import * as Deferred from "effect/Deferred";
+import * as Fiber from "effect/Fiber";
 import * as Effect from "effect/Effect";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -34,6 +51,136 @@ const layer = HeliosInbox.layer.pipe(
 );
 
 it.layer(layer)("HeliosInbox", (it) => {
+  it.effect("keeps a manually created item after a source scan and persists its details", () =>
+    Effect.gen(function* () {
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      const item = yield* inbox.create({
+        title: "Review the quote",
+        summary: "The supplier sent a revision.",
+        action: "Compare prices",
+        decision: "Accept the revision?",
+        suggestions: ["Ask for a breakdown"],
+        url: "https://example.com/quote",
+      });
+      const sql = yield* SqlClient.SqlClient;
+      const [row] = yield* sql<{
+        data: string;
+      }>`SELECT data FROM helios_inbox_items WHERE id = ${item.id}`;
+      expect(JSON.parse(row!.data)).toEqual(item);
+      yield* inbox.sync({ items: [], sources: [{ source: "manual", ok: true }] });
+      expect((yield* inbox.snapshot({})).items).toEqual([item]);
+      yield* inbox.update({ ids: [item.id], state: "done" });
+      expect((yield* inbox.snapshot({})).items).toEqual([]);
+    }),
+  );
+
+  it.effect(
+    "groups outstanding requests by thread and removes the entry only when all are handled",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const at = "2026-12-01T10:00:00Z";
+        // The Inbox must not depend on the displayed run status or thread archive state.
+        yield* sql`INSERT INTO orchestration_v2_projection_threads
+        (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, archived_at, payload_json)
+        VALUES ('work', 'project', 'Release checks', 'codex', 'auto', 'default', ${at}, ${at}, ${at}, '{"status":"failed"}')`;
+        for (const kind of ["user_input", "command", "dynamic_tool_call"]) {
+          yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests
+          (runtime_request_id, thread_id, node_id, kind, status, created_at, payload_json)
+          VALUES (${kind}, 'work', 'node', ${kind}, 'pending', ${at}, '{}')`;
+        }
+        const inbox = yield* HeliosInbox.HeliosInbox;
+        const first = yield* Deferred.make<ReadonlyArray<HeliosInboxItem>>();
+        const subscription = yield* inbox.subscribe({}).pipe(
+          Stream.tap((snapshot) => Deferred.succeed(first, snapshot.items)),
+          Stream.filter((snapshot) => snapshot.items.length === 0),
+          Stream.runHead,
+          Effect.forkScoped,
+        );
+        const items = yield* Deferred.await(first);
+        const [item] = items;
+        expect(items).toHaveLength(1);
+        expect(item).toMatchObject({ threadId: "work", source: "helios", title: "Release checks" });
+        yield* sql`UPDATE orchestration_v2_projection_runtime_requests SET status = 'resolved' WHERE kind = 'user_input'`;
+        expect((yield* inbox.snapshot({})).items).toMatchObject([
+          { id: item!.id, action: "Review the approval in the thread." },
+        ]);
+        yield* sql`UPDATE orchestration_v2_projection_runtime_requests SET status = 'resolved' WHERE kind = 'command'`;
+        expect((yield* inbox.snapshot({})).items).toEqual([]);
+        yield* TestClock.adjust("2 seconds");
+        expect(yield* Fiber.join(subscription)).toMatchObject({
+          _tag: "Some",
+          value: { items: [] },
+        });
+      }),
+  );
+
+  it.effect("preserves structured mail details and a real default-handler message link", () =>
+    Effect.gen(function* () {
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      const mail = {
+        ...slack("envelope"),
+        source: "gmail" as const,
+        mailMessageId: "<actual+tag@example.com>",
+        url: "https://example.com/source",
+        summary: "Please review",
+        action: "Review the attachment",
+      };
+      yield* inbox.sync({ items: [mail], sources: [{ source: "gmail", ok: true }] });
+      const [item] = (yield* inbox.snapshot({})).items;
+      expect(item).toMatchObject(mail);
+      const link = heliosMailMessageUrl(item!.mailMessageId!);
+      expect(link).toBe("message://%3Cactual%2Btag%40example.com%3E");
+      expect(isHeliosMailMessageUrl(link!)).toBe(true);
+      expect(isHeliosMailMessageUrl("message://%3Cinjected%0Aheader%40example.com%3E")).toBe(false);
+      expect(heliosMailMessageUrl("42")).toBeNull();
+      yield* inbox.sync({
+        items: [{ ...mail, action: "Reply directly" }],
+        sources: [{ source: "gmail", ok: true }],
+      });
+      expect((yield* inbox.snapshot({})).items).toMatchObject([{ action: "Reply directly" }]);
+      yield* inbox.update({ ids: [item!.id], state: "done" });
+    }),
+  );
+
+  it.effect("lets an authorized agent add a to-do and read the persisted result", () =>
+    Effect.gen(function* () {
+      const storage = yield* HeliosInbox.HeliosInbox;
+      const dependencies = Layer.mergeAll(
+        liveThreadsLayer,
+        Layer.succeed(HeliosInbox.HeliosInbox, storage),
+        Layer.mock(PeerForwarding.PeerForwarding)({}),
+        Layer.succeed(McpInvocationContext.McpInvocationContext, {
+          environmentId: EnvironmentId.make("environment"),
+          requestNamespace: "thread:agent",
+          client: undefined,
+          thread: {
+            threadId: ThreadId.make("agent"),
+            providerInstanceId: ProviderInstanceId.make("codex"),
+            providerSessionId: "session",
+          },
+          issuedAt: 0,
+          capabilities: new Set(["orchestration" as const]),
+        }),
+        SecureRandom.layerWebCrypto,
+      );
+      const toolkit = yield* HeliosToolkit.pipe(
+        Effect.provide(
+          McpToolAccess.HandlersLayer.layer(HeliosHandlers.layer).pipe(Layer.provide(dependencies)),
+        ),
+      );
+      const result = yield* toolkit
+        .handle("helios_inbox_create", { title: "Call the supplier" })
+        .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
+      const saved = (yield* storage.snapshot({})).items.find(
+        (item) => item.title === "Call the supplier",
+      );
+      expect(saved).toMatchObject({ source: "manual", state: "open", threadId: null });
+      expect(result.at(-1)?.result).toEqual(saved);
+      yield* storage.update({ ids: [saved!.id], state: "done" });
+    }),
+  );
+
   it.effect("tells live clients the tickets each thread's first message names", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

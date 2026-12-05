@@ -85,6 +85,7 @@ export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.scheduledTasksDelete]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRunNow]: AuthOrchestrationOperateScope,
   [WS_METHODS.scheduledTasksRotateWebhookToken]: AuthOrchestrationOperateScope,
+  [WS_METHODS.heliosInboxCreate]: AuthOrchestrationOperateScope,
   [WS_METHODS.heliosInboxUpdate]: AuthOrchestrationOperateScope,
   [WS_METHODS.heliosInboxOpen]: AuthOrchestrationOperateScope,
   [WS_METHODS.heliosTerminalRunWatch]: AuthOrchestrationOperateScope,

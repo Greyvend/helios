@@ -1,6 +1,9 @@
 import {
   CommandId,
   HELIOS_HOME_JOBS,
+  HELIOS_INBOX_SCAN_TITLE,
+  HELIOS_PREVIOUS_SCAN_PROMPT,
+  HELIOS_SCAN_PROMPT,
   HELIOS_ORCHESTRATOR_TAG,
   ProjectId,
   ThreadId,
@@ -83,6 +86,10 @@ const migrate = Effect.gen(function* () {
 
   const { tasks } = yield* schedules.list();
   for (const task of tasks) {
+    if (task.title === HELIOS_INBOX_SCAN_TITLE && task.prompt === HELIOS_PREVIOUS_SCAN_PROMPT) {
+      yield* schedules.upsert({ ...task, requireExisting: true, prompt: HELIOS_SCAN_PROMPT });
+      continue;
+    }
     const job = HELIOS_HOME_JOBS.find(
       (entry) => entry.title === task.title && entry.legacyPrompt === task.prompt,
     );

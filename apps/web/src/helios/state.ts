@@ -27,6 +27,11 @@ export const heliosInboxLive = createEnvironmentRpcSubscriptionAtomFamily(connec
   tag: WS_METHODS.heliosInboxSubscribe,
 });
 
+export const heliosInboxCreate = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:helios:inbox-create",
+  tag: WS_METHODS.heliosInboxCreate,
+});
+
 export const heliosInboxUpdate = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "environment-data:helios:inbox-update",
   tag: WS_METHODS.heliosInboxUpdate,
