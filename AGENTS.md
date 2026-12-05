@@ -67,7 +67,7 @@ The most common defect in this repo is a change that works on the path you teste
 
 ## Helios development
 
-Helios uses trunk-based development. Make and commit app changes on `main`. If another worktree already has `main` checked out, use that worktree. Follow the [Helios release workflow](HELIOS.md) for builds.
+Helios uses trunk-based development. Make and commit all app changes on `main`. Do not create local feature branches. If another worktree already has `main` checked out, use that worktree. Reconcile local `main` with `origin/main` while preserving existing work. Follow the [Helios release workflow](HELIOS.md) for builds.
 
 ## Helios Home
 

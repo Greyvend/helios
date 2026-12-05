@@ -34,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   idleDesktopTab: false,
   idleDesktopOverlay: false,
   loading: false,
+  desktopUrl: "http://example.com/",
   nativeServerTab: false,
   streamedServerTab: false,
   serverEpoch: null as string | null,
@@ -113,7 +114,7 @@ vi.mock(import("~/previewStateStore"), async (original) => ({
         hasWebContents: true,
         navStatus: mocks.idleDesktopOverlay
           ? { _tag: "Idle" }
-          : { _tag: "Success", url: "http://example.com/", title: "Example" },
+          : { _tag: "Success", url: mocks.desktopUrl, title: "Example" },
         canGoBack: false,
         canGoForward: false,
         loading: mocks.loading,
@@ -248,6 +249,7 @@ function annotation(id: string, screenshot: unknown = null) {
 // The mocked modules and stores are shared by the whole file, so every test starts by
 // resetting them.
 function setup() {
+  mocks.desktopUrl = "http://example.com/";
   vi.clearAllMocks();
   mocks.readEnvironmentScope.mockReset().mockReturnValue(true);
   mocks.setAnnotationSendEnabled.mockReset().mockResolvedValue(undefined);
@@ -271,6 +273,33 @@ function setup() {
   usePreviewMiniPlayerStore.setState({ byThreadKey: {} });
   useBrowserPointerStore.setState({ byTabId: {} });
 }
+
+it("restarts a rejected Google sign-in at the original site in the system browser", async () => {
+  setup();
+  mocks.desktopUrl = "https://shop.example.com/login?state=embedded";
+  using open = vi.spyOn(window, "open").mockReturnValue(null);
+  await using screen = await render(view());
+  mocks.desktopUrl = "https://accounts.google.com/v3/signin/rejected?state=google";
+  await screen.rerender(view());
+  await expect
+    .element(page.getByRole("button", { name: "Open original site in browser" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Open in system browser" }))
+    .not.toBeInTheDocument();
+  await page.getByRole("button", { name: "Open original site in browser" }).click();
+  expect(open).toHaveBeenCalledExactlyOnceWith(
+    "https://shop.example.com",
+    "_blank",
+    "noopener,noreferrer",
+  );
+
+  mocks.desktopUrl = "https://accounts.google.com/signin/oauth/error";
+  await screen.rerender(view());
+  await expect
+    .element(page.getByRole("button", { name: "Open original site in browser" }))
+    .not.toBeInTheDocument();
+});
 
 describe("PreviewView", () => {
   it.each(["mailto:alice@example.com", "http://"])(

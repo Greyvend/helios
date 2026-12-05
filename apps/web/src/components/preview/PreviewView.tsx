@@ -91,6 +91,7 @@ import { PreviewFileNotShown, PreviewUnreachable } from "./PreviewUnreachable";
 import type { MessageResolver } from "~/i18n/messages";
 import { revealInFileExplorerLabel } from "./fileExplorerLabel";
 import { Badge } from "~/components/ui/badge";
+import { Button } from "~/components/ui/button";
 import { BrowserSurfaceSlot } from "~/browser/BrowserSurfaceSlot";
 import {
   alternatePreviewRuntime,
@@ -265,6 +266,23 @@ export function PreviewView({
   const layoutZoomFactor = useBrowserLayoutZoomFactor(desktopOverlay?.zoomFactor ?? 1);
   const navStatus = previewNavStatus(snapshot, desktopOverlay);
   const url = navStatus._tag === "Idle" ? "" : navStatus.url;
+  const pageUrl = URL.parse(url);
+  const isGoogleAccounts = pageUrl?.origin === "https://accounts.google.com";
+  const googleSignInRejected = isGoogleAccounts && pageUrl.pathname === "/v3/signin/rejected";
+  const [signInSite, setSignInSite] = useState<{ tab: string | null; origin: string | null }>({
+    tab: null,
+    origin: null,
+  });
+  const previousSite = signInSite.tab === runtimeTabId ? signInSite.origin : null;
+  const site =
+    navStatus._tag === "Success" && !isGoogleAccounts && pageUrl && pageUrl.protocol !== "about:"
+      ? pageUrl.protocol === "https:" && !pageUrl.username && !pageUrl.password
+        ? pageUrl.origin
+        : null
+      : previousSite;
+  if (signInSite.tab !== runtimeTabId || signInSite.origin !== site) {
+    setSignInSite({ tab: runtimeTabId, origin: site });
+  }
   const loading = desktopOverlay?.loading ?? navStatus._tag === "Loading";
   const canGoBack = desktopOverlay?.canGoBack ?? snapshot?.canGoBack ?? false;
   const canGoForward = desktopOverlay?.canGoForward ?? snapshot?.canGoForward ?? false;
@@ -984,7 +1002,7 @@ export function PreviewView({
         onRefresh={handleRefresh}
         onStopLoading={handleStopLoading}
         onSubmit={(next) => void handleSubmitUrl(next)}
-        onOpenInBrowser={tabId ? handleOpenInBrowser : undefined}
+        onOpenInBrowser={tabId && !googleSignInRejected ? handleOpenInBrowser : undefined}
         onCapture={previewBridge && tabId && !isServerTab ? handleCapture : undefined}
         captureDisabled={!desktopOverlay || isUnreachable}
         recording={recordingRuntimeTabId !== null}
@@ -1042,6 +1060,29 @@ export function PreviewView({
           ) : null
         }
       />
+
+      {googleSignInRejected ? (
+        <div className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-3 py-2 text-sm">
+          <p className="min-w-0 flex-1 basis-56">
+            <T>Open the original site in Chrome and start Google sign-in again there.</T>
+          </p>
+          {previousSite && localApi ? (
+            <Button
+              size="sm-multiline"
+              variant="outline"
+              onClick={() => {
+                void localApi.shell
+                  .openExternal(previousSite)
+                  .catch(() =>
+                    toastManager.add({ type: "error", title: gt("Unable to open link.") }),
+                  );
+              }}
+            >
+              <T>Open original site in browser</T>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div ref={serverBodyRef} className="relative min-h-0 flex-1 overflow-hidden">
         {runtimeTabId && snapshot && isServerTab ? (
