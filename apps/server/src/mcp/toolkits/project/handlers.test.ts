@@ -414,7 +414,7 @@ it.effect("a launch steps an inherited mode down to the provider's, and refuses 
   }),
 );
 
-it.effect("a worker launched by a thread starts with that thread's tool overrides", () =>
+it.effect("Home can launch a standalone worker in another project and get its link", () =>
   Effect.gen(function* () {
     const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
     const toolOverrides = { mcpServers: { github: true }, skills: { "grill-me": false } };
@@ -423,7 +423,8 @@ it.effect("a worker launched by a thread starts with that thread's tool override
       launched,
       callerThread: {
         id: ThreadId.make("thread:bot"),
-        projectId: ProjectId.make("project:client-target"),
+        projectId: ProjectId.make("project:home-scratch"),
+        tags: ["helios:orchestrator"],
         modelSelection: {
           instanceId: ProviderInstanceId.make("claudeAgent"),
           model: "claude-opus",
@@ -442,11 +443,25 @@ it.effect("a worker launched by a thread starts with that thread's tool override
         McpToolAccess.HandlersLayer.layer(ProjectHandlers.layer).pipe(Layer.provide(dependencies)),
       ),
     );
-    yield* toolkit
-      .handle("t3_thread_launch", { projectId, title: "Worker", modelSelection })
+    const result = yield* toolkit
+      .handle("t3_thread_launch", {
+        projectId,
+        title: "Worker",
+        modelSelection,
+        message: "Fix the parser and report back.",
+      })
       .pipe(Stream.unwrap, Stream.runCollect, Effect.provide(dependencies));
 
-    expect(launched[0]?.toolOverrides).toEqual(toolOverrides);
+    expect(launched[0]).toMatchObject({
+      projectId,
+      toolOverrides,
+      initialMessage: { senderThreadId: "thread:bot", text: "Fix the parser and report back." },
+    });
+    expect(launched[0]?.delegatedFrom).toBeUndefined();
+    expect(result.at(-1)?.result).toMatchObject({
+      projectId,
+      link: `[Worker](t3-thread://v2/environment/${launched[0]?.threadId})`,
+    });
   }),
 );
 

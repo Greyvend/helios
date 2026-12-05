@@ -977,7 +977,12 @@ it.effect.each([{ home: false }, { home: true }])(
       const input = yield* Deferred.await(started);
       const instructions = input.appContext?.find((entry) => entry.key === "helios_home");
       assert.equal(instructions !== undefined, home);
-      if (home) assert.match(instructions?.text ?? "", /worker threads/);
+      if (home) {
+        assert.match(instructions?.text ?? "", /standalone top-level chat/);
+        assert.match(instructions?.text ?? "", /t3_thread_launch/);
+        assert.match(instructions?.text ?? "", /returned.*link.*verbatim/);
+        assert.match(instructions?.text ?? "", /Do not use delegate_task/);
+      }
       assert.equal(input.message.text, "What is on my list?");
       assert.deepEqual(
         input.appContext?.filter((entry) => entry.key !== "helios_home"),

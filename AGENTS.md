@@ -65,6 +65,13 @@ The most common defect in this repo is a change that works on the path you teste
 - **Languages.** Translate user-facing copy in `apps/{web,mobile}/src/i18n/translations` (`vp run i18n:generate` / `vp run i18n:check`) and `apps/marketing/src/i18n`. See [14_i18n.md](docs/internals/14_i18n.md).
 - **Docs.** Check whether the change makes existing guidance inaccurate. Follow [Documentation](#documentation).
 
+## Helios Home
+
+Keep Home's standing instructions in [homeInstructions.ts](apps/server/src/helios/homeInstructions.ts).
+Home coordinates work in standalone chats visible in Threads. This role applies to Home across
+providers and should not be added to ordinary project prompts or to provider-specific repository
+instructions.
+
 ## Dev servers and test data
 
 See [00_development.md](docs/operations/00_development.md) for setup, ports, seeding (`vp run migrate-dev-db`), and [reusable dev auth](docs/operations/00_development.md#reusable-dev-credential). Agent-specific rules:

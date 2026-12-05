@@ -154,10 +154,11 @@ orchestrator**, even with an empty project list. Home and its jobs use the envir
 scratch space. Projects keep their own working directories and settings. Existing Home and its
 built-in jobs move to scratch on server startup with their thread and schedule IDs intact.
 
-Home reads project, thread, and inbox state to coordinate work. Worker threads handle browsing,
-research, coding, and other execution, then report back to Home. For a different project on the
-same machine, Home messages an existing thread or starts a thread in that project. Local
-`delegate_task` inherits Home’s workspace.
+Home reads project, thread, and inbox state to coordinate work. Each new workstream gets a
+standalone chat in Threads that the user can open and continue. Home launches it in the owning
+project, shares its returned link verbatim, and asks the worker to report back. Home messages
+existing standalone chats when continuing work. The server supplies these instructions on Home
+turns through `apps/server/src/helios/homeInstructions.ts`.
 
 Home sets up the inbox scan (every 5 minutes) and autopilot (hourly). Use **Check in** on the
 Threads view for an immediate priorities review, or create additional schedules from Schedules.
