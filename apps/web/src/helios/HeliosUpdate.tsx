@@ -3,18 +3,17 @@ import { useGT } from "gt-react";
 import { RefreshCwIcon } from "lucide-react";
 import { useEffect } from "react";
 
-import { SidebarMenuButton, SidebarMenuItem } from "~/components/ui/sidebar";
+import { Button } from "~/components/ui/button";
 import { toastManager } from "~/components/ui/toast";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { recordActivity } from "./activity";
 import { heliosAppUpdateApply } from "./state";
 import { keepOnClearAll } from "./ToastStack";
 
-// One toast per build, however often the nav remounts; the sidebar row stays as the way back.
+// One toast per build, however often the nav remounts.
 let toastedCommit: string | null = null;
 
-/** A rebuilt Helios waits in `~/.helios2/updates`: a corner toast and a sidebar row offer the restart. */
-export function HeliosUpdateRow(props: {
+export function HeliosUpdateButton(props: {
   readonly environmentId: EnvironmentId;
   readonly update: HeliosAppUpdate;
 }) {
@@ -48,15 +47,14 @@ export function HeliosUpdateRow(props: {
   });
 
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        size="sm"
-        aria-label={`${gt("Restart to update")}: ${description}`}
-        onClick={restart}
-      >
-        <RefreshCwIcon className="text-success-foreground" />
-        <span className="truncate">{gt("Restart to update")}</span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={gt("Restart to update")}
+      title={`${gt("Restart to update")}: ${description}`}
+      onClick={restart}
+    >
+      <RefreshCwIcon className="text-success-foreground" />
+    </Button>
   );
 }

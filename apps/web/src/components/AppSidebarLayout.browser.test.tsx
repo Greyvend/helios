@@ -33,10 +33,10 @@ describe("sidebar toggle shortcut", () => {
 
     await userEvent.click(screen.getByRole("textbox", { name: "Terminal input" }));
     await userEvent.keyboard("{Control>}b{/Control}");
-    expect(wrapper.getAttribute("data-sidebar-state")).toBe("expanded");
+    expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed");
 
     await userEvent.click(screen.getByRole("button", { name: "Outside" }));
     await userEvent.keyboard("{Control>}b{/Control}");
-    await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("collapsed"));
+    await vi.waitFor(() => expect(wrapper.getAttribute("data-sidebar-state")).toBe("expanded"));
   });
 });

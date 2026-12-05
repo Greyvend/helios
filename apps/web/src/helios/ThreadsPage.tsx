@@ -671,7 +671,7 @@ function ThreadRow(props: {
         >
           <StarIcon className={cn(starred && "fill-warning text-warning-foreground")} />
         </IconAction>
-        <div className="flex gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+        <div className="flex gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
           <IconAction
             label={gt("Open beside")}
             tooltip={gt("Open beside: in a pane next to the current view (Cmd-click a row)")}

@@ -13329,5 +13329,12 @@
   "ab47f58386924b4f": "Previous",
   "7f8cb8174c6d288f": "Next",
   "9a1dafe07b8ce33d": "{current} of {total}",
-  "c3ea24ac809a5ed5": "Title"
+  "c3ea24ac809a5ed5": "Title",
+  "f1bb8f9323639c63": "PR",
+  "9f77b4a166d5ad2b": "跳转到（{shortcut}）",
+  "96018894225bd4ff": "收件箱",
+  "cffb09da5cf94917": "跳转到",
+  "13b044d4660e2460": "计划任务",
+  "3213c38c70fe39f7": "工作区导航",
+  "205b692d96633032": "重启以更新"
 }

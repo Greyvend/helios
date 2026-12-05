@@ -2,7 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { GripVerticalIcon, Maximize2Icon, XIcon } from "lucide-react";
+import { GripVerticalIcon, Maximize2Icon, PanelRightIcon, XIcon } from "lucide-react";
 import {
   type DragEvent,
   type KeyboardEvent,
@@ -10,14 +10,14 @@ import {
   useEffect,
   useRef,
   useEffectEvent,
-  useSyncExternalStore,
 } from "react";
 
 import ChatView from "~/components/ChatView";
 import { BackgroundThreadContext } from "~/components/chat/backgroundThread";
 import { ComposerHandleContext } from "~/composerHandleContext";
+import { Button } from "~/components/ui/button";
+import { Menu, MenuPopup, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "~/components/ui/menu";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { useSidebar } from "~/components/ui/sidebar";
 import { useDiffPanelStore } from "~/diffPanelStore";
 import type { SideChatParentPanel } from "~/lib/sideChatPane";
 import { observeResize } from "~/lib/observeResize";
@@ -31,8 +31,8 @@ import {
   focusPane,
   movePane,
   type Pane,
+  type PaneLayout,
   paneKey,
-  paneStore,
   queuePaneRun,
   setPaneGrow,
 } from "./panes";
@@ -50,16 +50,66 @@ const mainComposer = () =>
     (element) => element.closest("[data-helios-pane]") === null,
   ) ?? null;
 
+export function HeliosPaneSwitch(props: {
+  readonly panes: ReadonlyArray<Pane>;
+  readonly selectedKey: string | null;
+  readonly onSelect: (key: string | null) => void;
+}) {
+  const gt = useGT();
+  const label = props.selectedKey === null ? gt("Side chat") : gt("Main view");
+  if (props.panes.length === 1) {
+    const pane = props.panes[0]!;
+    return (
+      <Button
+        variant="ghost"
+        size="xs"
+        aria-label={label}
+        onClick={() => props.onSelect(props.selectedKey === null ? paneKey(pane) : null)}
+      >
+        <PanelRightIcon />
+        <span className="hidden min-[360px]:inline">{label}</span>
+      </Button>
+    );
+  }
+  return (
+    <Menu>
+      <MenuTrigger render={<Button variant="ghost" size="xs" />} aria-label={gt("Side chats")}>
+        <PanelRightIcon />
+        <span className="hidden min-[360px]:inline">{gt("Side chats")}</span>
+      </MenuTrigger>
+      <MenuPopup align="end">
+        <MenuRadioGroup
+          value={props.selectedKey ?? ""}
+          onValueChange={(key) => props.onSelect(key === "" ? null : key)}
+        >
+          <MenuRadioItem value="">{gt("Main view")}</MenuRadioItem>
+          {props.panes.map((pane) => (
+            <PaneMenuItem key={paneKey(pane)} pane={pane} />
+          ))}
+        </MenuRadioGroup>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
+function PaneMenuItem({ pane }: { readonly pane: Pane }) {
+  const gt = useGT();
+  const shell = useQuietThreadShell(scopeThreadRef(pane.environmentId, pane.threadId));
+  return <MenuRadioItem value={paneKey(pane)}>{shell?.title ?? gt("Thread")}</MenuRadioItem>;
+}
+
 /**
  * Threads open side by side with the main view, each a full chat with its own composer. Plain
  * navigation keeps replacing the main view; a thread moved there leaves its pane.
  */
 export function HeliosPanes(props: {
+  readonly layout: PaneLayout;
   readonly mainThreadRef: ScopedThreadRef | null;
   readonly hidden: boolean;
+  readonly wide: boolean;
+  readonly narrowPaneKey: string | null;
 }) {
-  const layout = useSyncExternalStore(paneStore.subscribe, paneStore.snapshot);
-  const { isMobile } = useSidebar();
+  const { layout, wide, narrowPaneKey } = props;
   const mainKey = props.mainThreadRef === null ? null : paneKey(props.mainThreadRef);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a thread the route moved into the main view leaves its pane in the persisted layout
@@ -94,7 +144,7 @@ export function HeliosPanes(props: {
     if (pane !== null) focusPane(pane.dataset.heliosPane ?? null);
     else if (event.target.closest("[data-slot=sidebar-inset]") !== null) focusPane(null);
   });
-  const active = layout.panes.length > 0 && !props.hidden && !isMobile;
+  const active = layout.panes.length > 0 && !props.hidden && wide;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pane shortcuts and focus tracking listen on the window, wherever focus is
   useEffect(() => {
     if (!active) return;
@@ -132,23 +182,32 @@ export function HeliosPanes(props: {
     };
   }, [active]);
 
-  if (!active) return null;
-  const totalGrow = layout.panes.reduce((sum, pane) => sum + pane.grow, 0);
+  if (props.hidden) return null;
+  const visiblePanes = wide
+    ? layout.panes
+    : layout.panes.filter((pane) => paneKey(pane) === narrowPaneKey);
+  if (visiblePanes.length === 0) return null;
+  const totalGrow = visiblePanes.reduce((sum, pane) => sum + pane.grow, 0);
   return (
     <>
-      <PaneDivider index={0} />
+      {wide ? <PaneDivider index={0} /> : null}
       <div
         ref={stripRef}
         data-helios-panes
-        className="flex h-dvh min-w-0 overflow-x-auto overflow-y-hidden"
-        style={{ flex: `${totalGrow} 1 0` }}
+        className={cn(
+          "flex h-full min-h-0 min-w-0 overflow-x-auto overflow-y-hidden",
+          !wide && "absolute inset-0",
+        )}
+        style={wide ? { flex: `${totalGrow} 1 0` } : undefined}
       >
-        {layout.panes.map((pane, index) => (
+        {visiblePanes.map((pane, index) => (
           <PaneSlot
             key={paneKey(pane)}
             pane={pane}
             index={index}
             focused={layout.focused === paneKey(pane)}
+            wide={wide}
+            grow={wide ? pane.grow / totalGrow : 1}
           />
         ))}
       </div>
@@ -230,10 +289,12 @@ function PaneSlot(props: {
   readonly pane: Pane;
   readonly index: number;
   readonly focused: boolean;
+  readonly wide: boolean;
+  readonly grow: number;
 }) {
   return (
     <>
-      {props.index === 0 ? null : <PaneDivider index={props.index} />}
+      {props.wide && props.index !== 0 ? <PaneDivider index={props.index} /> : null}
       <ThreadPane {...props} />
     </>
   );
@@ -243,10 +304,14 @@ function ThreadPane({
   pane,
   index,
   focused,
+  wide,
+  grow,
 }: {
   readonly pane: Pane;
   readonly index: number;
   readonly focused: boolean;
+  readonly wide: boolean;
+  readonly grow: number;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -285,27 +350,28 @@ function ThreadPane({
       data-side-chat-pane={pane.threadId}
       aria-label={gt("Pane: {title}", { title })}
       className={cn(
-        "flex h-dvh flex-col bg-background",
-        focused && "outline-1 -outline-offset-1 outline-ring/50",
+        "flex h-full min-h-0 flex-col bg-background",
+        wide && focused && "outline-1 -outline-offset-1 outline-ring/50",
       )}
-      style={{ flex: `${pane.grow} 1 0`, minWidth: PANE_MIN_PX }}
+      style={{ flex: `${grow} 1 0`, minWidth: wide ? PANE_MIN_PX : 0 }}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes(DRAG_TYPE)) event.preventDefault();
       }}
       onDrop={onDrop}
     >
       <header
-        draggable
+        draggable={wide}
         onDragStart={(event) => {
           event.dataTransfer.setData(DRAG_TYPE, key);
           event.dataTransfer.effectAllowed = "move";
         }}
         className={cn(
-          "flex h-9 shrink-0 cursor-grab items-center gap-1 border-b border-border pr-1 pl-1.5 active:cursor-grabbing",
+          "flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-1.5",
+          wide && "cursor-grab active:cursor-grabbing",
           focused ? "bg-accent text-foreground" : "text-muted-foreground",
         )}
       >
-        <GripVerticalIcon aria-hidden className="size-3.5 shrink-0 opacity-60" />
+        {wide ? <GripVerticalIcon aria-hidden className="size-3.5 shrink-0 opacity-60" /> : null}
         <button
           type="button"
           onClick={() =>

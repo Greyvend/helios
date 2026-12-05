@@ -23,7 +23,7 @@ Threads don't require a project. Pick **No project** (or press `mod+alt+n` on we
 
 ## Sidebar layout and organization
 
-- **Resize or hide** (web/desktop): Drag the sidebar's right edge past its minimum width to hide it; hover the left window edge and click or drag the handle to bring it back.
+- **Resize or hide** (web/desktop): Use the sidebar toggle to show or hide your projects and threads. You can also drag the sidebar's right edge past its minimum width to hide it, then use the handle at the left window edge to bring it back.
 - **Drop files onto a thread** (web/desktop): Drag files from your computer onto any thread row to open it and attach them to its composer.
 - **Pin and reorder**: Pin a thread from its menu or drag threads between **Pinned**, **Active**, and **Settled** (or drag out of **Snoozed** to wake). On mobile, use **Arrange threads** or **Move up / Move down** in the thread menu. Custom order syncs across devices (requires an up-to-date server).
 - **Undo** (web/desktop): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
@@ -78,6 +78,8 @@ The server automatically links open PRs matching an unsettled thread's branch. O
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show/hide rows.
 
 ## Open a thread beside the one you are in
+
+In Helios on web and desktop, use **Open beside** on any row in **Threads** to keep that thread open while you move around the app. In a narrow window, use **Side chat** in the top bar to switch to it and **Main view** to return.
 
 On web and desktop, subagents, side chats, and [threads on linked machines](./remote-access.md#read-a-linked-machines-threads) open as a tab in the right panel by default so your main thread stays visible.
 

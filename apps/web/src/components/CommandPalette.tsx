@@ -64,6 +64,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   ArrowLeftIcon,
   BugIcon,
+  CalendarClockIcon,
   ChartNoAxesColumnIcon,
   CheckIcon,
   ChevronRightIcon,
@@ -72,6 +73,8 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
+  InboxIcon,
+  ListTodoIcon,
   MessageSquareDashedIcon,
   LinkIcon,
   MessageSquareIcon,
@@ -83,6 +86,7 @@ import {
   PinOffIcon,
   PlugIcon,
   SquarePenIcon,
+  SunIcon,
   TextSearchIcon,
   UserPlusIcon,
   WorkflowIcon,
@@ -152,6 +156,7 @@ import {
   useHiddenThreadKeys,
   useEnvironmentThreadRefs,
   useProjects,
+  useQuietThreadShells,
   useServerConfigs,
   useVisibleThreadShells,
   waitForProject,
@@ -189,6 +194,7 @@ import {
 import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { useSettledPaletteItems, withSettledSection } from "~/helios/paletteSettled";
+import { pickOrchestrator } from "~/helios/state";
 import {
   cn,
   getLocalFileManagerName,
@@ -522,6 +528,7 @@ function OpenCommandPaletteDialog(props: {
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
   const projects = useProjects();
+  const orchestrator = pickOrchestrator(useQuietThreadShells());
   const referenceThreadRef =
     pathname === "/pull-requests"
       ? environments.some((environment) => environment.serverConfig !== null)
@@ -1778,6 +1785,33 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push(changeAppearanceItem);
 
   actionItems.push(themeEditorItem);
+
+  for (const { to, title, Icon } of [
+    { to: "/orchestrator", title: gt("Home"), Icon: SunIcon },
+    { to: "/inbox", title: gt("Inbox"), Icon: InboxIcon },
+    { to: "/threads", title: gt("Threads"), Icon: ListTodoIcon },
+    { to: "/schedules", title: gt("Schedules"), Icon: CalendarClockIcon },
+  ] as const) {
+    actionItems.push({
+      kind: "action",
+      value: `action:helios${to}`,
+      searchTerms: [title],
+      title,
+      icon: <Icon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        if (to === "/orchestrator" && orchestrator !== null) {
+          await navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(
+              scopeThreadRef(orchestrator.environmentId, orchestrator.id),
+            ),
+          });
+        } else {
+          await navigate({ to });
+        }
+      },
+    });
+  }
 
   if (environments.some((environment) => environment.serverConfig !== null)) {
     actionItems.push({
