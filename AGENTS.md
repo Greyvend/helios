@@ -67,10 +67,7 @@ The most common defect in this repo is a change that works on the path you teste
 
 ## Helios Home
 
-Keep Home's standing instructions in [homeInstructions.ts](apps/server/src/helios/homeInstructions.ts).
-Home coordinates work in standalone chats visible in Threads. This role applies to Home across
-providers and should not be added to ordinary project prompts or to provider-specific repository
-instructions.
+Keep Home’s standing instructions in [homeInstructions.ts](apps/server/src/helios/homeInstructions.ts). The server supplies them to Home turns across providers.
 
 ## Dev servers and test data
 

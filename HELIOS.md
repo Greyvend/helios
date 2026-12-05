@@ -18,7 +18,7 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 | Area      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Home      | The orchestrator covers the whole environment. It reads the inbox, runs check-ins and coordinates other threads. Project work happens in its own project thread, which you can open and take over.                                                                                                                                                                                                                                                     |
+| Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                                                                                                                                                                                                                           |
 | Inbox     | Every 5 minutes: what Slack, the Linear inbox and Gmail need from you, filtered to things you must act on. List by default with the refresh time; card stack behind a switch. Any item can become a thread.                                                                                                                                                                                                                                            |
 | Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle), project or custom group; settled threads fold into a dimmed **Settled** section at the bottom. Clicking a row opens the thread in Helios, double-clicking renames it; every row has Go and Reply. The sidebar lists no threads. |
 | Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                                                                                                                        |
@@ -29,11 +29,11 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 ## Where it lives
 
-| Piece                          | Code                                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| Inbox store, RPC, MCP tools    | `apps/server/src/helios/HeliosInbox.ts`, `apps/server/src/mcp/toolkits/helios/`, `packages/contracts/src/helios.ts` |
-| Views and sidebar nav          | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules,ticket.$key}.tsx` only import from it)  |
-| Home and its scheduled prompts | `apps/web/src/helios/OrchestratorPage.tsx` and `packages/contracts/src/helios.ts`                                   |
+| Piece                            | Code                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Inbox store, RPC, MCP tools      | `apps/server/src/helios/HeliosInbox.ts`, `apps/server/src/mcp/toolkits/helios/`, `packages/contracts/src/helios.ts` |
+| Views and sidebar nav            | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules,ticket.$key}.tsx` only import from it)  |
+| Home setup and scheduled prompts | `apps/web/src/helios/OrchestratorPage.tsx` and `packages/contracts/src/helios.ts`                                   |
 
 The inbox table is created by the service on start (`CREATE TABLE IF NOT EXISTS`), outside the
 numbered migrations, so upstream migrations never collide with it.
@@ -154,11 +154,7 @@ orchestrator**, even with an empty project list. Home and its jobs use the envir
 scratch space. Projects keep their own working directories and settings. Existing Home and its
 built-in jobs move to scratch on server startup with their thread and schedule IDs intact.
 
-Home reads project, thread, and inbox state to coordinate work. Each new workstream gets a
-standalone chat in Threads that the user can open and continue. Home launches it in the owning
-project, shares its returned link verbatim, and asks the worker to report back. Home messages
-existing standalone chats when continuing work. The server supplies these instructions on Home
-turns through `apps/server/src/helios/homeInstructions.ts`.
+See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).
 
 Home sets up the inbox scan (every 5 minutes) and autopilot (hourly). Use **Check in** on the
 Threads view for an immediate priorities review, or create additional schedules from Schedules.

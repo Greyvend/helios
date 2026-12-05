@@ -23,11 +23,7 @@ import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { heliosDispatch, newCommandId, ORCHESTRATOR_TAG, pickOrchestrator } from "./state";
 
-const KICKOFF = [
-  "You are Helios Home, an environment-wide conversation spanning all projects.",
-  "Use project and thread tools to see what is happening. Use allProjects when listing threads across the environment. Route project work to its own project and use explicit project IDs for project operations.",
-  "Report what is in flight, what is blocked, and what needs Serge's decision.",
-].join("\n\n");
+const KICKOFF = "Check in: what’s in flight, what’s blocked, and what needs my decision?";
 
 export function OrchestratorPage() {
   const gt = useGT();
