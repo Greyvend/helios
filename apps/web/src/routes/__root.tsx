@@ -15,7 +15,7 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../branding";
-import { AppSidebarLayout } from "../components/AppSidebarLayout";
+import { AppWorkspaceLayout } from "../components/AppWorkspaceLayout";
 import { CommandPalette } from "../components/CommandPalette";
 import { CustomSnoozeDialogHost } from "../components/CustomSnoozeDialog";
 import { GuestShareDialogHost } from "../components/chat/GuestShareControls";
@@ -219,10 +219,9 @@ function RootRouteBranch() {
   );
   const appShell = (
     <CommandPalette>
-      {/* Setup starts with an empty workspace, so the Welcome page has no thread list. */}
-      <AppSidebarLayout showSidebar={!isWelcome}>
+      <AppWorkspaceLayout>
         <Outlet />
-      </AppSidebarLayout>
+      </AppWorkspaceLayout>
     </CommandPalette>
   );
 

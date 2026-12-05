@@ -7,11 +7,10 @@ import {
   threadUndoLabel,
   undoLatestThreadAction,
   useThreadUndoNotice,
-} from "../../hooks/showThreadUndoNotice";
-import { cn } from "../../lib/utils";
-import { primaryServerKeybindingsAtom } from "../../state/server";
-import { InlineButton } from "../ui/button";
-import { SidebarMenuItem } from "../ui/sidebar";
+} from "~/hooks/showThreadUndoNotice";
+import { cn } from "~/lib/utils";
+import { primaryServerKeybindingsAtom } from "~/state/server";
+import { InlineButton } from "~/components/ui/button";
 
 const SHORT_SUMMARY = {
   Settled: msg("{count, plural, =1 {Settled,} other {Settled {count},}}"),
@@ -21,8 +20,7 @@ const SHORT_SUMMARY = {
   Discarded: msg("{count, plural, =1 {Discarded,} other {Discarded {count},}}"),
 };
 
-/** Fills the free space in the sidebar footer's utility row, so it never moves or covers the list. */
-export function SidebarThreadUndoNotice() {
+export function ThreadUndoNotice() {
   const notice = useThreadUndoNotice((state) => state.notice);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const m = useMessages();
@@ -36,8 +34,8 @@ export function SidebarThreadUndoNotice() {
   if (!text) return null;
 
   return (
-    <SidebarMenuItem
-      className="@container flex min-w-0 flex-1"
+    <div
+      className="@container flex min-w-0 flex-1 [-webkit-app-region:no-drag]"
       aria-hidden={!summary}
       inert={!summary}
     >
@@ -49,7 +47,7 @@ export function SidebarThreadUndoNotice() {
         // second line that overflow hides, instead of truncating mid-word. Browse mode
         // reads the button first; the live announcement carries the full sentence.
         className={cn(
-          "flex h-6 min-w-0 flex-1 flex-row-reverse flex-wrap gap-x-1 overflow-hidden text-2xs leading-6 whitespace-nowrap text-sidebar-muted-foreground transition-opacity duration-200 ease-out starting:opacity-0",
+          "flex h-6 min-w-0 flex-1 flex-row-reverse flex-wrap gap-x-1 overflow-hidden text-2xs leading-6 whitespace-nowrap text-muted-foreground transition-opacity duration-200 ease-out starting:opacity-0",
           !summary && "opacity-0",
         )}
       >
@@ -63,6 +61,6 @@ export function SidebarThreadUndoNotice() {
         </InlineButton>
         <span>{text}</span>
       </div>
-    </SidebarMenuItem>
+    </div>
   );
 }

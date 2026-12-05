@@ -7,7 +7,6 @@ vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
   useNavigate: (() => navigate) as never,
 }));
 
-import { SidebarMenu, SidebarProvider } from "~/components/ui/sidebar";
 import { render } from "../../test/render";
 import "../index.css";
 import { ActivityCenter } from "./ActivityCenter";
@@ -30,13 +29,7 @@ it("keeps closed notifications, counts the unread ones and opens their thread", 
     title: "Thread completed",
     viewing: false,
   });
-  await using screen = await render(
-    <SidebarProvider>
-      <SidebarMenu>
-        <ActivityCenter />
-      </SidebarMenu>
-    </SidebarProvider>,
-  );
+  await using screen = await render(<ActivityCenter />);
   await screen.getByRole("button", { name: "Activity: 1 unread" }).click();
   await screen.getByRole("button", { name: /Thread completed/ }).click();
   expect(navigate).toHaveBeenCalledWith({

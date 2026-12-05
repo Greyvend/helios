@@ -34,7 +34,7 @@ vi.mock(import("@tanstack/react-router"), async (original) => ({
 
 import { useCommandPaletteMount } from "../commandPaletteStore";
 import { installCommandPaletteCommands } from "../shortcuts/commandPaletteCommands";
-import { registerNavigationHistoryCommands } from "./AppSidebarLayout";
+import { registerNavigationHistoryCommands } from "./AppWorkspaceLayout";
 
 function MountedPalette() {
   useCommandPaletteMount();

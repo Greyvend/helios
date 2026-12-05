@@ -923,7 +923,7 @@ function SidebarMenuButton({
   isActive?: boolean;
   tooltip?: string | React.ComponentProps<typeof TooltipPopup>;
 } & VariantProps<typeof sidebarMenuButtonVariants>) {
-  const { isMobile, state } = useSidebar();
+  const sidebar = React.use(SidebarContext);
 
   const defaultProps = {
     className: cn(sidebarMenuButtonVariants({ size, variant }), className),
@@ -956,7 +956,7 @@ function SidebarMenuButton({
       <TooltipTrigger render={buttonElement as React.ReactElement<Record<string, unknown>>} />
       <TooltipPopup
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={sidebar !== null && (sidebar.state !== "collapsed" || sidebar.isMobile)}
         side="right"
         {...tooltip}
       />

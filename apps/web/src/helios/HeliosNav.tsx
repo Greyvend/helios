@@ -26,7 +26,8 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
+import { ActivityCenter } from "./ActivityCenter";
+import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import { HeliosBrandMark } from "./HeliosBrandMark";
 import { HeliosUpdateButton } from "./HeliosUpdate";
 import { heliosInboxLive, needsUser, pickOrchestrator, waitingOnUser } from "./state";
@@ -105,13 +106,9 @@ export function HeliosNav(props: {
         isElectron && "drag-region",
       )}
     >
-      <div
-        className={cn(
-          "flex min-w-0 pl-(--workspace-gutter-start)",
-          COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-        )}
-      >
+      <div className="flex min-w-0 items-center gap-2 pl-(--workspace-controls-left)">
         <HeliosBrandMark onBackdrop={false} />
+        <ThreadUndoNotice />
       </div>
       <nav
         {...workspaceAreaProps("navigation", 0.5)}
@@ -207,6 +204,7 @@ export function HeliosNav(props: {
         >
           <SettingsIcon />
         </Button>
+        <ActivityCenter />
       </div>
     </header>
   );

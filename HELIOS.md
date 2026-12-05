@@ -16,23 +16,23 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 ## What Helios adds
 
-| Area      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                                                                                                                                                                                                                           |
-| Inbox     | A to-do queue for pending Helios questions and approvals, source items, and manually added tasks. Open an item for its details and actions. Use **Add to Inbox** or ask an agent to add a to-do.                                                                                                                                                                                                                                                       |
-| Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle), project or custom group; settled threads fold into a dimmed **Settled** section at the bottom. Clicking a row opens the thread in Helios, double-clicking renames it; every row has Go and Reply. The sidebar lists no threads. |
-| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                                                                                                                        |
-| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                                                                                                                                                                            |
-| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                                                                                                                                                                |
-| Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                                                                                                                                                                                                                                  |
-| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                                                                                                                                                                     |
+| Area      | What it does                                                                                                                                                                                                                                                                                                                                                                                                             |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                                                                                                                                                                                             |
+| Inbox     | A to-do queue for pending Helios questions and approvals, source items, and manually added tasks. Open an item for its details and actions. Use **Add to Inbox** or ask an agent to add a to-do.                                                                                                                                                                                                                         |
+| Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle), project or custom group; settled threads fold into a dimmed **Settled** section at the bottom. Clicking a row opens the thread in Helios, double-clicking renames it; every row has Go and Reply. |
+| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                                                                                          |
+| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                                                                                                                                              |
+| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                                                                                                                                  |
+| Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                                                                                                                                                                                                    |
+| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                                                                                                                                       |
 
 ## Where it lives
 
 | Piece                            | Code                                                                                                                |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | Inbox store, RPC, MCP tools      | `apps/server/src/helios/HeliosInbox.ts`, `apps/server/src/mcp/toolkits/helios/`, `packages/contracts/src/helios.ts` |
-| Views and sidebar nav            | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules,ticket.$key}.tsx` only import from it)  |
+| Views and workspace navigation   | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules,ticket.$key}.tsx` only import from it)  |
 | Home setup and scheduled prompts | `apps/web/src/helios/OrchestratorPage.tsx` and `packages/contracts/src/helios.ts`                                   |
 
 The inbox table is created by the service on start (`CREATE TABLE IF NOT EXISTS`), outside the
@@ -76,9 +76,8 @@ Threads row. A bare `PR #12` stays text, since chat Markdown has no thread conte
 
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast that
 stays until closed, whatever the notification settings say (scheduled jobs' threads only on
-failure). Closed toasts stay in the Activity Center, the bell that replaces Issues in the sidebar
-footer (`helios/ActivityCenter.tsx`); it also keeps each **Helios rebuilt** notice. The list lives
-in each device's local storage. Two or more toasts stack (Base UI's stack, which expands on hover
+failure). Closed toasts and **Helios rebuilt** notices stay in the Activity Center. Open it with
+the bell at the top right of the workspace. The list lives in each device's local storage. Two or more toasts stack (Base UI's stack, which expands on hover
 or focus); the top card shows the count and has **Clear all** in its close button's corner
 (`helios/ToastStack.tsx`), which turns into that card's close once the pointer is on the card. Clear
 all closes every toast but the Restart one and marks the Activity Center read.
@@ -128,7 +127,7 @@ Helios runs as `/Applications/Helios.app`, built from this checkout. To change i
 2. Commit to `main` and `git push origin main`. Never push to `upstream`.
 3. Run `vp run helios:rebuild` (in the background: about 5–10 minutes). It builds `Helios.app`
    and stages it in `~/.helios2/updates`. The running app shows a **Restart** toast in the corner
-   and a **Restart to update** row in the sidebar (or both appear when Helios next opens); Serge
+   and a **Restart to update** button in the top bar (or both appear when Helios next opens); Serge
    clicks it when he is ready. Never install a build any other way while Helios runs.
 
 A thread a restart cut short resumes once on its own when Helios comes back (T3 Code's restart
@@ -169,11 +168,10 @@ reconcile overdue occurrences in Inbox independently of manual to-dos.
 git fetch upstream && git rebase upstream/main && git push --force-with-lease origin main
 ```
 
-Expect conflicts only in the hook points: `Sidebar.tsx` (`<HeliosNav />` and the list filter),
+Expect conflicts only in the hook points: `__root.tsx` (mounts the workspace without the main sidebar),
 `McpSignIn.ts` (helper fallback), `RpcInstrumentation.ts`, `ws.test.ts`, `agentContextBudget.json`,
 `TimelineAssistantRows.tsx` (author name),
-`_chat.index.tsx` (`<HeliosHomeRedirect>`), `SidebarChrome.tsx`
-(brand mark, `<ActivityCenter>` in place of Issues), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
+`_chat.index.tsx` (`<HeliosHomeRedirect>`), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `DesktopClerk.ts` (`helios://ticket` links, scheme registration), `build-desktop-artifact.ts` (`helios` scheme), `DesktopWebLinkCoordinator.tsx` (`heliosLinkAppPath`), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
 `recordThreadActivity`, hanging toasts, toasts while unfocused without desktop notifications),

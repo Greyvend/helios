@@ -58,7 +58,7 @@ function ChatRouteLayout() {
             ) : null
           }
         />
-        <div className="relative flex min-h-0 min-w-0 flex-1 [--workspace-fixed-controls-top:calc(var(--workspace-controls-top)+var(--helios-nav-height))] [--workspace-titlebar-content-left:var(--workspace-gutter-start)]">
+        <div className="relative flex min-h-0 min-w-0 flex-1 [--workspace-fixed-controls-top:calc(var(--workspace-controls-top)+var(--helios-nav-height))]">
           <div
             className={cn(
               "flex min-h-0 min-w-0 flex-1 [&>[data-slot=sidebar-inset]]:max-h-full",
