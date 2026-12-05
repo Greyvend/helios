@@ -67,6 +67,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import { createAttachmentId } from "../attachmentStore.ts";
 import * as CheckpointStore from "../checkpointing/CheckpointStore.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
+import * as HeliosWorkspaceMigration from "../helios/HeliosWorkspaceMigration.ts";
 import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as OrchestrationEventStore from "../persistence/OrchestrationEventStore.ts";
@@ -13677,6 +13678,112 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
 
       assert.deepEqual(yield* promotion.promote({ threadId: movedId }), { projectId: earlier.id });
       assert.equal((yield* shellOf(leftId))?.projectId, earlier.id);
+    }),
+  );
+
+  it.effect("relocates an idle thread and keeps its identity and settlement", () =>
+    Effect.gen(function* () {
+      const { folder, createThread } = yield* setup("relocate");
+      const threadId = yield* createThread("home", folder);
+      const projects = yield* ProjectService.ProjectService;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const destination = yield* projects.create({
+        commandId: CommandId.make("relocate-project"),
+        projectId: ProjectId.make("relocate-project"),
+        title: "Destination",
+        workspaceRoot: "/tmp/runtime-layer-relocate-project",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.settle",
+        commandId: CommandId.make("relocate-settle"),
+        threadId,
+      });
+      const settledAt = (yield* shellOf(threadId))?.settledAt;
+      yield* orchestrator.dispatch({
+        type: "thread.project.adopt-folder",
+        commandId: CommandId.make("relocate-thread"),
+        threadId,
+        projectId: destination.id,
+        relocation: { fromProjectId: SCRATCH_PROJECT_ID, worktreePath: null },
+      });
+      const moved = yield* shellOf(threadId);
+      assert.include(moved, {
+        id: threadId,
+        projectId: destination.id,
+        worktreePath: null,
+      });
+      assert.deepEqual(moved?.settledAt, settledAt);
+    }),
+  );
+
+  it.effect("migrates Home and its bound legacy job to No project", () =>
+    Effect.gen(function* () {
+      const { folder, createThread } = yield* setup("helios-home");
+      const homeId = yield* createThread("home", folder);
+      const jobThreadId = yield* createThread("job", folder);
+      const projects = yield* ProjectService.ProjectService;
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const tasks = yield* ScheduledTaskService.ScheduledTaskService;
+      const scratch = yield* projects.create({
+        commandId: CommandId.make("helios-migration-scratch"),
+        projectId: ProjectId.make("helios-migration-scratch"),
+        title: "No project migration target",
+        workspaceRoot: "/tmp/runtime-layer-helios-migration-scratch",
+      });
+      yield* orchestrator.dispatch({
+        type: "thread.tag.set",
+        commandId: CommandId.make("helios-migration-home-tag"),
+        threadId: homeId,
+        tag: "helios:orchestrator",
+        tagged: true,
+      });
+      const { task } = yield* tasks.upsert({
+        title: "Helios inbox scan",
+        prompt: "Run the Helios inbox scan in CLAUDE.md.",
+        enabled: false,
+        schedule: { type: "interval", everyMs: 300_000 },
+        projectId: SCRATCH_PROJECT_ID,
+        threadId: jobThreadId,
+        threadMode: "fresh_session",
+        workspaceStrategy: { type: "root" },
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      });
+      const migrated = yield* tasks.subscribeList().pipe(
+        Stream.filter(({ tasks }) =>
+          tasks.some((candidate) => candidate.id === task.id && candidate.prompt !== task.prompt),
+        ),
+        Stream.runHead,
+        Effect.forkScoped,
+      );
+      yield* Layer.build(
+        HeliosWorkspaceMigration.layer.pipe(
+          Layer.provide(
+            Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+              ensureScratchProject: Effect.succeed({ projectId: scratch.id }),
+              namedProjectsRoot: "/projects",
+              folderForThread: ({ threadId }) =>
+                Effect.succeedSome(`${scratch.workspaceRoot}/${threadId}`),
+            }),
+          ),
+        ),
+      );
+      const result = Option.getOrThrow(yield* Fiber.join(migrated));
+      assert.include(
+        result.tasks.find(({ id }) => id === task.id),
+        {
+          projectId: scratch.id,
+          threadId: jobThreadId,
+          enabled: false,
+          threadMode: "fresh_session",
+        },
+      );
+      assert.include(yield* shellOf(homeId), {
+        projectId: scratch.id,
+        worktreePath: null,
+      });
+      assert.equal((yield* shellOf(jobThreadId))?.projectId, scratch.id);
     }),
   );
 

@@ -2,6 +2,27 @@ import * as Schema from "effect/Schema";
 
 import { IsoDateTime, NonNegativeInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
+export const HELIOS_ORCHESTRATOR_TAG = "helios:orchestrator";
+export const HELIOS_INBOX_SCAN_TITLE = "Helios inbox scan";
+export const HELIOS_SCAN_PROMPT =
+  "Check the authorized inbox sources for messages that need Serge's action. Use Himalaya for email when configured. Record actionable items and each source's success or failure with helios_inbox_sync, then report the outcome with helios_job_report. Read only at the sources.";
+
+export const HELIOS_HOME_JOBS = [
+  {
+    title: HELIOS_INBOX_SCAN_TITLE,
+    legacyPrompt: "Run the Helios inbox scan in CLAUDE.md.",
+    prompt: HELIOS_SCAN_PROMPT,
+    everyMinutes: 5,
+  },
+  {
+    title: "Helios autopilot",
+    legacyPrompt: "Run the Helios autopilot in CLAUDE.md.",
+    prompt:
+      "Review active threads across all projects and the Helios inbox. Report what is in flight, blocked, or waiting on Serge with helios_job_report. Take actions only under an explicit user-approved policy and use the owning project for project work.",
+    everyMinutes: 60,
+  },
+] as const;
+
 /** `claude`: a Claude Desktop thread whose newest turn waits on the user. */
 export const HeliosInboxSource = Schema.Literals([
   "slack",

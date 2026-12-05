@@ -1,11 +1,11 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import { HELIOS_ORCHESTRATOR_TAG, type ScopedThreadRef } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 
 import { readThreadShell } from "~/state/entities";
 
 /** The one thread Helios treats as the orchestrator. The orchestrator tags itself on first run. */
-export const ORCHESTRATOR_TAG = "helios:orchestrator";
+export const ORCHESTRATOR_TAG = HELIOS_ORCHESTRATOR_TAG;
 
 // Kept free of Helios UI imports, and of assumptions about the shell: thread action hooks and
 // their tests (which stub partial shells) load this file.
@@ -41,7 +41,7 @@ const LOCKED_ACTIONS = new Set([
 
 /**
  * Thread actions that do nothing to the orchestrator, whichever menu, shortcut or palette row
- * asks. Its stored project and folder stay: scheduled jobs and its CLAUDE.md depend on them.
+ * asks.
  */
 export function lockOrchestrator<Actions extends object>(actions: Actions): Actions {
   return Object.fromEntries(

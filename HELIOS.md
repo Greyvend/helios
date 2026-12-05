@@ -18,22 +18,22 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 | Area      | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Home      | The orchestrator: one chat, the main window, not listed among other threads, with no title bar and no rename, archive, star or move (`helios/orchestratorLock.ts`). It reads the inbox, starts and messages other threads, runs the daily check-in, and reports; the work happens in separate threads you can open and take over.                                                                                                                      |
+| Home      | The orchestrator covers the whole environment. It reads the inbox, runs check-ins and coordinates other threads. Project work happens in its own project thread, which you can open and take over.                                                                                                                                                                                                                                                     |
 | Inbox     | Every 5 minutes: what Slack, the Linear inbox and Gmail need from you, filtered to things you must act on. List by default with the refresh time; card stack behind a switch. Any item can become a thread.                                                                                                                                                                                                                                            |
 | Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle), project or custom group; settled threads fold into a dimmed **Settled** section at the bottom. Clicking a row opens the thread in Helios, double-clicking renames it; every row has Go and Reply. The sidebar lists no threads. |
 | Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                                                                                                                        |
 | Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                                                                                                                                                                            |
 | PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                                                                                                                                                                |
-| Autopilot | Hourly. Starts threads for tickets it can finish alone, suggests nearby tickets, fixes lint and CI, moves drafts to ready and squash-merges when it is safe. Each action has a policy: off, ask, or auto.                                                                                                                                                                                                                                              |
+| Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                                                                                                                                                                                                                                  |
 | Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                                                                                                                                                                     |
 
 ## Where it lives
 
-| Piece                                                    | Code                                                                                                                |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Inbox store, RPC, MCP tools                              | `apps/server/src/helios/HeliosInbox.ts`, `apps/server/src/mcp/toolkits/helios/`, `packages/contracts/src/helios.ts` |
-| Views and sidebar nav                                    | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules,ticket.$key}.tsx` only import from it)  |
-| Orchestrator rules, scan, check-in and autopilot recipes | `~/work-os/helios/CLAUDE.md`, the orchestrator project's folder, not this repo                                      |
+| Piece                          | Code                                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Inbox store, RPC, MCP tools    | `apps/server/src/helios/HeliosInbox.ts`, `apps/server/src/mcp/toolkits/helios/`, `packages/contracts/src/helios.ts` |
+| Views and sidebar nav          | `apps/web/src/helios/` (routes `_chat.{orchestrator,inbox,threads,schedules,ticket.$key}.tsx` only import from it)  |
+| Home and its scheduled prompts | `apps/web/src/helios/OrchestratorPage.tsx` and `packages/contracts/src/helios.ts`                                   |
 
 The inbox table is created by the service on start (`CREATE TABLE IF NOT EXISTS`), outside the
 numbered migrations, so upstream migrations never collide with it.
@@ -52,11 +52,10 @@ two weeks start Settled. The thread follows its session until someone continues 
 Sessions waiting on you also share the inbox table (source `claude`) and sit in **Waiting on you**
 on Threads, never named after the app they came from, until you answer, settle or dismiss them;
 opening one to read it keeps it there. Archiving a thread, from anywhere, marks the inbox item it
-belongs to done. **Go**, **Reply** and **Start a thread** on an item go to the
-orchestrator, which routes them by the rules in `~/work-os/helios/CLAUDE.md`; on a Helios thread
-they act directly (Go approves its pending request). The scan rates each decision's risk: items
-carry `risk`, Helios threads get a `risk:` tag. Those sessions are found by
-`~/work-os/helios/scripts/threads.py`, which reuses the Work OS orchestrator's `tick.py`.
+belongs to done. **Go**, **Reply** and **Start a thread** on an item go to Home, which routes work to its project; on a Helios thread they act directly (Go approves its
+pending request). The scan rates each decision's risk. Items carry `risk` and Helios threads get a
+`risk:` tag. Imported sessions match the closest containing project folder and otherwise appear
+under No project.
 
 Ticket ids in any chat message (`NN-2269`, in text, bold, tables, lists or alone in inline code)
 link to their Linear issue. Hovering any Linear issue link (in chat, on Threads rows and in the
@@ -150,12 +149,13 @@ corepack pnpm install
 T3CODE_HOME="$PWD/.t3" T3CODE_AUTO_BOOTSTRAP_PROJECT_FROM_CWD=0 vp run dev
 ```
 
-Dev state stays in the ignored `.t3`; with auto-bootstrap off the server no longer opens a thread
-for the repo folder instead of Home. Open the printed `pairingUrl`, add `~/work-os/helios` as a
-project, then **Home → Start orchestrator**. That creates the pinned orchestrator thread and two
-schedules, the inbox scan (every 5 min, Sonnet) and autopilot (hourly); the orchestrator adds the
-weekday check-in (08:45) and priorities nudge (13:30) from its CLAUDE.md. Review the autopilot policy table in
-`~/work-os/helios/CLAUDE.md` before enabling autopilot on the Schedules page.
+Dev state stays in the ignored `.t3`. Open the printed `pairingUrl`, then choose **Home → Start
+orchestrator**, even with an empty project list. Home and its jobs use the environment's managed
+scratch space. Projects keep their own working directories and settings. Existing Home and its
+built-in jobs move to scratch on server startup with their thread and schedule IDs intact.
+
+Home sets up the inbox scan (every 5 minutes) and autopilot (hourly). Use **Check in** on the
+Threads view for an immediate priorities review, or create additional schedules from Schedules.
 
 ## Taking upstream
 

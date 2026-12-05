@@ -6190,6 +6190,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       { readonly type: "thread.project.adopt-folder" }
     >,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
+    effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
   ) {
     const reject = (cause: string) =>
       new OrchestratorDispatchError({
@@ -6198,7 +6199,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         cause: `Thread ${command.threadId} ${cause}`,
       });
     const projection = yield* projectionStore
-      .getThreadRecords(command.threadId, ["runs", "runtimeRequests"], { turnItemTypes: [] })
+      .getThreadRecords(command.threadId, ["runs", "runtimeRequests", "providerSessions"], {
+        turnItemTypes: [],
+      })
       .pipe(
         Effect.mapError(
           (cause) => new OrchestratorProjectionError({ threadId: command.threadId, cause }),
@@ -6209,15 +6212,43 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (threadHasUnfinishedWork(projection)) {
       return yield* reject("still has work in progress. Finish or stop it first.");
     }
-    const current = yield* projects.get(thread.projectId).pipe(mapDispatchError(command));
     const target = yield* projects.get(command.projectId).pipe(mapDispatchError(command));
     if (Option.isNone(target) || target.value.deletedAt !== null) {
       return yield* reject(`cannot move to missing project ${command.projectId}.`);
     }
-    // The thread always lands in the project root, so the move must not change its cwd.
-    const cwd = thread.worktreePath ?? Option.getOrUndefined(current)?.workspaceRoot;
-    if (cwd !== target.value.workspaceRoot) {
-      return yield* reject(`does not work in ${target.value.workspaceRoot}.`);
+    const relocation = command.relocation;
+    if (relocation === undefined) {
+      const current = yield* projects.get(thread.projectId).pipe(mapDispatchError(command));
+      const cwd = thread.worktreePath ?? Option.getOrUndefined(current)?.workspaceRoot;
+      if (cwd !== target.value.workspaceRoot) {
+        return yield* reject(`does not work in ${target.value.workspaceRoot}.`);
+      }
+    } else {
+      if (thread.projectId === command.projectId) return;
+      if (thread.projectId !== relocation.fromProjectId) {
+        return yield* reject("has already changed projects.");
+      }
+      if (
+        thread.linkOrigin !== undefined ||
+        thread.handoff !== undefined ||
+        (thread.pullRequests?.length ?? 0) > 0
+      ) {
+        return yield* reject("has a linked workspace and cannot be relocated.");
+      }
+      for (const session of projection.providerSessions) {
+        if (session.status === "stopped" || session.status === "error") continue;
+        yield* dispatchProviderSessionDetach(
+          {
+            type: "provider-session.detach",
+            commandId: command.commandId,
+            threadId: thread.id,
+            providerSessionId: session.id,
+            reason: "The thread's workspace changed.",
+          },
+          events,
+          effects,
+        );
+      }
     }
     const now = yield* DateTime.now;
     yield* emit(
@@ -6228,7 +6259,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       threadId: command.threadId,
       providerInstanceId: thread.providerInstanceId,
       occurredAt: now,
-      payload: { ...thread, projectId: command.projectId, worktreePath: null, updatedAt: now },
+      payload: {
+        ...thread,
+        projectId: command.projectId,
+        worktreePath: relocation?.worktreePath ?? null,
+        ...(relocation === undefined ? { updatedAt: now } : { branch: null }),
+      },
     });
   });
 
@@ -16855,7 +16891,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchProviderSessionDetach(command, events, effects);
         break;
       case "thread.project.adopt-folder":
-        yield* dispatchThreadProjectAdoptFolder(command, events);
+        yield* dispatchThreadProjectAdoptFolder(command, events, effects);
         break;
       case "message.dispatch": {
         const thread = yield* refuseNativeSubagentMessage(command);

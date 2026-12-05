@@ -83,7 +83,7 @@ import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
 type GroupBy = "project" | "group" | "status";
 const GROUP_BY_KEY = "helios:threads-group-by";
 const CHECK_IN_PROMPT =
-  "Run the daily check-in in CLAUDE.md. Serge pressed Check in on the Threads view.";
+  "Check active threads across all projects and the Helios inbox. Summarize what needs attention today and use helios_priorities_set to record the priorities.";
 
 function readGroupBy(): GroupBy {
   try {

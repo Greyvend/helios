@@ -31,6 +31,7 @@ import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecuto
 import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as HeliosInbox from "./HeliosInbox.ts";
 import * as HeliosThreadOpener from "./HeliosThreadOpener.ts";
@@ -261,6 +262,10 @@ const layer = HeliosThreadOpener.layer.pipe(
           updatedAt: "2026-12-01T10:00:00.000Z",
         }),
       }),
+      Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+        ensureScratchProject: Effect.succeed({ projectId: ProjectId.make("scratch") }),
+        namedProjectsRoot: NodePath.join(home, "projects"),
+      }),
       Layer.mock(ServerEnvironment.ServerEnvironment)({
         getEnvironmentId: Effect.succeed(EnvironmentId.make("env:local")),
       }),
@@ -428,6 +433,40 @@ it.layer(layer)("HeliosThreadOpener", (it) => {
       const { items } = yield* inbox.snapshot({ includeClosed: true });
       expect(items.find((item) => item.id === "slack:archived-ask")?.state).toBe("done");
       expect(items.find((item) => item.id === "slack:settled-ask")?.state).toBe("done");
+    }),
+  );
+
+  it.effect("keeps an unmatched session out of the first registered project", () =>
+    Effect.gen(function* () {
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      const opener = yield* HeliosThreadOpener.HeliosThreadOpener;
+      const externalId = "local_unmatched";
+      const nativeId = "bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+      NodeFS.writeFileSync(
+        NodePath.join(sessionDir, `${externalId}.json`),
+        JSON.stringify({ cliSessionId: nativeId, cwd: home, title: "Personal chat" }),
+      );
+      NodeFS.copyFileSync(
+        NodePath.join(transcriptDir, `${cliSessionId}.jsonl`),
+        NodePath.join(transcriptDir, `${nativeId}.jsonl`),
+      );
+      yield* inbox.sync({
+        items: [
+          {
+            source: "claude",
+            externalId,
+            title: "Personal chat",
+            who: null,
+            quote: null,
+            url: null,
+            tier: 2,
+            at: "2026-12-01T10:01:00.000Z",
+          },
+        ],
+        sources: [{ source: "claude", ok: true }],
+      });
+      yield* opener.open({ id: `claude:${externalId}` });
+      expect(imported.at(-1)).toMatchObject({ title: "Personal chat", projectId: "scratch" });
     }),
   );
 });

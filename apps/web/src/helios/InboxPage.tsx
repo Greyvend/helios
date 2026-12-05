@@ -9,7 +9,12 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { HeliosInboxItem, HeliosInboxState } from "@t3tools/contracts";
+import {
+  HELIOS_INBOX_SCAN_TITLE,
+  HELIOS_SCAN_PROMPT,
+  type HeliosInboxItem,
+  type HeliosInboxState,
+} from "@t3tools/contracts";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
@@ -48,11 +53,7 @@ import { SourceIcon, sourceLabel } from "./SourceIcon";
 import { clockTime, heliosInboxLive, readInboxOrder, urgencyScore, writeInboxOrder } from "./state";
 import { type InboxAnswer, useInboxActions } from "./useInboxActions";
 
-/** The scheduled task the orchestrator creates to fill the inbox. */
-export const INBOX_SCAN_TASK_TITLE = "Helios inbox scan";
 const VIEW_KEY = "helios:inbox-view";
-const MANUAL_SCAN_PROMPT =
-  "Run the Helios inbox scan in CLAUDE.md. Manual run: Serge pressed Scan now, so skip the off-hours rule.";
 
 /** Threads waiting on the user live under Threads, not here. */
 export const isInboxItem = (item: HeliosInboxItem) => item.source !== "claude";
@@ -88,7 +89,7 @@ export function InboxPage() {
   const items = (inbox.data?.items ?? []).filter(isInboxItem);
   const lastScan = inbox.data?.lastScan ?? null;
   const later = items.filter((item) => item.state === "later");
-  const scanTask = tasks.data?.tasks.find((task) => task.title === INBOX_SCAN_TASK_TITLE) ?? null;
+  const scanTask = tasks.data?.tasks.find((task) => task.title === HELIOS_INBOX_SCAN_TITLE) ?? null;
   const scanThread = useQuietThreadShell(
     environmentId === null || scanTask?.threadId == null
       ? null
@@ -135,7 +136,7 @@ export function InboxPage() {
     if (environmentId === null || scanTask === null) return;
     setScanning(true);
     // A manual scan goes to the scan's own thread so it can skip the off-hours rule.
-    if (scanThread !== null) await actions.sendTo(scanThread, MANUAL_SCAN_PROMPT);
+    if (scanThread !== null) await actions.sendTo(scanThread, HELIOS_SCAN_PROMPT);
     else await runNow({ environmentId, input: { id: scanTask.id } });
     setScanning(false);
   };

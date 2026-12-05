@@ -37,6 +37,7 @@ import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadImportService from "../orchestration-v2/ThreadImportService.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as Transcript from "./claudeTranscript.ts";
 import * as HeliosInbox from "./HeliosInbox.ts";
@@ -94,6 +95,7 @@ const make = Effect.gen(function* () {
   const ids = yield* IdAllocator.IdAllocatorV2;
   const locks = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   const projects = yield* ProjectService.ProjectService;
+  const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const sessionsDir = path.join(home, "Library/Application Support/Claude/claude-code-sessions");
   const transcriptsDir = path.join(home, ".claude/projects");
@@ -301,22 +303,15 @@ const make = Effect.gen(function* () {
     );
   });
 
-  /** The project holding `cwd`, nearest first; else the one the orchestrator works in. */
   const projectFor = Effect.fn("HeliosThreadOpener.projectFor")(function* (cwd: string) {
     const live = (yield* projects.snapshot).projects.filter(
-      (project) => project.deletedAt === null,
+      (project) => project.deletedAt === null && project.archivedAt == null,
     );
-    const containing = live
+    return live
       .filter(
         (project) => cwd === project.workspaceRoot || cwd.startsWith(`${project.workspaceRoot}/`),
       )
-      .toSorted((a, b) => b.workspaceRoot.length - a.workspaceRoot.length);
-    return (
-      containing[0] ??
-      live.find((project) => project.workspaceRoot.endsWith("/work-os/helios")) ??
-      live[0] ??
-      null
-    );
+      .toSorted((a, b) => b.workspaceRoot.length - a.workspaceRoot.length)[0];
   });
 
   /**
@@ -351,17 +346,15 @@ const make = Effect.gen(function* () {
     session: SessionFile,
   ) {
     const project = yield* projectFor(session.cwd);
-    if (project === null) {
-      return yield* new HeliosInboxError({ message: "Add a project before opening threads." });
-    }
-    const inProject = session.cwd !== project.workspaceRoot && session.cwd !== home;
+    const projectId = project?.id ?? (yield* folders.ensureScratchProject).projectId;
+    const inProject = project !== undefined && session.cwd !== project.workspaceRoot;
     const imported = yield* imports.importThread({
       source: {
         environmentId: yield* environment.getEnvironmentId,
         threadId: ThreadId.make(sourceOf(session)),
         handoffId: "helios-open",
       },
-      projectId: project.id,
+      projectId,
       // A generated title leaves its ticket to the row's link; a typed or tool-set one stays.
       title:
         (session.titleSource === "auto" ? withoutTicketIds : (title: string) => title)(

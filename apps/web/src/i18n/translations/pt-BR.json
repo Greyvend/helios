@@ -13294,5 +13294,10 @@
   "5fa1bf9356566f49": "Abra o chat de onde veio esta captura e tente novamente.",
   "fe58cbefbe807434": "Tente novamente ou remova os uploads de arquivos que falharam antes de guardar este prompt",
   "987dc6b9898eff50": "Execução do fluxo de trabalho",
-  "cc33fdbe7deb587e": "Selecione uma execução primeiro"
+  "cc33fdbe7deb587e": "Selecione uma execução primeiro",
+  "e2555840cd6b2d65": "Orchestrator",
+  "34623847be6cf110": "Start the orchestrator",
+  "c606ab548f7dbf0a": "One chat for all your projects. It reads your inbox, coordinates work in project threads, and tells you what needs your attention.",
+  "d8c737dd658627ec": "No provider is ready on this machine.",
+  "2621a858811e6ffa": "Start orchestrator"
 }

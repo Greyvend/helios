@@ -70,6 +70,7 @@ import * as FeedbackStore from "../feedback/FeedbackStore.ts";
 import * as HeliosInbox from "../helios/HeliosInbox.ts";
 import * as HeliosSignInHelper from "../helios/HeliosSignInHelper.ts";
 import * as HeliosThreadOpener from "../helios/HeliosThreadOpener.ts";
+import * as HeliosWorkspaceMigration from "../helios/HeliosWorkspaceMigration.ts";
 import * as WorkspaceFolders from "../workspace/WorkspaceFolders.ts";
 import * as TaskFolderStore from "../workspace/TaskFolderStore.ts";
 
@@ -460,12 +461,22 @@ export const layerProduction = Layer.mergeAll(
     Layer.provide(
       Layer.mergeAll(
         HeliosInbox.layer,
+        layerManagedProjectFoldersProvided,
         layerThreadImportProvided,
         layerThreadManagementProvided,
         layerEventSink,
         IdAllocator.layer,
         ThreadCommandExecutor.layer,
       ).pipe(Layer.provideMerge(layerProjectService)),
+    ),
+  ),
+  HeliosWorkspaceMigration.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        layerManagedProjectFoldersProvided,
+        layerThreadManagementProvided,
+        layerScheduledTaskProvided,
+      ),
     ),
   ),
   HeliosSignInHelper.layer.pipe(
