@@ -5,6 +5,7 @@ import {
   type HeliosInboxState,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
+import { ArrowRightIcon, ArrowUpRightIcon, CheckIcon, MailIcon } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -14,12 +15,14 @@ import {
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogPanel,
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { readLocalApi } from "~/localApi";
 import { itemMeta } from "./ListParts";
+import { SourceIcon } from "./SourceIcon";
 
 const httpsLink = (raw: string | null) => {
   if (raw === null) return null;
@@ -49,6 +52,19 @@ export function InboxDetailsDialog(props: {
       ? heliosMailMessageUrl(item.mailMessageId)
       : null;
   const summary = item.summary ?? item.quote;
+  const hasThread = item.threadId !== null || item.source === "claude";
+  const canManage = item.source !== "helios";
+  const action = item.action === item.title ? undefined : item.action;
+  const suggestions = [...new Set(item.suggestions)];
+  const canOpenMail = mail !== null && shell !== undefined;
+  const hasBody =
+    summary !== null ||
+    action !== undefined ||
+    item.decision !== undefined ||
+    suggestions.length > 0 ||
+    notice;
+  const hasFooter =
+    hasThread || canManage || canOpenMail || url !== null || props.onStartThread !== undefined;
   return (
     <Dialog
       open
@@ -56,88 +72,141 @@ export function InboxDetailsDialog(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{item.title}</DialogTitle>
-          <DialogDescription>{itemMeta(item, gt("Urgent"))}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3 break-words text-sm">
-          {summary === null ? null : <p className="whitespace-pre-wrap">{summary}</p>}
-          <div>
-            <h3 className="font-medium">{gt("What you need to do")}</h3>
-            <p className="whitespace-pre-wrap">{item.action ?? item.title}</p>
+      <DialogContent bottomStickOnMobile={false}>
+        <DialogHeader className="shrink-0">
+          <div className="me-6 flex flex-col gap-2.5">
+            <DialogDescription>
+              <span className="flex items-start gap-2 wrap-anywhere text-xs leading-5">
+                <span aria-hidden="true" className="flex h-5 items-center">
+                  <SourceIcon source={item.source} className="size-3.5" />
+                </span>
+                <span>{itemMeta(item, gt("Urgent"))}</span>
+              </span>
+            </DialogDescription>
+            <DialogTitle>
+              <span className="tracking-tight sm:text-2xl">{item.title}</span>
+            </DialogTitle>
           </div>
-          {item.decision === undefined ? null : (
-            <div>
-              <h3 className="font-medium">{gt("Decision")}</h3>
-              <p className="whitespace-pre-wrap">{item.decision}</p>
+        </DialogHeader>
+        {hasBody ? (
+          <DialogPanel>
+            <div className="space-y-4 pb-4 wrap-anywhere text-sm leading-relaxed">
+              {summary === null ? null : (
+                <p className="rounded-xl border border-border/60 bg-foreground/4 px-3.5 py-3 leading-relaxed whitespace-pre-wrap sm:px-4 sm:py-3.5 sm:text-base">
+                  {summary}
+                </p>
+              )}
+              {action === undefined ? null : (
+                <div className="space-y-1">
+                  <h3 className="font-semibold">{gt("What you need to do")}</h3>
+                  <p className="whitespace-pre-wrap text-muted-foreground">{action}</p>
+                </div>
+              )}
+              {item.decision === undefined ? null : (
+                <div className="space-y-1">
+                  <h3 className="font-semibold">{gt("Decision")}</h3>
+                  <p className="whitespace-pre-wrap text-muted-foreground">{item.decision}</p>
+                </div>
+              )}
+              {suggestions.length > 0 ? (
+                <div className="space-y-1">
+                  <h3 className="font-semibold">{gt("Suggested actions")}</h3>
+                  <ul className="list-disc space-y-1 pl-5 text-muted-foreground marker:text-primary">
+                    {suggestions.map((suggestion) => (
+                      <li key={suggestion}>{suggestion}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {notice ? <p role="status">{gt("Couldn’t open the message in Mail.")}</p> : null}
             </div>
-          )}
-          {item.suggestions?.length ? (
-            <div>
-              <h3 className="font-medium">{gt("Suggested actions")}</h3>
-              <ul className="list-disc pl-5">
-                {[...new Set(item.suggestions)].map((suggestion) => (
-                  <li key={suggestion}>{suggestion}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          {notice ? <p role="status">{gt("Couldn’t open the message in Mail.")}</p> : null}
-        </div>
-        <DialogFooter className="flex-wrap">
-          {item.threadId !== null || item.source === "claude" ? (
-            <Button variant="outline" onClick={props.onOpenThread}>
-              {gt("Open thread")}
-            </Button>
-          ) : null}
-          {mail !== null && shell !== undefined ? (
-            <Button
-              variant="outline"
-              onClick={async () => {
-                const opened = await shell.openExternal(mail).catch(() => false);
-                setNotice(!opened);
-              }}
-            >
-              {gt("Open in Mail")}
-            </Button>
-          ) : null}
-          {url === null ? null : (
-            <Button variant="outline" render={<a href={url} target="_blank" rel="noreferrer" />}>
-              {gt("Open source")}
-            </Button>
-          )}
-          {props.onStartThread === undefined ? null : (
-            <Button
-              variant="outline"
-              disabled={starting}
-              onClick={async () => {
-                setStarting(true);
-                if (await props.onStartThread?.()) props.onClose();
-                else setStarting(false);
-              }}
-            >
-              {gt("Start a thread")}
-            </Button>
-          )}
-          {item.source === "helios" ? null : (
-            <>
-              <Button variant="outline" onClick={() => props.onState("dismissed")}>
-                {gt("Dismiss")}
-              </Button>
-              {item.state === "later" ? (
-                <Button variant="outline" onClick={() => props.onState("open")}>
-                  {gt("Move to Inbox")}
+          </DialogPanel>
+        ) : null}
+        {hasFooter ? (
+          <div className="shrink-0 border-t border-border/60">
+            <DialogFooter variant="bare" className="flex-row flex-wrap items-center justify-end">
+              {hasThread ? (
+                <Button
+                  size="multiline"
+                  variant={canManage ? "secondary" : "default"}
+                  onClick={props.onOpenThread}
+                >
+                  {gt("Open thread")}
+                  <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
                 </Button>
-              ) : (
-                <Button variant="outline" onClick={() => props.onState("later")}>
-                  {gt("Later")}
+              ) : null}
+              {canOpenMail ? (
+                <Button
+                  size="sm-multiline"
+                  variant="ghost"
+                  onClick={async () => {
+                    const opened = await shell.openExternal(mail).catch(() => false);
+                    setNotice(!opened);
+                  }}
+                >
+                  <MailIcon aria-hidden="true" />
+                  {gt("Open in Mail")}
+                </Button>
+              ) : null}
+              {url === null ? null : (
+                <Button
+                  size="sm-multiline"
+                  variant="ghost"
+                  render={<a href={url} target="_blank" rel="noreferrer" />}
+                >
+                  {gt("Open source")}
+                  <ArrowUpRightIcon aria-hidden="true" />
                 </Button>
               )}
-              <Button onClick={() => props.onState("done")}>{gt("Done")}</Button>
-            </>
-          )}
-        </DialogFooter>
+              {props.onStartThread === undefined ? null : (
+                <Button
+                  size="sm-multiline"
+                  variant="ghost"
+                  disabled={starting}
+                  onClick={async () => {
+                    setStarting(true);
+                    if (await props.onStartThread?.()) props.onClose();
+                    else setStarting(false);
+                  }}
+                >
+                  {gt("Start a thread")}
+                </Button>
+              )}
+              {canManage ? (
+                <>
+                  <Button
+                    size="sm-multiline"
+                    variant="ghost-muted"
+                    onClick={() => props.onState("dismissed")}
+                  >
+                    {gt("Dismiss")}
+                  </Button>
+                  {item.state === "later" ? (
+                    <Button
+                      size="sm-multiline"
+                      variant="ghost"
+                      onClick={() => props.onState("open")}
+                    >
+                      {gt("Move to Inbox")}
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm-multiline"
+                      variant="ghost"
+                      onClick={() => props.onState("later")}
+                    >
+                      {gt("Later")}
+                    </Button>
+                  )}
+                  <Button size="multiline" onClick={() => props.onState("done")}>
+                    <CheckIcon aria-hidden="true" />
+                    {gt("Done")}
+                  </Button>
+                </>
+              ) : null}
+            </DialogFooter>
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   );
