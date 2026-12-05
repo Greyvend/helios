@@ -181,6 +181,53 @@ it.layer(layer)("HeliosInbox", (it) => {
     }),
   );
 
+  it.effect(
+    "reconciles Todoist occurrences without reopening handled work or replacing manual tasks",
+    () =>
+      Effect.gen(function* () {
+        const inbox = yield* HeliosInbox.HeliosInbox;
+        const date = "2026-12-05";
+        const task = (id: string, dueDate: string, priority: number) => ({
+          id,
+          title: id,
+          dueDate,
+          priority,
+          url: `https://app.todoist.com/app/task/${id}`,
+        });
+        const manual = yield* inbox.create({ title: "Keep manual work" });
+        yield* inbox.syncTodoist({
+          date,
+          tasks: [
+            task("z", date, 4),
+            task("a", date, 4),
+            task("low", date, 1),
+            task("recurring", "2026-12-03", 3),
+            task("overdue-low", "2026-12-04", 1),
+          ],
+        });
+        const snapshot = yield* inbox.snapshot({});
+        expect(snapshot.todoistToday?.tasks.map((row) => row.id)).toEqual(["a", "z", "low"]);
+        expect(
+          snapshot.items.filter((item) => item.source === "todoist").map((item) => item.title),
+        ).toEqual(["recurring", "overdue-low"]);
+        const recurringId = snapshot.items.find((item) => item.title === "recurring")!.id;
+        yield* inbox.update({ ids: [recurringId], state: "done" });
+        yield* inbox.syncTodoist({ date, tasks: [task("recurring", "2026-12-03", 3)] });
+        expect((yield* inbox.snapshot({})).items).toEqual([manual]);
+        yield* inbox.syncTodoist({ date, tasks: [task("recurring", date, 3)] });
+        expect((yield* inbox.snapshot({})).todoistToday?.tasks.map((row) => row.id)).toEqual([
+          "recurring",
+        ]);
+        yield* inbox.syncTodoist({ date: "2026-12-06", tasks: [task("recurring", date, 3)] });
+        expect(
+          (yield* inbox.snapshot({})).items.find((item) => item.title === "recurring")?.id,
+        ).not.toBe(recurringId);
+        yield* inbox.syncTodoist({ date: "2026-12-06", tasks: [] });
+        expect((yield* inbox.snapshot({})).items).toEqual([manual]);
+        yield* inbox.update({ ids: [manual.id], state: "done" });
+      }),
+  );
+
   it.effect("tells live clients the tickets each thread's first message names", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;

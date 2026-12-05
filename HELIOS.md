@@ -156,8 +156,12 @@ built-in jobs move to scratch on server startup with their thread and schedule I
 
 See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).
 
-Home sets up the inbox scan (every 5 minutes) and autopilot (hourly). Use **Check in** on the
-Threads view for an immediate priorities review, or create additional schedules from Schedules.
+Fresh installs have no scheduled jobs. Schedule records and prompts are stored in the environment’s
+database. Unbound schedules that start a new thread can follow the environment’s current model
+settings. Explicit model selections stay pinned. Bound schedules use their thread’s current model,
+including when they start a fresh session in that thread. Fixed-time tasks can specify an IANA zone;
+without one they use the server’s zone. Todoist snapshots feed the existing Today section and
+reconcile overdue occurrences in Inbox independently of manual to-dos.
 
 ## Taking upstream
 

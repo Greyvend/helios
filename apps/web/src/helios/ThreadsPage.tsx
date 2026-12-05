@@ -1,4 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { sourceLabel } from "./SourceIcon";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -345,6 +346,9 @@ export function ThreadsPage() {
           <TodayPanel
             today={today}
             last={priorities}
+            todoist={
+              inbox.data?.todoistToday?.date === localDay() ? inbox.data.todoistToday.tasks : []
+            }
             threads={byId}
             busy={checkingIn}
             onCheckIn={checkIn}
@@ -408,6 +412,11 @@ const PRIORITY_ICON = {
 function TodayPanel(props: {
   readonly today: HeliosPriorities | null;
   readonly last: HeliosPriorities | null;
+  readonly todoist: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly url: string;
+  }[];
   readonly threads: ReadonlyMap<string, EnvironmentThreadShell>;
   readonly busy: boolean;
   readonly onCheckIn: (focus: string) => Promise<boolean>;
@@ -439,6 +448,23 @@ function TodayPanel(props: {
           {gt("Check in")}
         </Button>
       </h2>
+      {props.todoist.length > 0 ? (
+        <ul className="divide-y rounded-lg border">
+          {props.todoist.map((task) => (
+            <li key={task.id}>
+              <a
+                className="block px-4 py-2 text-sm hover:underline"
+                href={task.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {task.title}
+                <span className="ml-2 text-muted-foreground text-xs">{sourceLabel("todoist")}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {asking ? (
         <div className="rounded-lg border px-3 pt-1 pb-3">
           <ReplyBox
@@ -449,7 +475,7 @@ function TodayPanel(props: {
           />
         </div>
       ) : null}
-      {props.today === null ? (
+      {props.today === null && props.todoist.length ? null : props.today === null ? (
         <div className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
           {props.last === null
             ? gt(

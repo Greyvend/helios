@@ -1,3 +1,9 @@
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts";
+import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
+import { ProjectStoreV2 } from "../orchestration-v2/ProjectStore.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import {
   CommandId,
   MessageId,
@@ -485,10 +491,78 @@ export const listDueTasks = Effect.fn("ScheduledTaskService.listDueTasks")(funct
   return tasks;
 });
 
+const resolveAutomaticModel: (
+  task: ScheduledTask,
+  projects: ProjectStoreV2["Service"],
+  registry: ProviderRegistry.ProviderRegistry["Service"],
+  settings: ServerSettings.ServerSettingsService["Service"],
+) => Effect.Effect<NonNullable<ScheduledTask["modelSelection"]>, ScheduledTaskError> = Effect.fn(
+  "ScheduledTaskService.resolveAutomaticModel",
+)(function* (
+  task: ScheduledTask,
+  projects: ProjectStoreV2["Service"],
+  registry: ProviderRegistry.ProviderRegistry["Service"],
+  settings: ServerSettings.ServerSettingsService["Service"],
+) {
+  const project = yield* projects
+    .get(task.projectId)
+    .pipe(Effect.mapError((error) => taskError(error.message)));
+  const current = yield* settings.getSettings.pipe(
+    Effect.mapError((error) => taskError(error.message)),
+  );
+  const defaults = resolveProjectSettings(
+    current,
+    task.projectId,
+    Option.getOrUndefined(project),
+  ).settings;
+  const providers = yield* registry.getProviders;
+  const now = DateTime.toEpochMillis(yield* DateTime.now);
+  const eligible = providers.filter(
+    (provider) =>
+      provider.enabled &&
+      provider.installed &&
+      provider.status === "ready" &&
+      provider.auth.status !== "unauthenticated" &&
+      (provider.supportedRuntimeModes?.includes(task.runtimeMode) ?? true) &&
+      resolveProjectProviderInstanceEnabled(defaults, task.projectId, provider.instanceId),
+  );
+  const usable = (selection: NonNullable<ScheduledTask["modelSelection"]>) => {
+    const provider = eligible.find((candidate) => candidate.instanceId === selection.instanceId);
+    return (
+      provider !== undefined &&
+      provider.models.some((model) => model.slug === selection.model) &&
+      !exhaustedUsageWindow(provider, now, selection.model)
+    );
+  };
+  for (const selection of [defaults.defaultModelSelection, defaults.fallbackModelSelection]) {
+    if (selection !== null && usable(selection)) return selection;
+  }
+  for (const provider of eligible) {
+    const models = [...provider.models].sort(
+      (a, b) => Number(b.isDefault === true) - Number(a.isDefault === true),
+    );
+    for (const model of models) {
+      const selection = { instanceId: provider.instanceId, model: model.slug };
+      if (usable(selection)) return selection;
+    }
+  }
+  return yield* taskError(
+    "No available model can run this scheduled task under the current environment settings.",
+    { taskId: task.id },
+  );
+});
+
 export const layer = Layer.effect(
   ScheduledTaskService,
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const modelProjects = yield* Effect.serviceOption(ProjectStoreV2);
+    const modelRegistry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
+    const modelSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+    const resolveModel = (task: ScheduledTask) =>
+      Option.isSome(modelProjects) && Option.isSome(modelRegistry) && Option.isSome(modelSettings)
+        ? resolveAutomaticModel(task, modelProjects.value, modelRegistry.value, modelSettings.value)
+        : Effect.fail(taskError("Automatic model selection is unavailable.", { taskId: task.id }));
     const random = yield* SecureRandom.SecureRandom;
     const digest = yield* Digest.Digest;
     const mac = yield* Mac.Mac;
@@ -1140,23 +1214,26 @@ export const layer = Layer.effect(
             ? yield* Effect.exit(
                 resolveWorkspaceStrategy(active.projectId, active.workspaceStrategy).pipe(
                   Effect.flatMap((workspaceStrategy) =>
-                    threadLaunch.launch({
-                      commandId,
-                      projectId: active.projectId,
-                      title: active.title,
-                      titleRenamed: true,
-                      modelSelection: active.modelSelection,
-                      runtimeMode: active.runtimeMode,
-                      interactionMode: active.interactionMode,
-                      workspaceStrategy,
-                      initialMessage: {
-                        messageId,
-                        scheduledTaskId: active.id,
-                        text: prompt,
-                        attachments: [],
-                      },
-                      createdBy: active.createdBy,
-                      creationSource: active.creationSource,
+                    Effect.gen(function* () {
+                      const modelSelection = active.modelSelection ?? (yield* resolveModel(active));
+                      return yield* threadLaunch.launch({
+                        commandId,
+                        projectId: active.projectId,
+                        title: active.title,
+                        titleRenamed: true,
+                        modelSelection,
+                        runtimeMode: active.runtimeMode,
+                        interactionMode: active.interactionMode,
+                        workspaceStrategy,
+                        initialMessage: {
+                          messageId,
+                          scheduledTaskId: active.id,
+                          text: prompt,
+                          attachments: [],
+                        },
+                        createdBy: active.createdBy,
+                        creationSource: active.creationSource,
+                      });
                     }),
                   ),
                   Effect.map((launched) => launched.threadId),
@@ -1511,6 +1588,12 @@ export const layer = Layer.effect(
       // of silently resetting an existing row.
       const existingTask = yield* findTask(id);
       const threadMode = resolveThreadMode(input, existingTask);
+      if (input.modelSelection === null && threadMode !== "new_thread") {
+        return yield* taskError(
+          "Automatic model selection requires a new thread on every run. Bound tasks use the thread's current model.",
+          { taskId: id },
+        );
+      }
       const keptThreadId =
         input.threadId ?? (input.unbindThread === true ? null : (existingTask?.threadId ?? null));
       // A bound thread belongs to its project, so moving the task leaves it for a new one.

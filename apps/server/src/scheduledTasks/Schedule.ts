@@ -31,6 +31,9 @@ export function nextScheduledRunAt(
     return DateTime.addDuration(from, effectiveIntervalMs(schedule.everyMs));
   }
 
+  if (schedule.timeZone !== undefined) {
+    from = DateTime.setZone(from, DateTime.zoneMakeNamedUnsafe(schedule.timeZone));
+  }
   const time = parseTimeOfDay(schedule.timeOfDay);
   if (time === null) return null;
   const weekdays =
@@ -71,6 +74,7 @@ export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedul
     bTime !== null &&
     aTime.hour === bTime.hour &&
     aTime.minute === bTime.minute &&
+    a.timeZone === b.timeZone &&
     weekdayKey(a.weekdays) === weekdayKey(b.weekdays)
   );
 }

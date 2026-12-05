@@ -866,7 +866,8 @@ function TaskForm({
       !draft.title.trim() ||
       !draft.prompt.trim() ||
       !draft.projectId ||
-      !draft.modelSelection ||
+      (!draft.modelSelection &&
+        !(liveTask?.modelSelection === null && draft.threadMode === "new_thread")) ||
       !schedule ||
       (draft.workspace === "existing_worktree" && !draft.checkoutPath.trim())
     ) {
@@ -885,8 +886,16 @@ function TaskForm({
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
       projectId: draft.projectId,
-      modelSelection: withImplicitFastModeSelection(draft.modelSelection, config?.providers ?? []),
-      schedule,
+      modelSelection:
+        draft.modelSelection === null
+          ? null
+          : withImplicitFastModeSelection(draft.modelSelection, config?.providers ?? []),
+      schedule:
+        schedule.type === "fixed_time" &&
+        liveTask?.schedule.type === "fixed_time" &&
+        liveTask.schedule.timeZone !== undefined
+          ? { ...schedule, timeZone: liveTask.schedule.timeZone }
+          : schedule,
       enabled: draft.enabled,
       threadId: draft.threadId,
       ...(draft.threadId === null && draft.task?.threadId != null ? { unbindThread: true } : {}),

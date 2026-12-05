@@ -203,7 +203,7 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
 function setupEffortTask() {
   setup();
   const selection = {
-    ...task.modelSelection,
+    ...task.modelSelection!,
     options: [{ id: "reasoningEffort", value: "high" }],
   };
   state.tasks = [{ ...task, threadId: null, modelSelection: selection }];

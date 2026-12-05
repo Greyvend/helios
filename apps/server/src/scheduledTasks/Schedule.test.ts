@@ -38,6 +38,17 @@ describe("scheduled task schedule calculation", () => {
     expect(next ? DateTime.formatIso(next) : null).toBe(expected);
   });
 
+  it.each([
+    { from: "2026-03-28T15:00:00Z", expected: "2026-03-29T08:05:00.000Z" },
+    { from: "2026-10-24T15:00:00Z", expected: "2026-10-25T09:05:00.000Z" },
+  ])("keeps the Lisbon wall time when the host uses another zone", ({ from, expected }) => {
+    const next = nextScheduledRunAt(
+      { type: "fixed_time", timeOfDay: "09:05", timeZone: "Europe/Lisbon" },
+      DateTime.makeZonedUnsafe(from, { timeZone: "Asia/Tokyo" }),
+    );
+    expect(next ? DateTime.formatIso(next) : null).toBe(expected);
+  });
+
   it("compares schedules structurally", () => {
     expect(
       isSameSchedule(

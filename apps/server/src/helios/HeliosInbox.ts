@@ -15,6 +15,7 @@ import {
   type HeliosInboxUpdateInput,
   type HeliosInboxUpdateResult,
   HeliosJobReport,
+  HeliosTodoistSyncInput,
   type HeliosJobReportInput,
   HeliosPriorities,
   type HeliosPrioritiesSetInput,
@@ -48,6 +49,9 @@ export class HeliosInbox extends Context.Service<
     readonly create: (
       input: HeliosInboxCreateInput,
     ) => Effect.Effect<HeliosInboxItem, HeliosInboxError>;
+    readonly syncTodoist: (
+      input: HeliosTodoistSyncInput,
+    ) => Effect.Effect<HeliosInboxSyncResult, HeliosInboxError>;
     readonly sync: (
       input: HeliosInboxSyncInput,
     ) => Effect.Effect<HeliosInboxSyncResult, HeliosInboxError>;
@@ -72,6 +76,9 @@ const encodeScan = Schema.encodeEffect(Schema.fromJsonString(HeliosInboxScan));
 const encodeJob = Schema.encodeEffect(Schema.fromJsonString(HeliosJobReport));
 const decodePriorities = Schema.decodeUnknownEffect(Schema.fromJsonString(HeliosPriorities));
 const encodePriorities = Schema.encodeEffect(Schema.fromJsonString(HeliosPriorities));
+const TodoistSnapshotJson = Schema.fromJsonString(HeliosTodoistSyncInput);
+const decodeTodoistSnapshot = Schema.decodeUnknownEffect(TodoistSnapshotJson);
+const encodeTodoistSnapshot = Schema.encodeEffect(TodoistSnapshotJson);
 const inboxError = (message: string) => (cause: unknown) =>
   new HeliosInboxError({ message, cause });
 
@@ -88,7 +95,14 @@ const sameSuggestions = (a: readonly string[] | undefined, b: readonly string[] 
     a.every((value, i) => value === b[i]));
 
 const sortItems = (items: ReadonlyArray<HeliosInboxItem>) =>
-  [...items].sort((a, b) => a.tier - b.tier || time(b.at) - time(a.at));
+  [...items].sort(
+    (a, b) =>
+      a.tier - b.tier ||
+      Number(b.source === "todoist") - Number(a.source === "todoist") ||
+      (a.source === "todoist"
+        ? time(a.at) - time(b.at) || a.externalId.localeCompare(b.externalId)
+        : time(b.at) - time(a.at)),
+  );
 
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -136,6 +150,13 @@ const make = Effect.gen(function* () {
       readonly value: string;
     }>`SELECT value FROM helios_meta WHERE key = 'priorities'`;
     return row === undefined ? null : yield* decodePriorities(row.value);
+  });
+
+  const readTodoistToday = Effect.gen(function* () {
+    const [row] = yield* sql<{
+      readonly value: string;
+    }>`SELECT value FROM helios_meta WHERE key = 'todoistToday'`;
+    return row === undefined ? undefined : yield* decodeTodoistSnapshot(row.value);
   });
 
   const write = (item: HeliosInboxItem) =>
@@ -237,7 +258,9 @@ const make = Effect.gen(function* () {
           ? { ...item, state: "open" as const, snoozedUntil: null }
           : item,
       );
+      const todoistToday = yield* readTodoistToday;
       return {
+        ...(todoistToday === undefined ? {} : { todoistToday }),
         items: sortItems(
           input.includeClosed === true
             ? [...items, ...(yield* pendingItems)]
@@ -319,7 +342,7 @@ const make = Effect.gen(function* () {
     );
 
   const sync = Effect.fn("HeliosInbox.sync")(
-    function* (input: HeliosInboxSyncInput) {
+    function* (input: HeliosInboxSyncInput, options?: { readonly todoist?: true }) {
       const now = DateTime.formatIso(yield* DateTime.now);
       const result = yield* sql.withTransaction(
         Effect.gen(function* () {
@@ -391,9 +414,10 @@ const make = Effect.gen(function* () {
             DateTime.subtract(yield* DateTime.now, { days: CLOSED_RETENTION_DAYS }),
           );
           yield* sql`DELETE FROM helios_inbox_items
-          WHERE state IN ('done', 'dismissed', 'resolved') AND updated_at < ${cutoff}`;
+          WHERE state IN ('done', 'dismissed', 'resolved') AND updated_at < ${cutoff}
+            AND (state = 'resolved' OR json_extract(data, '$.source') <> 'todoist')`;
           // A sync that scanned nothing (autopilot adding its own items) is not a refresh.
-          if (input.sources.length > 0) {
+          if (input.sources.length > 0 && !options?.todoist) {
             const scan = yield* encodeScan({
               at: now,
               sources: input.sources,
@@ -407,10 +431,58 @@ const make = Effect.gen(function* () {
           return { added, updated, resolved, open: row?.open ?? 0 };
         }),
       );
-      yield* notify;
+      if (!options?.todoist) yield* notify;
       return result;
     },
     Effect.mapError(inboxError("Could not sync the Helios inbox.")),
+  );
+
+  const syncTodoist = Effect.fn("HeliosInbox.syncTodoist")(
+    function* (input: HeliosTodoistSyncInput) {
+      const tasks = [...new Map(input.tasks.map((task) => [task.id, task])).values()].sort(
+        (a, b) =>
+          b.priority - a.priority || a.dueDate.localeCompare(b.dueDate) || a.id.localeCompare(b.id),
+      );
+      const result = yield* sql.withTransaction(
+        Effect.gen(function* () {
+          const current = yield* readTodoistToday;
+          if (current !== undefined && current.date > input.date) {
+            return yield* new HeliosInboxError({
+              message: "Todoist sync date is older than the saved date.",
+            });
+          }
+          const result = yield* sync(
+            {
+              sources: [{ source: "todoist", ok: true }],
+              items: tasks
+                .filter((task) => task.dueDate < input.date)
+                .map((task) => ({
+                  source: "todoist" as const,
+                  externalId: `${task.id}:${task.dueDate}`,
+                  title: task.title,
+                  url: task.url,
+                  who: null,
+                  quote: null,
+                  tier: 4 - task.priority,
+                  // A rerun of an occurrence must not reopen an item the user already closed.
+                  at: `${task.dueDate}T00:00:00Z`,
+                })),
+            },
+            { todoist: true },
+          );
+          const value = yield* encodeTodoistSnapshot({
+            date: input.date,
+            tasks: tasks.filter((task) => task.dueDate === input.date),
+          });
+          yield* sql`INSERT INTO helios_meta (key, value) VALUES ('todoistToday', ${value})
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
+          return result;
+        }),
+      );
+      yield* notify;
+      return result;
+    },
+    Effect.mapError(inboxError("Could not reconcile Todoist tasks.")),
   );
 
   const update = Effect.fn("HeliosInbox.update")(
@@ -475,6 +547,7 @@ const make = Effect.gen(function* () {
     snapshot,
     subscribe,
     sync,
+    syncTodoist,
     update,
     reportJob,
     setPriorities,

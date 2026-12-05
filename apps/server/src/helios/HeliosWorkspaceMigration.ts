@@ -1,13 +1,4 @@
-import {
-  CommandId,
-  HELIOS_HOME_JOBS,
-  HELIOS_INBOX_SCAN_TITLE,
-  HELIOS_PREVIOUS_SCAN_PROMPT,
-  HELIOS_SCAN_PROMPT,
-  HELIOS_ORCHESTRATOR_TAG,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, HELIOS_ORCHESTRATOR_TAG, ProjectId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -31,7 +22,7 @@ const ProjectMoves = Schema.fromJsonString(
   ),
 );
 
-const migrate = Effect.gen(function* () {
+export const migrate = Effect.gen(function* () {
   const threads = yield* ThreadManagementService;
   const folders = yield* ManagedProjectFolders;
   const schedules = yield* ScheduledTaskService;
@@ -81,40 +72,6 @@ const migrate = Effect.gen(function* () {
       fromProjectId: shell.projectId,
       projectId,
       worktreePath: null,
-    });
-  }
-
-  const { tasks } = yield* schedules.list();
-  for (const task of tasks) {
-    if (task.title === HELIOS_INBOX_SCAN_TITLE && task.prompt === HELIOS_PREVIOUS_SCAN_PROMPT) {
-      yield* schedules.upsert({ ...task, requireExisting: true, prompt: HELIOS_SCAN_PROMPT });
-      continue;
-    }
-    const job = HELIOS_HOME_JOBS.find(
-      (entry) => entry.title === task.title && entry.legacyPrompt === task.prompt,
-    );
-    if (job === undefined || task.schedule.type !== "interval") continue;
-    const { projectId } = yield* folders.ensureScratchProject;
-    if (task.threadId !== null) {
-      const shell = yield* threads.getThreadShell(task.threadId);
-      if (shell !== null) {
-        yield* moveToScratch(shell.id, shell.title, shell.projectId, projectId);
-        yield* threads.dispatch({
-          type: "thread.tag.set",
-          commandId: CommandId.make(`helios:system:${shell.id}`),
-          threadId: shell.id,
-          tag: "helios:system",
-          tagged: true,
-        });
-      }
-    }
-    yield* schedules.upsert({
-      ...task,
-      requireExisting: true,
-      schedule: task.schedule,
-      projectId,
-      prompt: job.prompt,
-      workspaceStrategy: { type: "root" },
     });
   }
 

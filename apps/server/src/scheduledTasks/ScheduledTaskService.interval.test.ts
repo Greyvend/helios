@@ -49,6 +49,30 @@ const input = {
   interactionMode: "default",
 };
 
+it.effect("starts empty and records an explicit failure for an unavailable automatic model", () =>
+  Effect.gen(function* () {
+    const service = yield* ScheduledTaskService.ScheduledTaskService;
+    expect((yield* service.list()).tasks).toEqual([]);
+
+    const decoded = yield* decodeInput({
+      ...input,
+      modelSelection: null,
+      schedule: { type: "interval", everyMs: 60_000 },
+    });
+    const created = yield* service.upsert(decoded);
+    expect((yield* service.list()).tasks[0]?.modelSelection).toBeNull();
+
+    const result = yield* service.runNow({ id: created.task.id });
+    expect(result.task.lastRunStatus).toBe("failed");
+    expect(result.task.lastRunError).toContain("Automatic model selection is unavailable");
+    expect(result.threadId).toBeNull();
+  }).pipe(
+    Effect.provide(serviceLayer),
+    Effect.provideService(ServerActivation, Effect.never),
+    Effect.provide(SqlitePersistence.layerMemory),
+  ),
+);
+
 it.effect.each([
   {
     zone: "America/New_York",

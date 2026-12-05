@@ -1640,12 +1640,16 @@ function ScheduledTaskEditorForm({
       automaticBaseRefLoading
     )
       return;
-    const selection = activeSelection;
+    const automatic =
+      liveTask?.modelSelection === null &&
+      draft.modelSelection === null &&
+      draft.threadMode === "new_thread";
+    const selection = automatic ? null : activeSelection;
     if (
       !draft.title.trim() ||
       !draft.prompt.trim() ||
       !projects.some((project) => project.id === selectedProjectId) ||
-      selection === null
+      (!automatic && selection === null)
     ) {
       reportFailure(
         gt("Scheduled task is incomplete"),
@@ -1711,7 +1715,12 @@ function ScheduledTaskEditorForm({
       title: draft.title.trim(),
       prompt: draft.prompt.trim(),
       enabled: draft.enabled,
-      schedule,
+      schedule:
+        schedule.type === "fixed_time" &&
+        liveTask?.schedule.type === "fixed_time" &&
+        liveTask.schedule.timeZone !== undefined
+          ? { ...schedule, timeZone: liveTask.schedule.timeZone }
+          : schedule,
       projectId: selectedProjectId as ProjectId,
       threadId: draft.threadId ? (draft.threadId as ThreadId) : null,
       ...(draft.threadId === "" && draft.savedThreadId !== "" ? { unbindThread: true } : {}),

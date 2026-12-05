@@ -833,6 +833,12 @@ export const OrchestratorMcpScheduleTaskInput = Schema.Struct({
         "Post here, else new thread per run. Unset: true in own project, else false; updates keep it.",
     }),
   ),
+  useEnvironmentDefaultModel: Schema.optional(
+    Schema.Boolean.annotate({
+      description:
+        "For unbound tasks that start a new thread each run: select an available model from current environment settings at run time.",
+    }),
+  ),
   freshSession: Schema.optional(
     Schema.Boolean.annotate({
       description:
@@ -905,6 +911,7 @@ export const OrchestratorMcpUpdateScheduledTaskInput = Schema.Struct({
   enabled: Schema.optional(Schema.Boolean),
   bindToCurrentThread: Schema.optional(Schema.Boolean),
   freshSession: Schema.optional(Schema.Boolean),
+  useEnvironmentDefaultModel: Schema.optional(Schema.Boolean),
 });
 export type OrchestratorMcpUpdateScheduledTaskInput =
   typeof OrchestratorMcpUpdateScheduledTaskInput.Type;

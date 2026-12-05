@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { HELIOS_HOME_JOBS, type ModelSelection } from "@t3tools/contracts";
+import { type ModelSelection } from "@t3tools/contracts";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { SunIcon } from "lucide-react";
@@ -15,8 +15,7 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { projectEnvironment } from "~/state/projects";
-import { useEnvironmentQuery } from "~/state/query";
-import { primaryServerProvidersAtom, serverEnvironment } from "~/state/server";
+import { primaryServerProvidersAtom } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
@@ -35,14 +34,6 @@ export function OrchestratorPage() {
   const createThread = useOrchestrationCommand(threadEnvironment.create, { reportFailure: false });
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: true });
   const dispatch = useAtomCommand(heliosDispatch, { label: "helios orchestrator setup" });
-  const upsertTask = useAtomCommand(serverEnvironment.upsertScheduledTask, {
-    label: "helios schedule setup",
-  });
-  const tasks = useEnvironmentQuery(
-    environmentId === null
-      ? null
-      : serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
-  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,25 +115,6 @@ export function OrchestratorPage() {
       environmentId,
       input: { type: "thread.pin", commandId: newCommandId(), threadId },
     });
-    const existingTitles = new Set(tasks.data?.tasks.map((task) => task.title) ?? []);
-    for (const job of HELIOS_HOME_JOBS) {
-      if (existingTitles.has(job.title)) continue;
-      await upsertTask({
-        environmentId,
-        input: {
-          title: job.title,
-          prompt: job.prompt,
-          enabled: true,
-          schedule: { type: "interval", everyMs: job.everyMinutes * 60_000 },
-          projectId,
-          threadMode: "fresh_session",
-          workspaceStrategy: { type: "root" },
-          modelSelection,
-          runtimeMode: "full-access",
-          interactionMode: "default",
-        },
-      });
-    }
     await startTurn({
       environmentId,
       input: {
@@ -187,9 +159,7 @@ export function OrchestratorPage() {
           ) : null}
           {error === null ? null : <p className="text-destructive-foreground text-sm">{error}</p>}
           <Button
-            disabled={
-              busy || environmentId === null || modelSelection === null || tasks.data === undefined
-            }
+            disabled={busy || environmentId === null || modelSelection === null}
             onClick={() => void start()}
           >
             {busy ? gt("Starting…") : gt("Start orchestrator")}

@@ -28,6 +28,12 @@ export const layer = McpToolAccess.toLayer(HeliosToolkit, {
       Effect.mapError(toFailure),
     ),
   ),
+  helios_todoist_sync: McpToolAccess.writes((input) =>
+    HeliosInbox.HeliosInbox.pipe(
+      Effect.flatMap((inbox) => inbox.syncTodoist(input)),
+      Effect.mapError(toFailure),
+    ),
+  ),
   helios_inbox_update: McpToolAccess.writes((input) =>
     HeliosInbox.HeliosInbox.pipe(
       Effect.flatMap((inbox) => inbox.update(input)),

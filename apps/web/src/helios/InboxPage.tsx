@@ -14,7 +14,6 @@ import {
   HELIOS_SCAN_PROMPT,
   type HeliosInboxItem,
 } from "@t3tools/contracts";
-import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { GripVerticalIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
@@ -81,7 +80,9 @@ export function InboxPage() {
   const selected = items.find((item) => item.id === selectedId);
   const lastScan = inbox.data?.lastScan ?? null;
   const later = items.filter((item) => item.state === "later");
-  const scanTask = tasks.data?.tasks.find((task) => task.title === HELIOS_INBOX_SCAN_TITLE) ?? null;
+  const scanTask =
+    tasks.data?.tasks.find((task) => task.enabled && task.title === HELIOS_INBOX_SCAN_TITLE) ??
+    null;
   const scanThread = useQuietThreadShell(
     environmentId === null || scanTask?.threadId == null
       ? null
@@ -181,14 +182,7 @@ export function InboxPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5">
-          {scanTask === null ? (
-            <Notice>
-              {gt("No inbox scan is scheduled yet. Ask the orchestrator to set it up.")}{" "}
-              <Link to="/orchestrator" className="underline underline-offset-2">
-                {gt("Open the orchestrator")}
-              </Link>
-            </Notice>
-          ) : scanTask.lastRunStatus === "failed" ? (
+          {scanTask?.lastRunStatus === "failed" ? (
             <Notice tone="error">
               {gt("The last scan failed: {error}", { error: scanTask.lastRunError ?? "" })}
             </Notice>

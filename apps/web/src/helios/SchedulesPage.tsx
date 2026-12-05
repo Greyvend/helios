@@ -107,9 +107,7 @@ export function SchedulesPage() {
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 py-5">
           {list.length === 0 ? (
             <p className="py-16 text-center text-muted-foreground text-sm">
-              {gt(
-                "Nothing is scheduled. Ask the orchestrator to set up the inbox scan and autopilot.",
-              )}
+              {gt("No scheduled tasks")}
             </p>
           ) : null}
           {list.map((task) => (

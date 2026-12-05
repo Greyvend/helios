@@ -18,6 +18,7 @@ const SOURCE_LABEL: Record<EntrySource, string> = {
   claude: "Thread",
   helios: "Helios",
   other: "Other",
+  todoist: "Todoist",
   manual: "To-do",
 };
 

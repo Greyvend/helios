@@ -2,6 +2,7 @@ import {
   HeliosInboxCreateInput,
   HeliosInboxItem,
   HeliosInboxListInput,
+  HeliosTodoistSyncInput,
   HeliosInboxSnapshot,
   HeliosInboxSyncInput,
   HeliosInboxSyncResult,
@@ -59,6 +60,14 @@ const InboxCreateTool = Tool.make("helios_inbox_create", {
   success: HeliosInboxItem,
 }).annotate(Tool.Destructive, false);
 
+const TodoistSyncTool = Tool.make("helios_todoist_sync", {
+  ...shared,
+  description:
+    "Reconcile a complete read of incomplete Todoist tasks due today or overdue. Updates Today and Inbox without changing Todoist.",
+  parameters: HeliosTodoistSyncInput,
+  success: HeliosInboxSyncResult,
+}).annotate(Tool.Destructive, false);
+
 const InboxUpdateTool = Tool.make("helios_inbox_update", {
   ...shared,
   description:
@@ -105,6 +114,7 @@ export const HeliosToolkit = Toolkit.make(
   InboxReadTool,
   InboxSyncTool,
   InboxCreateTool,
+  TodoistSyncTool,
   InboxUpdateTool,
   JobReportTool,
   PrioritiesSetTool,

@@ -13716,7 +13716,7 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
     }),
   );
 
-  it.effect("migrates Home and its bound legacy job to No project", () =>
+  it.effect("migrates Home without provisioning or rewriting unrelated schedules", () =>
     Effect.gen(function* () {
       const { folder, createThread } = yield* setup("helios-home");
       const homeId = yield* createThread("home", folder);
@@ -13750,40 +13750,26 @@ it.layer(layerScratchPromotionTest)("turning a No project thread into a project"
         runtimeMode: "full-access",
         interactionMode: "default",
       });
-      const migrated = yield* tasks.subscribeList().pipe(
-        Stream.filter(({ tasks }) =>
-          tasks.some((candidate) => candidate.id === task.id && candidate.prompt !== task.prompt),
-        ),
-        Stream.runHead,
-        Effect.forkScoped,
-      );
-      yield* Layer.build(
-        HeliosWorkspaceMigration.layer.pipe(
-          Layer.provide(
-            Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-              ensureScratchProject: Effect.succeed({ projectId: scratch.id }),
-              namedProjectsRoot: "/projects",
-              folderForThread: ({ threadId }) =>
-                Effect.succeedSome(`${scratch.workspaceRoot}/${threadId}`),
-            }),
-          ),
+      yield* HeliosWorkspaceMigration.migrate.pipe(
+        Effect.provide(
+          Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+            ensureScratchProject: Effect.succeed({ projectId: scratch.id }),
+            namedProjectsRoot: "/projects",
+            folderForThread: ({ threadId }) =>
+              Effect.succeedSome(`${scratch.workspaceRoot}/${threadId}`),
+          }),
         ),
       );
-      const result = Option.getOrThrow(yield* Fiber.join(migrated));
-      assert.include(
+      const result = yield* tasks.list();
+      assert.deepEqual(
         result.tasks.find(({ id }) => id === task.id),
-        {
-          projectId: scratch.id,
-          threadId: jobThreadId,
-          enabled: false,
-          threadMode: "fresh_session",
-        },
+        task,
       );
       assert.include(yield* shellOf(homeId), {
         projectId: scratch.id,
         worktreePath: null,
       });
-      assert.equal((yield* shellOf(jobThreadId))?.projectId, scratch.id);
+      assert.equal((yield* shellOf(jobThreadId))?.projectId, SCRATCH_PROJECT_ID);
     }),
   );
 
