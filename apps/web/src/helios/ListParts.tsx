@@ -1,13 +1,6 @@
-import type { HeliosInboxItem, HeliosInboxState, HeliosRisk } from "@t3tools/contracts";
+import type { HeliosInboxItem, HeliosRisk } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import {
-  CheckIcon,
-  ClockIcon,
-  CornerDownLeftIcon,
-  MessageSquarePlusIcon,
-  MessageSquareReplyIcon,
-  XIcon,
-} from "lucide-react";
+import { CornerDownLeftIcon } from "lucide-react";
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -15,9 +8,8 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Input } from "~/components/ui/input";
 import { cn } from "~/lib/utils";
 import { afterDoubleClickWindow, cancelPendingClick } from "./doubleClick";
-import { SourceIcon, sourceLabel } from "./SourceIcon";
+import { sourceLabel } from "./SourceIcon";
 import { timeAgo } from "./state";
-import type { InboxAnswer } from "./useInboxActions";
 
 // Controls inside a row (reply box, action buttons, links) keep their own clicks and keys.
 const fromControl = (target: EventTarget) =>
@@ -263,107 +255,6 @@ export function ReplyBox(props: {
         <CornerDownLeftIcon />
         {gt("Send")}
       </Button>
-    </div>
-  );
-}
-
-/** One inbox item. Go, Reply and Start a thread go to the orchestrator, which routes them. */
-export function InboxItemRow(props: {
-  readonly item: HeliosInboxItem;
-  readonly onState: (item: HeliosInboxItem, state: HeliosInboxState) => void;
-  readonly onAnswer: (item: HeliosInboxItem, answer: InboxAnswer) => Promise<boolean>;
-  /** Clicking the row opens where the item came from, if it has anywhere to go. */
-  readonly onOpen: (item: HeliosInboxItem) => void;
-}) {
-  const gt = useGT();
-  const [replying, setReplying] = useState(false);
-  const [starting, setStarting] = useState(false);
-  const { item } = props;
-  const startThread = async () => {
-    setStarting(true);
-    await props.onAnswer(item, { thread: true });
-    setStarting(false);
-  };
-  const hasOrigin = item.threadId !== null || item.source === "claude" || item.url !== null;
-  const openRow = hasOrigin ? () => props.onOpen(item) : null;
-  return (
-    <div
-      {...(openRow === null ? {} : rowLinkProps(item.title, openRow))}
-      className={cn(
-        "flex items-start gap-3 bg-background py-2.5 pr-3 pl-5",
-        openRow !== null && ROW_LINK_CLASS,
-      )}
-    >
-      <SourceIcon source={item.source} className="mt-0.5" />
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="min-w-0 truncate text-sm">{item.title}</span>
-          {item.risk == null ? null : <RiskBadge risk={item.risk} />}
-        </div>
-        <div
-          className={cn(
-            "mt-0.5 truncate text-xs",
-            item.tier === 0 ? "text-destructive-foreground" : "text-muted-foreground",
-          )}
-        >
-          {itemMeta(item, gt("Urgent"))}
-        </div>
-        {item.quote === null ? null : (
-          <p className="mt-1 line-clamp-2 text-muted-foreground text-xs italic">{item.quote}</p>
-        )}
-        {replying ? (
-          <div data-row-control className="cursor-auto">
-            <ReplyBox
-              onSend={(text) => props.onAnswer(item, { text })}
-              onClose={() => setReplying(false)}
-            />
-          </div>
-        ) : null}
-      </div>
-      <div className="flex shrink-0 items-center gap-0.5">
-        <GoButton risk={item.risk} onGo={() => props.onAnswer(item, { go: true })} />
-        <IconAction
-          label={gt("Reply")}
-          tooltip={gt("Reply: tell Helios what to do with this")}
-          onClick={() => setReplying((value) => !value)}
-        >
-          <MessageSquareReplyIcon />
-        </IconAction>
-        {item.source === "claude" ? null : (
-          <IconAction
-            label={gt("Start a thread")}
-            tooltip={gt("Start a thread to work on this")}
-            disabled={starting}
-            onClick={() => void startThread()}
-          >
-            <MessageSquarePlusIcon />
-          </IconAction>
-        )}
-        {item.state === "later" ? null : (
-          <IconAction
-            label={gt("Later")}
-            tooltip={gt("Later: hide until tomorrow morning")}
-            onClick={() => props.onState(item, "later")}
-          >
-            <ClockIcon />
-          </IconAction>
-        )}
-        <IconAction
-          label={gt("Done")}
-          tooltip={gt("Done: you handled it")}
-          onClick={() => props.onState(item, "done")}
-        >
-          <CheckIcon />
-        </IconAction>
-        <IconAction
-          label={gt("Dismiss")}
-          tooltip={gt("Dismiss: nothing for you to do")}
-          destructive
-          onClick={() => props.onState(item, "dismissed")}
-        >
-          <XIcon />
-        </IconAction>
-      </div>
     </div>
   );
 }

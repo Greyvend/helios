@@ -180,7 +180,10 @@ export const HeliosInboxSnapshot = Schema.Struct({
   jobs: Schema.optional(Schema.Array(HeliosJobReport)),
   /** The daily check-in's priorities; absent from servers before check-ins. */
   priorities: Schema.optional(Schema.NullOr(HeliosPriorities)),
-  todoistToday: Schema.optional(HeliosTodoistSyncInput),
+  /** Threads created by a scheduled job; live subscriptions only. */
+  scheduledThreadIds: Schema.optional(Schema.Array(Schema.String)),
+  /** Threads copied from local Claude sessions; live subscriptions only. */
+  importedThreadIds: Schema.optional(Schema.Array(Schema.String)),
   /** Set only inside the desktop app, while a rebuilt Helios waits for a restart. */
   appUpdate: Schema.optional(Schema.NullOr(HeliosAppUpdate)),
   /** Ticket ids each thread's first message names, by thread id; live subscriptions only. */

@@ -121,6 +121,13 @@ const make = Effect.gen(function* () {
       value TEXT NOT NULL
     )
   `;
+  yield* sql`
+    CREATE TABLE IF NOT EXISTS helios_thread_sources (
+      session_id TEXT PRIMARY KEY,
+      thread_id TEXT NOT NULL,
+      fingerprint TEXT NOT NULL
+    )
+  `;
   // Notifications re-send the whole snapshot, so a slow subscriber needs only the newest signal.
   const changes = yield* PubSub.sliding<void>(1);
   const notify = PubSub.publish(changes, undefined).pipe(Effect.asVoid);
@@ -258,9 +265,7 @@ const make = Effect.gen(function* () {
           ? { ...item, state: "open" as const, snoozedUntil: null }
           : item,
       );
-      const todoistToday = yield* readTodoistToday;
       return {
-        ...(todoistToday === undefined ? {} : { todoistToday }),
         items: sortItems(
           input.includeClosed === true
             ? [...items, ...(yield* pendingItems)]
@@ -310,12 +315,38 @@ const make = Effect.gen(function* () {
     resumedThreads.pipe(Effect.map((resumed) => JSON.stringify(resumed))),
     Schedule.spaced("15 seconds"),
   ).pipe(Stream.changes, Stream.drop(1), Stream.as(undefined));
+  const backgroundThreads = Effect.gen(function* () {
+    const rows = yield* sql<{ readonly threadId: string; readonly kind: "scheduled" | "imported" }>`
+      SELECT thread_id AS "threadId", 'scheduled' AS kind
+      FROM orchestration_v2_command_receipts
+      WHERE command_id GLOB 'scheduled-task:*'
+        AND command_type = 'thread.create' AND status = 'accepted'
+      UNION
+      SELECT thread_id AS "threadId", 'imported' AS kind
+      FROM helios_thread_sources
+      ORDER BY "threadId", kind`;
+    return {
+      scheduledThreadIds: rows.filter((row) => row.kind === "scheduled").map((row) => row.threadId),
+      importedThreadIds: rows.filter((row) => row.kind === "imported").map((row) => row.threadId),
+    };
+  }).pipe(Effect.orElseSucceed(() => ({ scheduledThreadIds: [], importedThreadIds: [] })));
+  const backgroundThreadChanges = Stream.fromEffectSchedule(
+    backgroundThreads,
+    Schedule.spaced("15 seconds"),
+  ).pipe(
+    Stream.map((ids) => JSON.stringify(ids)),
+    Stream.changes,
+    Stream.drop(1),
+    Stream.as(undefined),
+  );
+
   const liveSnapshot = (input: HeliosInboxListInput) =>
-    Effect.all([snapshot(input), threadTickets, resumedThreads]).pipe(
-      Effect.map(([inbox, tickets, resumed]) => ({
+    Effect.all([snapshot(input), threadTickets, resumedThreads, backgroundThreads]).pipe(
+      Effect.map(([inbox, tickets, resumed, background]) => ({
         ...inbox,
         threadTickets: tickets,
         resumedThreads: resumed,
+        ...background,
       })),
     );
 
@@ -331,6 +362,7 @@ const make = Effect.gen(function* () {
               Stream.fromSubscription(subscription),
               appUpdate.changes,
               resumedChanges,
+              backgroundThreadChanges,
               pendingChanges,
             ],
             {
@@ -437,6 +469,26 @@ const make = Effect.gen(function* () {
     Effect.mapError(inboxError("Could not sync the Helios inbox.")),
   );
 
+  const todoistInboxItem = (task: HeliosTodoistSyncInput["tasks"][number]) => ({
+    source: "todoist" as const,
+    externalId: `${task.id}:${task.dueDate}`,
+    title: task.title,
+    url: task.url,
+    who: null,
+    quote: null,
+    tier: 4 - task.priority,
+    // Preserve the occurrence and the user's decision across reruns and time changes.
+    at: `${task.dueDate}T00:00:00Z`,
+  });
+
+  const saveTodoistWatermark = Effect.fn("HeliosInbox.saveTodoistWatermark")(function* (
+    date: string,
+  ) {
+    const value = yield* encodeTodoistSnapshot({ date, tasks: [] });
+    yield* sql`INSERT INTO helios_meta (key, value) VALUES ('todoistToday', ${value})
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
+  });
+
   const syncTodoist = Effect.fn("HeliosInbox.syncTodoist")(
     function* (input: HeliosTodoistSyncInput) {
       const tasks = [...new Map(input.tasks.map((task) => [task.id, task])).values()].sort(
@@ -454,28 +506,11 @@ const make = Effect.gen(function* () {
           const result = yield* sync(
             {
               sources: [{ source: "todoist", ok: true }],
-              items: tasks
-                .filter((task) => task.dueDate < input.date)
-                .map((task) => ({
-                  source: "todoist" as const,
-                  externalId: `${task.id}:${task.dueDate}`,
-                  title: task.title,
-                  url: task.url,
-                  who: null,
-                  quote: null,
-                  tier: 4 - task.priority,
-                  // A rerun of an occurrence must not reopen an item the user already closed.
-                  at: `${task.dueDate}T00:00:00Z`,
-                })),
+              items: tasks.filter((task) => task.dueDate <= input.date).map(todoistInboxItem),
             },
             { todoist: true },
           );
-          const value = yield* encodeTodoistSnapshot({
-            date: input.date,
-            tasks: tasks.filter((task) => task.dueDate === input.date),
-          });
-          yield* sql`INSERT INTO helios_meta (key, value) VALUES ('todoistToday', ${value})
-        ON CONFLICT(key) DO UPDATE SET value = excluded.value`;
+          yield* saveTodoistWatermark(input.date);
           return result;
         }),
       );
@@ -540,6 +575,15 @@ const make = Effect.gen(function* () {
       return priorities;
     },
     Effect.mapError(inboxError("Could not save today's priorities.")),
+  );
+
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      const legacy = yield* readTodoistToday;
+      if (!legacy?.tasks.length) return;
+      yield* sync({ items: legacy.tasks.map(todoistInboxItem), sources: [] }, { todoist: true });
+      yield* saveTodoistWatermark(legacy.date);
+    }),
   );
 
   return HeliosInbox.of({

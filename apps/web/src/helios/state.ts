@@ -1,7 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   CommandId,
-  type HeliosInboxItem,
+  type EnvironmentId,
+  type HeliosInboxSnapshot,
   type HeliosRisk,
   linearIssueUrl,
   ORCHESTRATION_V2_WS_METHODS,
@@ -120,7 +121,7 @@ export const threadTickets = (
   return [...tickets].map(([id, url]) => ({ id, url }));
 };
 
-export const isLiveThread = (thread: EnvironmentThreadShell) =>
+const isLiveThread = (thread: EnvironmentThreadShell) =>
   thread.archivedAt === null && thread.deletedAt === null;
 
 /**
@@ -134,28 +135,24 @@ export const needsUser = (thread: EnvironmentThreadShell) =>
     !isSettled(thread) &&
     (thread.lastVisitedAt == null || thread.lastVisitedAt < thread.updatedAt));
 
-/**
- * What sits in Threads' Waiting on you, and what the Threads badge counts: open session requests,
- * then threads that need the user and have no open request of their own.
- */
-export const waitingOnUser = (
+export const workspaceThreads = (
   threads: ReadonlyArray<EnvironmentThreadShell>,
-  items: ReadonlyArray<HeliosInboxItem>,
+  environmentId: EnvironmentId | null,
+  background?: Pick<HeliosInboxSnapshot, "scheduledThreadIds" | "importedThreadIds"> | null,
 ) => {
-  const requests = items.filter((item) => item.source === "claude" && item.state === "open");
-  const requestThreadIds = new Set(requests.flatMap((item) => item.threadId ?? []));
-  return {
-    requests,
-    requestThreadIds,
-    threads: threads.filter(
-      (thread) =>
-        isLiveThread(thread) &&
-        !isSystemThread(thread) &&
-        !isOrchestrator(thread) &&
-        !requestThreadIds.has(thread.id) &&
-        needsUser(thread),
-    ),
-  };
+  const scheduled = new Set(background?.scheduledThreadIds);
+  const imported = new Set(background?.importedThreadIds);
+  return threads.filter((thread) => {
+    if (!isLiveThread(thread) || isSystemThread(thread) || isOrchestrator(thread)) return false;
+    if (thread.environmentId !== environmentId) return true;
+    if (scheduled.has(thread.id)) return false;
+    return (
+      !imported.has(thread.id) ||
+      thread.lastVisitedAt != null ||
+      thread.latestRun !== null ||
+      thread.pinnedAt !== null
+    );
+  });
 };
 
 export const pickOrchestrator = (threads: ReadonlyArray<EnvironmentThreadShell>) =>

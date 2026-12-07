@@ -30,7 +30,7 @@ import { ActivityCenter } from "./ActivityCenter";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import { HeliosBrandMark } from "./HeliosBrandMark";
 import { HeliosUpdateButton } from "./HeliosUpdate";
-import { heliosInboxLive, needsUser, pickOrchestrator, waitingOnUser } from "./state";
+import { heliosInboxLive, needsUser, pickOrchestrator, workspaceThreads } from "./state";
 
 function Count({ value }: { value: number }) {
   if (value === 0) return null;
@@ -95,7 +95,7 @@ export function HeliosNav(props: {
   );
   const orchestrator = pickOrchestrator(threads);
   const items = inbox.data?.items ?? [];
-  const waiting = waitingOnUser(threads, items);
+  const waiting = workspaceThreads(threads, environmentId, inbox.data).filter(needsUser);
   const openItems = items.filter((item) => item.state === "open").length;
   const appUpdate = inbox.data?.appUpdate ?? null;
   const homeActive =
@@ -161,7 +161,7 @@ export function HeliosNav(props: {
           iconClass="text-primary"
           label={gt("Threads")}
           to={<Link to="/threads" onClick={props.onNavigate} />}
-          trailing={<Count value={waiting.requests.length + waiting.threads.length} />}
+          trailing={<Count value={waiting.length} />}
         />
         <NavLink
           active={pathname === "/schedules"}

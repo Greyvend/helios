@@ -1,5 +1,3 @@
-// Every Claude Code session on this Mac gets a Helios thread holding its whole transcript, and the
-// thread keeps following the session until someone continues it in Helios.
 import {
   DEFAULT_MODEL,
   DEFAULT_MODEL_BY_PROVIDER,
@@ -14,13 +12,11 @@ import {
   type OrchestrationV2TurnItem,
   ProviderDriverKind,
   ProviderInstanceId,
-  CommandId,
   ThreadId,
   withoutTicketIds,
 } from "@t3tools/contracts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -49,7 +45,6 @@ const MAX_TRANSCRIPT_FILES = 50;
 const EVENTS_PER_WRITE = 500;
 // Replaced by an allocated id when written: a slot's later revisions need ids of their own.
 const PENDING_EVENT_ID = EventId.make("helios-transcript:pending");
-const SETTLED_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 
 const SessionFile = Schema.Struct({
   cliSessionId: Schema.String,
@@ -78,7 +73,7 @@ export class HeliosThreadOpener extends Context.Service<
     readonly open: (
       input: HeliosInboxOpenInput,
     ) => Effect.Effect<HeliosInboxOpenResult, HeliosInboxError>;
-    /** One pass over every session; also runs on its own every 30 seconds. */
+    /** Refreshes imported sessions and closes their handled Inbox items. */
     readonly syncSessions: Effect.Effect<void>;
   }
 >()("t3/helios/HeliosThreadOpener") {}
@@ -99,13 +94,6 @@ const make = Effect.gen(function* () {
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const sessionsDir = path.join(home, "Library/Application Support/Claude/claude-code-sessions");
   const transcriptsDir = path.join(home, ".claude/projects");
-  yield* sql`
-    CREATE TABLE IF NOT EXISTS helios_thread_sources (
-      session_id TEXT PRIMARY KEY,
-      thread_id TEXT NOT NULL,
-      fingerprint TEXT NOT NULL
-    )
-  `;
   const sessionFiles = new Map<string, { readonly key: string; readonly session: SessionFile }>();
   const earlierSegments = new Map<
     string,
@@ -314,10 +302,6 @@ const make = Effect.gen(function* () {
       .toSorted((a, b) => b.workspaceRoot.length - a.workspaceRoot.length)[0];
   });
 
-  /**
-   * Imports the session once and brings its thread up to the transcript. Sessions idle for two
-   * weeks start settled.
-   */
   const follow = Effect.fn("HeliosThreadOpener.follow")(function* (
     session: SessionFile,
     transcriptPath: string,
@@ -341,7 +325,6 @@ const make = Effect.gen(function* () {
     return threadId;
   });
 
-  /** Creates the session's thread once; sessions idle for two weeks start settled. */
   const importSession = Effect.fn("HeliosThreadOpener.importSession")(function* (
     session: SessionFile,
   ) {
@@ -373,16 +356,6 @@ const make = Effect.gen(function* () {
       interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
       linkOrigin: undefined,
     });
-    const now = yield* Clock.currentTimeMillis;
-    const lastActivity = session.lastActivityAt ?? now;
-    if (imported.created && now - lastActivity > SETTLED_AFTER_MS) {
-      yield* threads.dispatch({
-        type: "thread.settle",
-        commandId: CommandId.make(`helios:settle-import:${imported.threadId}`),
-        threadId: imported.threadId,
-        settledAt: DateTime.makeUnsafe(lastActivity),
-      });
-    }
     return imported.threadId;
   });
 
@@ -415,7 +388,6 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  /** Follows every live session, newest first, and links the inbox items that name one. */
   const syncSessions = Effect.gen(function* () {
     const transcripts = yield* transcriptFiles();
     const newest = new Map<string, { readonly id: string; readonly session: SessionFile }>();
@@ -460,11 +432,17 @@ const make = Effect.gen(function* () {
     const order = [...newest.values()].toSorted(
       (a, b) => (b.session.lastActivityAt ?? 0) - (a.session.lastActivityAt ?? 0),
     );
+    const followed = new Set(
+      (yield* sql<{
+        readonly session_id: string;
+      }>`SELECT session_id FROM helios_thread_sources`).map(({ session_id }) => session_id),
+    );
     for (const { id, session } of order) {
+      const item = items.get(id);
+      if (!followed.has(sourceOf(session)) && item?.threadId == null) continue;
       const transcriptPath = transcripts.get(session.cliSessionId);
       if (transcriptPath === undefined) continue;
       yield* Effect.gen(function* () {
-        const item = items.get(id);
         const threadId = yield* follow(session, transcriptPath, item?.threadId ?? null);
         if (item !== undefined && item.threadId === null) {
           yield* inbox.update({ ids: [item.id], state: item.state, threadId });

@@ -1,5 +1,4 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { sourceLabel } from "./SourceIcon";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -52,7 +51,6 @@ import { buildThreadRouteParams } from "~/threadRoutes";
 import {
   GoButton,
   IconAction,
-  InboxItemRow,
   Notice,
   ReplyBox,
   RiskBadge,
@@ -62,10 +60,7 @@ import {
 } from "./ListParts";
 import {
   heliosInboxLive,
-  isLiveThread,
-  isOrchestrator,
   isSettled,
-  isSystemThread,
   isWorking,
   localDay,
   needsUser,
@@ -74,7 +69,7 @@ import {
   threadTickets,
   threadRisk,
   timeAgo,
-  waitingOnUser,
+  workspaceThreads,
 } from "./state";
 import { openPane } from "./panes";
 import { PullRequestBadge } from "./PullRequestBadge";
@@ -124,37 +119,29 @@ export function ThreadsPage() {
   const [checkingIn, setCheckingIn] = useState(false);
 
   const priorities = inbox.data?.priorities ?? null;
-  const today = priorities !== null && priorities.date === localDay() ? priorities : null;
   const projectTitle = new Map(projects.map((project) => [project.id, project.title]));
   const firstMessageTickets = inbox.data?.threadTickets ?? {};
   const resumedAt = inbox.data?.resumedThreads ?? {};
   const ticketsOf = (thread: EnvironmentThreadShell) =>
     threadTickets(thread, firstMessageTickets[thread.id]);
-  const work = threads.filter(
-    (thread) => isLiveThread(thread) && !isSystemThread(thread) && !isOrchestrator(thread),
-  );
+  const work = workspaceThreads(threads, environmentId, inbox.data);
   const byId = new Map(work.map((thread) => [thread.id, thread]));
+  const linkedPriorities =
+    priorities === null
+      ? null
+      : {
+          ...priorities,
+          items: priorities.items.filter((item) => item.threadIds.some((id) => byId.has(id))),
+        };
+  const today = linkedPriorities?.date === localDay() ? linkedPriorities : null;
   // Today's priorities own their threads; the list below is the background track.
   const onPriorities = new Set(today?.items.flatMap((item) => item.threadIds) ?? []);
   const needle = query.trim().toLowerCase();
   const matches = (...fields: ReadonlyArray<string | null | undefined>) =>
     needle === "" || fields.some((field) => (field ?? "").toLowerCase().includes(needle));
-  const projectOf = (threadId: EnvironmentThreadShell["id"] | null) => {
-    const thread = threadId === null ? undefined : byId.get(threadId);
-    return thread === undefined ? null : (projectTitle.get(thread.projectId) ?? null);
-  };
-  // Sessions that asked for you stay here until you answer, settle or dismiss them; opening one
-  // to read it does not count.
-  const waitingOn = waitingOnUser(work, inbox.data?.items ?? []);
-  const waitingItems = waitingOn.requests;
-  const waitingIds = waitingOn.requestThreadIds;
-  const waiting = waitingItems.filter((item) =>
-    matches(item.title, item.who, item.quote, projectOf(item.threadId)),
-  );
   const visible = work.filter(
     (thread) =>
       !onPriorities.has(thread.id) &&
-      !waitingIds.has(thread.id) &&
       // A settled thread that still asks for something stays in Waiting on you, as the badge counts it.
       (!isSettled(thread) || needsUser(thread)) &&
       matches(
@@ -172,7 +159,6 @@ export function ThreadsPage() {
         isSettled(thread) &&
         !needsUser(thread) &&
         !onPriorities.has(thread.id) &&
-        !waitingIds.has(thread.id) &&
         matches(
           thread.title,
           thread.branch,
@@ -271,13 +257,6 @@ export function ThreadsPage() {
     });
   };
 
-  /** Settling or archiving a thread also lets go of the request that put it in Waiting on you. */
-  const letGo = (thread: EnvironmentThreadShell) => {
-    for (const item of waitingItems) {
-      if (item.threadId === thread.id) actions.setItemState(item, "done");
-    }
-  };
-
   const row = (thread: EnvironmentThreadShell) => (
     <ThreadRow
       key={`${thread.environmentId}:${thread.id}`}
@@ -297,15 +276,9 @@ export function ThreadsPage() {
           ? threadActions.pinThread(refOf(thread))
           : threadActions.unpinThread(refOf(thread)))
       }
-      onSettle={() => {
-        letGo(thread);
-        void threadActions.settleThread(refOf(thread));
-      }}
+      onSettle={() => void threadActions.settleThread(refOf(thread))}
       onUnsettle={() => void threadActions.unsettleThread(refOf(thread))}
-      onArchive={() => {
-        letGo(thread);
-        void threadActions.archiveThread(refOf(thread));
-      }}
+      onArchive={() => void threadActions.archiveThread(refOf(thread))}
     />
   );
 
@@ -345,10 +318,7 @@ export function ThreadsPage() {
           {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
           <TodayPanel
             today={today}
-            last={priorities}
-            todoist={
-              inbox.data?.todoistToday?.date === localDay() ? inbox.data.todoistToday.tasks : []
-            }
+            last={linkedPriorities}
             threads={byId}
             busy={checkingIn}
             onCheckIn={checkIn}
@@ -359,19 +329,10 @@ export function ThreadsPage() {
           </Section>
           <Section
             title={gt("Waiting on you")}
-            count={waiting.length + waitingThreads.length}
+            count={waitingThreads.length}
             {...(needle === "" ? {} : { empty: gt("No matches.") })}
           >
             {waitingThreads.map(row)}
-            {waiting.map((item) => (
-              <InboxItemRow
-                key={item.id}
-                item={item}
-                onState={actions.setItemState}
-                onAnswer={actions.answerItem}
-                onOpen={actions.openOrigin}
-              />
-            ))}
           </Section>
           {orderedGroups.map(([title, members]) => (
             <Section
@@ -390,7 +351,7 @@ export function ThreadsPage() {
           >
             {settled.map(row)}
           </SettledSection>
-          {needle === "" && visible.length === 0 && waiting.length === 0 ? (
+          {needle === "" && visible.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground text-sm">
               {gt("No background threads.")}
             </p>
@@ -412,11 +373,6 @@ const PRIORITY_ICON = {
 function TodayPanel(props: {
   readonly today: HeliosPriorities | null;
   readonly last: HeliosPriorities | null;
-  readonly todoist: readonly {
-    readonly id: string;
-    readonly title: string;
-    readonly url: string;
-  }[];
   readonly threads: ReadonlyMap<string, EnvironmentThreadShell>;
   readonly busy: boolean;
   readonly onCheckIn: (focus: string) => Promise<boolean>;
@@ -448,23 +404,6 @@ function TodayPanel(props: {
           {gt("Check in")}
         </Button>
       </h2>
-      {props.todoist.length > 0 ? (
-        <ul className="divide-y rounded-lg border">
-          {props.todoist.map((task) => (
-            <li key={task.id}>
-              <a
-                className="block px-4 py-2 text-sm hover:underline"
-                href={task.url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {task.title}
-                <span className="ml-2 text-muted-foreground text-xs">{sourceLabel("todoist")}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {asking ? (
         <div className="rounded-lg border px-3 pt-1 pb-3">
           <ReplyBox
@@ -475,7 +414,7 @@ function TodayPanel(props: {
           />
         </div>
       ) : null}
-      {props.today === null && props.todoist.length ? null : props.today === null ? (
+      {props.today === null ? (
         <div className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
           {props.last === null
             ? gt(

@@ -63,7 +63,7 @@ const InboxCreateTool = Tool.make("helios_inbox_create", {
 const TodoistSyncTool = Tool.make("helios_todoist_sync", {
   ...shared,
   description:
-    "Reconcile a complete read of incomplete Todoist tasks due today or overdue. Updates Today and Inbox without changing Todoist.",
+    "Reconcile a complete read of incomplete Todoist tasks due today or overdue. Updates Inbox without changing Todoist or starting threads.",
   parameters: HeliosTodoistSyncInput,
   success: HeliosInboxSyncResult,
 }).annotate(Tool.Destructive, false);

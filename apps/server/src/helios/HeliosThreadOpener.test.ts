@@ -331,6 +331,9 @@ it.layer(layer)("HeliosThreadOpener", (it) => {
         },
       });
 
+      yield* opener.syncSessions;
+      expect(imported).toHaveLength(0);
+      expect((yield* inbox.snapshot({})).items[0]?.threadId).toBeNull();
       expect(yield* opener.open({ id })).toEqual({ threadId });
       expect(imported).toHaveLength(1);
       expect(imported[0]).toMatchObject({

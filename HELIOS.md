@@ -16,16 +16,16 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 ## What Helios adds
 
-| Area      | What it does                                                                                                                                                                                                                                                                                                                                                                                                             |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                                                                                                                                                                                             |
-| Inbox     | A to-do queue for pending Helios questions and approvals, source items, and manually added tasks. Open an item for its details and actions. Use **Add to Inbox** or ask an agent to add a to-do.                                                                                                                                                                                                                         |
-| Threads   | The dashboard. Today's priorities from the daily check-in on top, each with the threads moving it; then starred threads, threads from other agent apps waiting on you, and the rest grouped by status (Working, Idle), project or custom group; settled threads fold into a dimmed **Settled** section at the bottom. Clicking a row opens the thread in Helios, double-clicking renames it; every row has Go and Reply. |
-| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                                                                                                                                                                                          |
-| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                                                                                                                                              |
-| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                                                                                                                                                  |
-| Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                                                                                                                                                                                                    |
-| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                                                                                                                                                       |
+| Area      | What it does                                                                                                                                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                      |
+| Inbox     | A to-do queue for pending Helios questions and approvals, source items, and manually added tasks. Open an item for its details and actions. Use **Add to Inbox** or ask an agent to add a to-do.                                                  |
+| Threads   | Work already underway in Helios. Linked daily priorities appear above starred chats, chats waiting for your input, and the rest grouped by status, project or custom group. Settled chats are folded at the bottom. Open a row to enter its chat. |
+| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                   |
+| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                       |
+| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                           |
+| Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                             |
+| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                |
 
 ## Where it lives
 
@@ -43,19 +43,12 @@ Agents get six extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helio
 `helios_priorities_set` (the day's priorities, stored beside the inbox) and `helios_thread_tag`
 (`group:<name>`, `risk:<low|medium|high>`, `helios:system`, `helios:orchestrator`).
 
-The inbox is one list of Slack, Linear and Gmail items, ranked by tier then recency; dragging an
-item keeps its place on that device. Every Claude Code session on this Mac that is not archived
-has a Helios thread (`HeliosThreadOpener`, a pass every 30 seconds): every message and tool call,
-across compactions (shown as dividers) and the earlier transcript files a continued session
-names, with injected context (reminders, briefs, hook output) as muted rows. Sessions idle for
-two weeks start Settled. The thread follows its session until someone continues it in Helios.
-Sessions waiting on you also share the inbox table (source `claude`) and sit in **Waiting on you**
-on Threads, never named after the app they came from, until you answer, settle or dismiss them;
-opening one to read it keeps it there. Archiving a thread, from anywhere, marks the inbox item it
-belongs to done. **Go**, **Reply** and **Start a thread** on an item go to Home, which routes work to its project; on a Helios thread they act directly (Go approves its
-pending request). The scan rates each decision's risk. Items carry `risk` and Helios threads get a
-`risk:` tag. Imported sessions match the closest containing project folder and otherwise appear
-under No project.
+Inbox combines actions from integrated sources, pending Helios requests, and manual to-dos.
+Dragging an item keeps its place on that device. **Start a thread** sends the selected item to Home
+to route it to a project. Opening a Claude item imports its transcript and shows the chat in Threads.
+The chat follows the transcript until someone continues it in Helios. Imported sessions match the
+closest project folder and otherwise appear under No project. Archiving a linked thread marks its
+Inbox item done.
 
 Ticket ids in any chat message (`NN-2269`, in text, bold, tables, lists or alone in inline code)
 link to their Linear issue. Hovering any Linear issue link (in chat, on Threads rows and in the
@@ -159,8 +152,8 @@ Fresh installs have no scheduled jobs. Schedule records and prompts are stored i
 database. Unbound schedules that start a new thread can follow the environment’s current model
 settings. Explicit model selections stay pinned. Bound schedules use their thread’s current model,
 including when they start a fresh session in that thread. Fixed-time tasks can specify an IANA zone;
-without one they use the server’s zone. Todoist snapshots feed the existing Today section and
-reconcile overdue occurrences in Inbox independently of manual to-dos.
+without one they use the server’s zone. Todoist sync reconciles tasks due today and overdue
+occurrences in Inbox. Automation runs stay under Schedules.
 
 ## Taking upstream
 

@@ -203,32 +203,68 @@ it.layer(layer)("HeliosInbox", (it) => {
             task("low", date, 1),
             task("recurring", "2026-12-03", 3),
             task("overdue-low", "2026-12-04", 1),
+            task("future", "2026-12-07", 4),
           ],
         });
         const snapshot = yield* inbox.snapshot({});
-        expect(snapshot.todoistToday?.tasks.map((row) => row.id)).toEqual(["a", "z", "low"]);
         expect(
           snapshot.items.filter((item) => item.source === "todoist").map((item) => item.title),
-        ).toEqual(["recurring", "overdue-low"]);
+        ).toEqual(["a", "z", "recurring", "overdue-low", "low"]);
         const recurringId = snapshot.items.find((item) => item.title === "recurring")!.id;
         yield* inbox.update({ ids: [recurringId], state: "done" });
         yield* inbox.syncTodoist({ date, tasks: [task("recurring", "2026-12-03", 3)] });
         expect((yield* inbox.snapshot({})).items).toEqual([manual]);
         yield* inbox.syncTodoist({ date, tasks: [task("recurring", date, 3)] });
-        expect((yield* inbox.snapshot({})).todoistToday?.tasks.map((row) => row.id)).toEqual([
-          "recurring",
-        ]);
+        const nextId = (yield* inbox.snapshot({})).items.find(
+          (item) => item.title === "recurring",
+        )?.id;
+        expect(nextId).not.toBe(recurringId);
         yield* inbox.syncTodoist({ date: "2026-12-06", tasks: [task("recurring", date, 3)] });
         expect(
           (yield* inbox.snapshot({})).items.find((item) => item.title === "recurring")?.id,
-        ).not.toBe(recurringId);
+        ).toBe(nextId);
         yield* inbox.syncTodoist({ date: "2026-12-06", tasks: [] });
         expect((yield* inbox.snapshot({})).items).toEqual([manual]);
         yield* inbox.update({ ids: [manual.id], state: "done" });
       }),
   );
 
-  it.effect("tells live clients the tickets each thread's first message names", () =>
+  it.effect(
+    "moves an older Today snapshot into Inbox without resolving existing Todoist items",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const snapshot = {
+          date: "2026-12-07",
+          tasks: [
+            {
+              id: "today",
+              title: "Today's task",
+              url: "https://app.todoist.com/app/task/today",
+              dueDate: "2026-12-07",
+              priority: 2,
+            },
+          ],
+        };
+        const inbox = yield* HeliosInbox.HeliosInbox;
+        yield* inbox.syncTodoist({
+          date: snapshot.date,
+          tasks: [{ ...snapshot.tasks[0]!, id: "earlier", dueDate: "2026-12-06" }],
+        });
+        yield* sql`UPDATE helios_meta SET value = ${JSON.stringify(snapshot)} WHERE key = 'todoistToday'`;
+        const items = yield* Effect.gen(function* () {
+          const updated = yield* HeliosInbox.HeliosInbox;
+          return (yield* updated.snapshot({})).items;
+        }).pipe(Effect.provide(Layer.fresh(HeliosInbox.layer)));
+        expect(items.map((item) => item.externalId)).toEqual([
+          "earlier:2026-12-06",
+          "today:2026-12-07",
+        ]);
+        yield* inbox.syncTodoist({ date: snapshot.date, tasks: [] });
+      }),
+  );
+
+  it.effect("identifies first-message tickets and threads created by a scheduled job", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const message = (id: string, threadId: string, role: string, at: string, text: string) =>
@@ -238,9 +274,17 @@ it.layer(layer)("HeliosInbox", (it) => {
       yield* message("m1", "t1", "user", "2026-12-01T10:00:00Z", "Implement NN-2704 please");
       yield* message("m2", "t1", "user", "2026-12-01T11:00:00Z", "Also AI-1");
       yield* message("m3", "t2", "user", "2026-12-01T10:00:00Z", "No ticket here");
+      yield* sql`INSERT INTO orchestration_v2_command_receipts
+        (command_id, thread_id, command_type, accepted_at, result_sequence, status)
+        VALUES ('scheduled-task:new', 't2', 'thread.create', '2026-12-01T10:00:00Z', 1, 'accepted'),
+               ('scheduled-task:existing', 't1', 'turn.start', '2026-12-01T12:00:00Z', 2, 'accepted')`;
+      yield* sql`INSERT INTO helios_thread_sources (session_id, thread_id, fingerprint)
+        VALUES ('session-1', 't3', 'fingerprint')`;
       const inbox = yield* HeliosInbox.HeliosInbox;
       const [first] = yield* inbox.subscribe({}).pipe(Stream.take(1), Stream.runCollect);
       expect(first?.threadTickets).toEqual({ t1: ["NN-2704"] });
+      expect(first?.scheduledThreadIds).toEqual(["t2"]);
+      expect(first?.importedThreadIds).toEqual(["t3"]);
       expect((yield* inbox.snapshot({})).threadTickets).toBeUndefined();
     }),
   );
