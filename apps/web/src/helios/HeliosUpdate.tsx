@@ -8,7 +8,6 @@ import { toastManager } from "~/components/ui/toast";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { recordActivity } from "./activity";
 import { heliosAppUpdateApply } from "./state";
-import { keepOnClearAll } from "./ToastStack";
 
 // One toast per build, however often the nav remounts.
 let toastedCommit: string | null = null;
@@ -43,7 +42,6 @@ export function HeliosUpdateButton(props: {
         },
       },
     });
-    keepOnClearAll(id);
   });
 
   return (

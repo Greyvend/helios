@@ -81,7 +81,7 @@ export function ActivityCenter() {
         {unread > 0 ? (
           <span
             aria-hidden
-            className="absolute top-1 right-1 size-2 rounded-full bg-destructive-foreground"
+            className="absolute top-[4px] right-[5px] size-[5px] rounded-full bg-destructive-foreground ring-1 ring-background"
           />
         ) : null}
       </SharedTooltipTrigger>

@@ -12,25 +12,18 @@ import { cn } from "~/lib/utils";
 
 import { markActivityRead } from "./activity";
 
-const keptOnClearAll = new Set<string>();
-
-/** Clear all leaves this toast up (the Restart toast: losing it would hide the staged build). */
-export function keepOnClearAll(toastId: string) {
-  keptOnClearAll.add(toastId);
-}
-
 interface StackedToast {
   readonly id: string;
   readonly transitionStatus?: "starting" | "ending" | undefined;
   readonly data?: { readonly onClose?: (() => void) | undefined } | undefined;
 }
 
-/** The live toasts when they form a stack with something Clear all can close, else null. */
+/** The live toasts when they form a stack, else null. */
 export function toastStack<T extends StackedToast>(
   toasts: ReadonlyArray<T>,
 ): ReadonlyArray<T> | null {
   const live = toasts.filter((toast) => toast.transitionStatus !== "ending");
-  return live.length >= 2 && live.some((toast) => !keptOnClearAll.has(toast.id)) ? live : null;
+  return live.length >= 2 ? live : null;
 }
 
 /**
@@ -74,7 +67,6 @@ export function ToastStackCorner({
 
   const clearAll = () => {
     for (const toast of stack) {
-      if (keptOnClearAll.has(toast.id)) continue;
       toast.data?.onClose?.();
       close(toast.id);
     }

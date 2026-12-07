@@ -20,6 +20,8 @@
   > :not([data-chat-composer-attach], [data-chat-composer-field-actions]) {
   flex: 1 1 auto;
   min-width: 0;
+  /* Lifts the text line (1.625em high) to the middle of the 28px buttons; more lines grow upward. */
+  padding-bottom: max(0px, calc((1.75rem - 1.625em) / 2));
 }
 
 /* Send, stop and dictation sit at the end of the field's line (helios/composerFieldActions.tsx). */

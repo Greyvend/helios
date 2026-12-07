@@ -42,7 +42,7 @@ function ChatRouteLayout() {
     <div className="@container flex min-w-0 flex-1">
       <div
         ref={observeWidth}
-        className="flex min-h-0 min-w-0 flex-1 flex-col [--helios-nav-height:calc(var(--workspace-topbar-height)+2rem)] pointer-coarse:[--helios-nav-height:calc(var(--workspace-topbar-height)+2.75rem)] @min-[880px]:[--helios-nav-height:var(--workspace-topbar-height)] @min-[880px]:pointer-coarse:[--helios-nav-height:max(var(--workspace-topbar-height),2.75rem)]"
+        className="flex min-h-0 min-w-0 flex-1 flex-col [--helios-nav-height:var(--workspace-topbar-height)] pointer-coarse:[--helios-nav-height:max(var(--workspace-topbar-height),2.75rem)]"
       >
         <HeliosNav
           inert={modalOpen}

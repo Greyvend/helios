@@ -74,7 +74,8 @@ the bell at the top right of the workspace. The list lives in each device's loca
 expands it, not a hover; a click outside it or Escape folds it (`StackViewport`). Keyboard focus
 still expands it; the top card shows the count and has **Clear all** in its close button's corner
 (`helios/ToastStack.tsx`), which turns into that card's close once the pointer is on the card. Clear
-all closes every toast but the Restart one and marks the Activity Center read.
+all closes every toast, the Restart one too (the top bar's **Restart to update** button stays), and
+marks the Activity Center read.
 
 Settle is the everyday "not now"; Archive is the rare, permanent one (`helios/settled.ts`). A
 thread settles by hand (Settle on its Threads row), after days without activity, or when its PR
@@ -101,6 +102,9 @@ line high and grows with the text, the attach button sits inside it on the left,
 send and stop sit inside it on the right (`helios/composerFieldActions.tsx`; phones keep T3 Code's
 footer). Only the small model controls stay on a bare row under it, right at the bottom of the
 window. The top bar is 36px, just over its 28px icons; on macOS the window buttons move with it.
+It always stays one line: when the named tabs, the brand and the buttons do not fit, the tabs show
+only their icons, with the name on hover (`helios/navFit.ts` measures the real widths). Search is
+a magnifier icon; Cmd-K still opens it.
 A thread's panel toggles (details, terminal drawer, right panel) sit at the end of the top bar
 (`helios/titlebarSlots.tsx`), the right panel's maximize toggle at the end of its own tab row, and
 Home has no header row of its own.
@@ -191,7 +195,7 @@ Expect conflicts only in the hook points: `__root.tsx` (mounts the workspace wit
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `DesktopClerk.ts` (`helios://ticket` links, scheme registration), `build-desktop-artifact.ts` (`helios` scheme), `DesktopWebLinkCoordinator.tsx` (`heliosLinkAppPath`), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
 `recordThreadActivity`, hanging toasts, toasts while unfocused without desktop notifications),
-`SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view),
+`SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view, one-row `--helios-nav-height`),
 `ThreadContextChip.tsx` (Cmd-click opens a pane), `ThreadNotificationCoordinator.tsx` also
 (`isPaneOpen` counts a pane as on screen), `toast.tsx` (`<ToastStackCorner>` around the top card's close
 button, `<ToastStackCount>`, `<StackViewport>` as the viewport's `render`), `server.ts`
