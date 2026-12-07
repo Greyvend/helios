@@ -70,8 +70,9 @@ Threads row. A bare `PR #12` stays text, since chat Markdown has no thread conte
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast that
 stays until closed, whatever the notification settings say (scheduled jobs' threads only on
 failure). Closed toasts and **Helios rebuilt** notices stay in the Activity Center. Open it with
-the bell at the top right of the workspace. The list lives in each device's local storage. Two or more toasts stack (Base UI's stack, which expands on hover
-or focus); the top card shows the count and has **Clear all** in its close button's corner
+the bell at the top right of the workspace. The list lives in each device's local storage. Two or more toasts stack (Base UI's stack). A click on the stack
+expands it, not a hover; a click outside it or Escape folds it (`StackViewport`). Keyboard focus
+still expands it; the top card shows the count and has **Clear all** in its close button's corner
 (`helios/ToastStack.tsx`), which turns into that card's close once the pointer is on the card. Clear
 all closes every toast but the Restart one and marks the Activity Center read.
 
@@ -185,7 +186,7 @@ Expect conflicts only in the hook points: `__root.tsx` (mounts the workspace wit
 `SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view),
 `ThreadContextChip.tsx` (Cmd-click opens a pane), `ThreadNotificationCoordinator.tsx` also
 (`isPaneOpen` counts a pane as on screen), `toast.tsx` (`<ToastStackCorner>` around the top card's close
-button, `<ToastStackCount>`), `server.ts`
+button, `<ToastStackCount>`, `<StackViewport>` as the viewport's `render`), `server.ts`
 (`HeliosTerminalRun.layer`, `HeliosLinear.layer`), `useChatTerminalActions.ts` (`beforeWrite`, `useTerminalRunReport`, `usePaneRunHandoff`), `ChatHeader.tsx`
 (title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
 text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,

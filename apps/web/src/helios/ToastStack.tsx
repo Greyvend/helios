@@ -1,5 +1,14 @@
 import { useGT } from "gt-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+
+import { cn } from "~/lib/utils";
 
 import { markActivityRead } from "./activity";
 
@@ -94,5 +103,84 @@ export function ToastStackCount({ stack }: { readonly stack: ReadonlyArray<Stack
     <p className="-mt-1.5 px-3.5 pb-2.5 text-xs text-muted-foreground">
       {gt`${{ count: String(stack.length) }} notifications`}
     </p>
+  );
+}
+
+/**
+ * The toast viewport (Base UI's `render`). Base UI expands a stack while the pointer is on it;
+ * Helios expands it on a click and keeps it open until a click outside it, Escape outside it, or
+ * the stack shrinking to one toast. Base UI's own hover handlers open it, so its timers stay
+ * paused while it is open, and a lone toast keeps them: hovering it still pauses its timer.
+ */
+export function StackViewport({
+  stacked,
+  onMouseEnter,
+  onMouseMove: _onMouseMove,
+  onMouseLeave,
+  onClick,
+  ref,
+  className,
+  ...props
+}: ComponentProps<"div"> & { readonly stacked: boolean }) {
+  const [open, setOpen] = useState(false);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const hovered = useRef(false);
+  if (!stacked && open) setOpen(false);
+  const expanded = stacked && open;
+
+  // Base UI's hover handlers read no event.
+  const setHovered = (on: boolean) => {
+    if (hovered.current === on) return;
+    hovered.current = on;
+    (on ? onMouseEnter : onMouseLeave)?.(undefined as never);
+  };
+  const syncHovered = useEffectEvent(setHovered);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Base UI's toast store holds the expanded state; this sets it from the click state
+  useEffect(() => {
+    syncHovered(stacked && open);
+  }, [stacked, open]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- closes the open stack on a pointer press outside it or Escape, events outside this element
+  useEffect(() => {
+    if (!expanded) return;
+    const pressed = (event: PointerEvent) => {
+      if (!viewportRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    // Escape in a focused toast stays Base UI's: it closes that toast.
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !viewportRef.current?.contains(document.activeElement)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", pressed, true);
+    document.addEventListener("keydown", key, true);
+    return () => {
+      document.removeEventListener("pointerdown", pressed, true);
+      document.removeEventListener("keydown", key, true);
+    };
+  }, [expanded]);
+
+  const hover = stacked ? undefined : (on: boolean) => () => setHovered(on);
+  return (
+    <div
+      {...props}
+      ref={(node) => {
+        viewportRef.current = node;
+        if (typeof ref === "function") return ref(node);
+        if (ref) ref.current = node;
+      }}
+      className={cn(className, stacked && !open && "cursor-pointer")}
+      onMouseEnter={hover?.(true)}
+      onMouseMove={hover?.(true)}
+      onMouseLeave={hover?.(false)}
+      onClick={(event) => {
+        onClick?.(event);
+        const target = event.target as Element;
+        if (stacked && !open && !target.closest("button, a, input, textarea, select")) {
+          setOpen(true);
+        }
+      }}
+    />
   );
 }

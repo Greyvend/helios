@@ -39,3 +39,39 @@ it("puts Clear all on the top card, swaps it for that card's close on hover, and
   expect(document.querySelector("[data-slot=toast-clear-all]")).toBeNull();
   expect(activityStore.snapshot().map(({ read }) => read)).toEqual([true]);
 });
+
+it("expands a stack on a click, not on hover, and folds it on a click outside or Escape", async () => {
+  toastManager.close();
+  await using _screen = await render(<ToastProvider>{null}</ToastProvider>);
+  const viewport = () => document.querySelector("[data-slot=toast-viewport]")!;
+  const expanded = () => viewport().hasAttribute("data-expanded");
+
+  toastManager.add({ type: "info", title: "Lone toast", timeout: 0 });
+  await userEvent.hover(page.getByText("Lone toast"));
+  await expect.poll(expanded).toBe(true);
+  toastManager.add({ type: "info", title: "Second toast", timeout: 0 });
+  await expect.element(clearAll()).toBeVisible();
+  await expect.poll(expanded).toBe(false);
+
+  const topCard = page.getByRole("dialog").filter({ hasText: "Second toast" });
+  await userEvent.hover(topCard.getByText("Second toast"));
+  expect(expanded()).toBe(false);
+
+  await topCard.getByText("Second toast").click();
+  await expect.poll(expanded).toBe(true);
+  await userEvent.hover(document.body);
+  expect(expanded()).toBe(true);
+  await userEvent.click(document.body);
+  await expect.poll(expanded).toBe(false);
+
+  await topCard.getByText("Second toast").click();
+  await expect.poll(expanded).toBe(true);
+  (document.activeElement as HTMLElement).blur();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(expanded).toBe(false);
+
+  await userEvent.hover(document.body);
+  await clearAll().click();
+  expect(expanded()).toBe(false);
+  await expect.element(page.getByText("Second toast")).not.toBeInTheDocument();
+});

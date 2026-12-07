@@ -35,7 +35,7 @@ import {
 } from "./toast.logic";
 import { useThreadRouteTarget } from "~/hooks/useThreadRouteTarget";
 import { SharedTooltipTrigger } from "./shared-tooltip";
-import { ToastStackCorner, ToastStackCount, toastStack } from "~/helios/ToastStack";
+import { StackViewport, ToastStackCorner, ToastStackCount, toastStack } from "~/helios/ToastStack";
 
 export type ThreadToastData = {
   threadRef?: ScopedThreadRef | null;
@@ -618,6 +618,7 @@ function Toasts({ position }: { position: ToastPosition }) {
         )}
         data-position={position}
         data-slot="toast-viewport"
+        render={<StackViewport stacked={stack !== null} />}
         style={
           {
             "--toast-frontmost-height": `${visibleToastLayout.frontmostHeight}px`,
