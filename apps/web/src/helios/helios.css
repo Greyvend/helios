@@ -1,7 +1,8 @@
 /*
  * Helios layout overrides, unlayered so they win over Tailwind's utility layer.
- * A compact chat composer: the field is one line high with the attach button inside it, the
- * controls sit on a bare row under it, and nothing pads the bottom of the window.
+ * A compact chat composer: the field is one line high with the attach, dictation and send buttons
+ * inside it, the model controls sit on a small bare row under it, and nothing pads the bottom of
+ * the window.
  */
 
 :root:not(.wco) {
@@ -15,9 +16,55 @@
   gap: 0.25rem;
 }
 
-[data-chat-composer-input-row] > :not([data-chat-composer-attach]) {
+[data-chat-composer-input-row]
+  > :not([data-chat-composer-attach], [data-chat-composer-field-actions]) {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* Send, stop and dictation sit at the end of the field's line (helios/composerFieldActions.tsx). */
+[data-chat-composer-field-actions] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+[data-chat-composer-field-actions]:empty {
+  display: none;
+}
+
+/* As tall as the attach button, so a one-line field stays one line high. */
+[data-chat-composer-field-actions] button {
+  height: 1.75rem;
+}
+
+/* Round icon buttons (send, stop) only; text pills keep their padding. */
+[data-chat-composer-field-actions] button.rounded-full:not([class*="px-"]) {
+  width: 1.75rem;
+}
+
+/* The thread's panel toggles sit at the end of the top bar (helios/titlebarSlots.tsx). */
+[data-helios-titlebar-slot] {
+  display: contents;
+}
+
+[data-helios-titlebar-slot] > [data-workspace-titlebar-controls] {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  height: auto;
+}
+
+/* Home's header row held only those toggles: fold it, keeping it as the details popover's anchor. */
+[data-chat-header]:has([data-helios-empty-header]) {
+  height: 0;
+  min-height: 0;
+  overflow: visible;
+}
+
+:has(> [data-chat-header] [data-helios-empty-header]) {
+  --chat-header-height: 0px !important;
 }
 
 /* Phones keep T3 Code's card, which collapses to one row when the field loses focus. */
@@ -46,15 +93,26 @@
     border: 1px solid var(--border);
     border-radius: 1rem;
     background-color: var(--chat-composer-glass-surface);
-    padding: 0.375rem 0.75rem 0.375rem 0.375rem;
+    padding: 0.25rem;
   }
 
   [data-chat-composer-body] .composer-tiptap {
     min-height: calc(1lh + 0.5rem);
   }
 
+  /* The footer keeps only the model controls, in small type. */
   [data-chat-composer-footer] {
-    padding: 0.25rem 0;
+    padding: 0.125rem 0;
+  }
+
+  [data-chat-composer-footer-controls] button {
+    height: 1.25rem;
+    font-size: 0.6875rem;
+  }
+
+  [data-chat-composer-footer-controls] button svg {
+    width: 0.75rem;
+    height: 0.75rem;
   }
 
   [data-chat-composer-bottom-spacer] {

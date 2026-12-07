@@ -8,6 +8,7 @@ import {
 import { useGT } from "gt-react";
 import { memo, type ReactNode, useLayoutEffect, useRef } from "react";
 
+import { useTitlebarPortal } from "~/helios/titlebarSlots";
 import { cn } from "~/lib/utils";
 import { requestWorkspaceContentFocus } from "~/lib/workspaceFocus";
 
@@ -206,7 +207,8 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
 /** The thread panel toggle on a header whose right side the inline right panel covers. */
 export function ThreadPanelHeaderControl(props: PanelLayoutControlsProps) {
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
-  return (
+  return useTitlebarPortal(
+    "thread-panel",
     <div
       className={cn(
         "absolute top-[var(--workspace-controls-top)] right-[calc(env(safe-area-inset-right)+0.75rem)] z-50 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
@@ -215,7 +217,7 @@ export function ThreadPanelHeaderControl(props: PanelLayoutControlsProps) {
       data-workspace-titlebar-controls
     >
       <PanelLayoutControls {...props} showTerminalControl={false} showRightPanelControl={false} />
-    </div>
+    </div>,
   );
 }
 
@@ -252,7 +254,8 @@ export function WorkspaceTitlebarControls(props: {
   }, [rightPanelOpen, maximized]);
 
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
-  return (
+  return useTitlebarPortal(
+    "controls",
     <div
       ref={controlsRef}
       className={cn(
@@ -284,6 +287,6 @@ export function WorkspaceTitlebarControls(props: {
         </span>
       ) : null}
       <div className="pointer-events-auto flex h-full items-center">{props.children}</div>
-    </div>
+    </div>,
   );
 }

@@ -10,6 +10,7 @@ export function HeliosChatHeader(props: ComponentProps<typeof ChatHeader>) {
   const thread = useThreadShell(
     scopeThreadRef(props.activeThreadEnvironmentId, props.activeThreadId),
   );
-  if (thread !== null && isOrchestrator(thread)) return <div className="min-w-0 flex-1" />;
+  if (thread !== null && isOrchestrator(thread))
+    return <div className="min-w-0 flex-1" data-helios-empty-header />;
   return <ChatHeader {...props} />;
 }

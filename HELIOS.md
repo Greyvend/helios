@@ -97,9 +97,12 @@ between the main view and the panes; Cmd+Option+W closes the focused pane. A thr
 as on screen: no toast for it, and it is marked read.
 
 The chat composer is compact, like Claude's desktop app (`helios/helios.css`): the field is one
-line high and grows with the text, the attach button sits inside it on the left, and the model
-and send controls sit on a bare row under it, right at the bottom of the window. The top bar is
-36px, just over its 28px icons; on macOS the window buttons move with it.
+line high and grows with the text, the attach button sits inside it on the left, and dictation,
+send and stop sit inside it on the right (`helios/composerFieldActions.tsx`; phones keep T3 Code's
+footer). Only the small model controls stay on a bare row under it, right at the bottom of the
+window. The top bar is 36px, just over its 28px icons; on macOS the window buttons move with it.
+A thread's panel toggles (details, terminal drawer, right panel) sit at the end of the top bar
+(`helios/titlebarSlots.tsx`), and Home has no header row of its own.
 
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
@@ -198,7 +201,8 @@ links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`
 archived matches, organize unarchives) and `tools.ts` (search `archived` field), `orchestratorMcp.ts`
 (list item `archived`), `McpToolAccess.testkit.ts` (`getShellSnapshot`), `toolkits/core.test.ts` (`archivedThreads` in a snapshot mock), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
 (`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` and `<StartThreadButton>` beside the title),
-`index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row),
+`index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row, `<FieldActions>` around the primary actions and its slot),
+`PanelLayoutControls.tsx` (`useTitlebarPortal` on the panel toggles),
 `ChatView.tsx` (`data-chat-composer-bottom-spacer`), `DesktopWindow.ts` (36px top bar),
 `ThreadRelationshipsControl.browser.test.tsx` (panel below the error toast),
 `threadSidebarWidth.ts` (only the width Settings reads; the sidebar is gone) and

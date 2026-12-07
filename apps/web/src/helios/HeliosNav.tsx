@@ -26,6 +26,7 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { buildThreadRouteParams } from "~/threadRoutes";
+import { TitlebarSlots } from "./titlebarSlots";
 import { ActivityCenter } from "./ActivityCenter";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import { HeliosBrandMark } from "./HeliosBrandMark";
@@ -215,6 +216,7 @@ export function HeliosNav(props: {
           <SettingsIcon />
         </Button>
         <ActivityCenter />
+        <TitlebarSlots />
       </div>
     </header>
   );
