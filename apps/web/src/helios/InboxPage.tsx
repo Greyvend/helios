@@ -21,8 +21,6 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
-import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
-import { isElectron } from "~/env";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useQuietThreadShell } from "~/state/entities";
@@ -136,52 +134,51 @@ export function InboxPage() {
 
   return (
     <SidebarInset {...workspaceAreaProps("inbox", 1)} className="h-dvh min-h-0 overflow-hidden">
-      <WorkspacePageHeader electron={isElectron} className="border-b">
-        <h1 className="truncate font-medium text-sm">{gt("Inbox")}</h1>
-        <span className="text-muted-foreground text-xs">
-          {lastScan === null
-            ? gt("Never refreshed")
-            : gt("Refreshed {time}", { time: clockTime(lastScan.at) })}
-        </span>
-        <div className="flex items-center gap-2">
-          {lastScan?.sources
-            .filter((source) => source.source !== "claude")
-            .map((source) => (
-              <span
-                key={source.source}
-                className={cn("inline-flex items-center", !source.ok && "opacity-40 grayscale")}
-              >
-                <SourceIcon source={source.source} className="size-3.5" />
-              </span>
-            ))}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" disabled={environmentId === null} onClick={() => setCreating(true)}>
-            <PlusIcon />
-            {gt("Add to Inbox")}
-          </Button>
-          {scanTask === null ? null : (
-            <Button size="sm" variant="ghost" disabled={scanning} onClick={() => void scanNow()}>
-              <RefreshCwIcon className={cn(scanning && "animate-spin")} />
-              {gt("Scan now")}
-            </Button>
-          )}
-          <ToggleGroup
-            aria-label={gt("Inbox view")}
-            variant="segmented"
-            value={[view]}
-            onValueChange={(next) => {
-              if (next[0] === "list" || next[0] === "cards") changeView(next[0]);
-            }}
-          >
-            <Toggle value="list">{gt("List", { $context: "view mode" })}</Toggle>
-            <Toggle value="cards">{gt("Cards", { $context: "view mode" })}</Toggle>
-          </ToggleGroup>
-        </div>
-      </WorkspacePageHeader>
-
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6">
+          <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+            <div className="min-w-0">
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{gt("Inbox")}</h1>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <span>
+                  {lastScan === null
+                    ? gt("Never refreshed")
+                    : gt("Refreshed {time}", { time: clockTime(lastScan.at) })}
+                </span>
+                {lastScan?.sources
+                  .filter((source) => source.source !== "claude")
+                  .map((source) => (
+                    <span
+                      key={source.source}
+                      className={cn(
+                        "inline-flex items-center",
+                        !source.ok && "opacity-40 grayscale",
+                      )}
+                    >
+                      <SourceIcon source={source.source} className="size-3.5" />
+                    </span>
+                  ))}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {scanTask === null ? null : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={scanning}
+                  onClick={() => void scanNow()}
+                >
+                  <RefreshCwIcon className={cn(scanning && "animate-spin")} />
+                  {gt("Scan now")}
+                </Button>
+              )}
+              <Button size="sm" disabled={environmentId === null} onClick={() => setCreating(true)}>
+                <PlusIcon />
+                {gt("Add to Inbox")}
+              </Button>
+            </div>
+          </header>
+
           {scanTask?.lastRunStatus === "failed" ? (
             <Notice tone="error">
               {gt("The last scan failed: {error}", { error: scanTask.lastRunError ?? "" })}
@@ -201,36 +198,57 @@ export function InboxPage() {
           )}
           {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
 
-          {view === "cards" ? (
-            <CardStack
-              items={open}
-              index={Math.min(cardIndex, Math.max(open.length - 1, 0))}
-              onIndex={setCardIndex}
-              onOpen={setSelectedId}
-            />
-          ) : (
-            <>
-              <Section title={gt("Waiting on you")} count={open.length}>
-                <SortableList ids={open.map((item) => item.id)} onDragEnd={onDragEnd}>
-                  {open.map((item) => (
-                    <SortableRow key={item.id} id={item.id}>
-                      <InboxEntry item={item} onOpen={setSelectedId} />
-                    </SortableRow>
-                  ))}
-                </SortableList>
-              </Section>
-              <Section title={gt("Later")} count={later.length} muted>
-                {later.map((item) => (
-                  <InboxEntry key={item.id} item={item} onOpen={setSelectedId} />
-                ))}
-              </Section>
-              {open.length === 0 ? (
-                <p className="py-10 text-center text-muted-foreground text-sm">
-                  {gt("Nothing waits on you.")}
-                </p>
-              ) : null}
-            </>
-          )}
+          {open.length > 0 ? (
+            <section className="space-y-2" aria-labelledby="helios-inbox-queue">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="helios-inbox-queue" className="flex items-center gap-2 text-sm font-medium">
+                  {gt("Waiting on you")}
+                  <span className="text-xs text-muted-foreground tabular-nums">{open.length}</span>
+                </h2>
+                <ToggleGroup
+                  aria-label={gt("Inbox view")}
+                  variant="segmented"
+                  value={[view]}
+                  onValueChange={(next) => {
+                    if (next[0] === "list" || next[0] === "cards") changeView(next[0]);
+                  }}
+                >
+                  <Toggle value="list">{gt("List", { $context: "view mode" })}</Toggle>
+                  <Toggle value="cards">{gt("Cards", { $context: "view mode" })}</Toggle>
+                </ToggleGroup>
+              </div>
+              {view === "cards" ? (
+                <CardStack
+                  items={open}
+                  index={Math.min(cardIndex, open.length - 1)}
+                  onIndex={setCardIndex}
+                  onOpen={setSelectedId}
+                />
+              ) : (
+                <div className="divide-y divide-border border-y">
+                  <SortableList ids={open.map((item) => item.id)} onDragEnd={onDragEnd}>
+                    {open.map((item) => (
+                      <SortableRow key={item.id} id={item.id}>
+                        <InboxEntry item={item} onOpen={setSelectedId} />
+                      </SortableRow>
+                    ))}
+                  </SortableList>
+                </div>
+              )}
+            </section>
+          ) : null}
+          {view === "list" || open.length === 0 ? (
+            <Section title={gt("Later")} count={later.length} muted>
+              {later.map((item) => (
+                <InboxEntry key={item.id} item={item} onOpen={setSelectedId} />
+              ))}
+            </Section>
+          ) : null}
+          {open.length === 0 ? (
+            <p className="py-10 text-center text-muted-foreground text-sm">
+              {gt("Nothing waits on you.")}
+            </p>
+          ) : null}
         </div>
       </div>
       {creating ? (
@@ -352,13 +370,7 @@ function CardStack(props: {
 }) {
   const gt = useGT();
   const item = props.items[props.index];
-  if (item === undefined) {
-    return (
-      <p className="py-16 text-center text-muted-foreground text-sm">
-        {gt("Nothing waits on you.")}
-      </p>
-    );
-  }
+  if (item === undefined) return null;
   const move = (offset: number) =>
     props.onIndex((props.index + offset + props.items.length) % props.items.length);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
