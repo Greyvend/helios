@@ -20,11 +20,11 @@ export function StartThreadButton({ threadRef }: { readonly threadRef: ScopedThr
   if (thread === null) return null;
   return (
     <SharedTooltipTrigger
-      label={gt("Start a thread from here: a new thread that links back to this one")}
+      label={gt`Start a thread from here: a new thread that links back to this one`}
       render={
         <button
           type="button"
-          aria-label={gt("Start a thread from here")}
+          aria-label={gt`Start a thread from here`}
           onClick={() =>
             void newThread(
               { environmentId: threadRef.environmentId, projectId: thread.projectId },

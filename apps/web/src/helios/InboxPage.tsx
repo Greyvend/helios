@@ -138,12 +138,12 @@ export function InboxPage() {
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6">
           <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{gt("Inbox")}</h1>
+              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{gt`Inbox`}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span>
                   {lastScan === null
-                    ? gt("Never refreshed")
-                    : gt("Refreshed {time}", { time: clockTime(lastScan.at) })}
+                    ? gt`Never refreshed`
+                    : gt`Refreshed ${{ time: clockTime(lastScan.at) }}`}
                 </span>
                 {lastScan?.sources
                   .filter((source) => source.source !== "claude")
@@ -169,29 +169,27 @@ export function InboxPage() {
                   onClick={() => void scanNow()}
                 >
                   <RefreshCwIcon className={cn(scanning && "animate-spin")} />
-                  {gt("Scan now")}
+                  {gt`Scan now`}
                 </Button>
               )}
               <Button size="sm" disabled={environmentId === null} onClick={() => setCreating(true)}>
                 <PlusIcon />
-                {gt("Add to Inbox")}
+                {gt`Add to Inbox`}
               </Button>
             </div>
           </header>
 
           {scanTask?.lastRunStatus === "failed" ? (
             <Notice tone="error">
-              {gt("The last scan failed: {error}", { error: scanTask.lastRunError ?? "" })}
+              {gt`The last scan failed: ${{ error: scanTask.lastRunError ?? "" }}`}
             </Notice>
           ) : null}
           {failedSources.length === 0 ? null : (
             <Notice tone="error">
               {failedSources
-                .map((source) =>
-                  gt("{source} was not read: {error}", {
-                    source: sourceLabel(source.source),
-                    error: source.error ?? gt("unknown error"),
-                  }),
+                .map(
+                  (source) =>
+                    gt`${{ source: sourceLabel(source.source) }} was not read: ${{ error: source.error ?? gt`unknown error` }}`,
                 )
                 .join(" · ")}
             </Notice>
@@ -202,19 +200,19 @@ export function InboxPage() {
             <section className="space-y-2" aria-labelledby="helios-inbox-queue">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 id="helios-inbox-queue" className="flex items-center gap-2 text-sm font-medium">
-                  {gt("Waiting on you")}
+                  {gt`Waiting on you`}
                   <span className="text-xs text-muted-foreground tabular-nums">{open.length}</span>
                 </h2>
                 <ToggleGroup
-                  aria-label={gt("Inbox view")}
+                  aria-label={gt`Inbox view`}
                   variant="segmented"
                   value={[view]}
                   onValueChange={(next) => {
                     if (next[0] === "list" || next[0] === "cards") changeView(next[0]);
                   }}
                 >
-                  <Toggle value="list">{gt("List", { $context: "view mode" })}</Toggle>
-                  <Toggle value="cards">{gt("Cards", { $context: "view mode" })}</Toggle>
+                  <Toggle value="list">{gt({ context: "view mode" })`List`}</Toggle>
+                  <Toggle value="cards">{gt({ context: "view mode" })`Cards`}</Toggle>
                 </ToggleGroup>
               </div>
               {view === "cards" ? (
@@ -238,7 +236,7 @@ export function InboxPage() {
             </section>
           ) : null}
           {view === "list" || open.length === 0 ? (
-            <Section title={gt("Later")} count={later.length} muted>
+            <Section title={gt`Later`} count={later.length} muted>
               {later.map((item) => (
                 <InboxEntry key={item.id} item={item} onOpen={setSelectedId} />
               ))}
@@ -246,7 +244,7 @@ export function InboxPage() {
           ) : null}
           {open.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground text-sm">
-              {gt("Nothing waits on you.")}
+              {gt`Nothing waits on you.`}
             </p>
           ) : null}
         </div>
@@ -317,7 +315,7 @@ function SortableRow(props: { readonly id: string; readonly children: ReactNode 
     >
       <button
         type="button"
-        aria-label={gt("Drag to reorder")}
+        aria-label={gt`Drag to reorder`}
         className="absolute top-3 left-0.5 z-10 cursor-grab text-muted-foreground opacity-0 group-hover/row:opacity-100 active:cursor-grabbing"
         {...attributes}
         {...listeners}
@@ -352,7 +350,7 @@ function InboxEntry({
       <SourceIcon source={item.source} className="mt-0.5" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{item.title}</span>
-        <span className="block text-muted-foreground text-xs">{itemMeta(item, gt("Urgent"))}</span>
+        <span className="block text-muted-foreground text-xs">{itemMeta(item, gt`Urgent`)}</span>
         {summary === null ? null : (
           <span className="line-clamp-2 text-muted-foreground text-xs">{summary}</span>
         )}
@@ -384,13 +382,13 @@ function CardStack(props: {
       <InboxEntry item={item} onOpen={props.onOpen} card />
       <div className="flex items-center justify-center gap-3">
         <Button variant="ghost" onClick={() => move(-1)}>
-          {gt("Previous")}
+          {gt`Previous`}
         </Button>
         <span className="text-muted-foreground text-xs">
-          {gt("{current} of {total}", { current: props.index + 1, total: props.items.length })}
+          {gt`${{ current: props.index + 1 }} of ${{ total: props.items.length }}`}
         </span>
         <Button variant="ghost" onClick={() => move(1)}>
-          {gt("Next")}
+          {gt`Next`}
         </Button>
       </div>
     </div>

@@ -80,7 +80,7 @@ export function InboxDetailsDialog(props: {
                 <span aria-hidden="true" className="flex h-5 items-center">
                   <SourceIcon source={item.source} className="size-3.5" />
                 </span>
-                <span>{itemMeta(item, gt("Urgent"))}</span>
+                <span>{itemMeta(item, gt`Urgent`)}</span>
               </span>
             </DialogDescription>
             <DialogTitle>
@@ -98,19 +98,19 @@ export function InboxDetailsDialog(props: {
               )}
               {action === undefined ? null : (
                 <div className="space-y-1">
-                  <h3 className="font-semibold">{gt("What you need to do")}</h3>
+                  <h3 className="font-semibold">{gt`What you need to do`}</h3>
                   <p className="whitespace-pre-wrap text-muted-foreground">{action}</p>
                 </div>
               )}
               {item.decision === undefined ? null : (
                 <div className="space-y-1">
-                  <h3 className="font-semibold">{gt("Decision")}</h3>
+                  <h3 className="font-semibold">{gt`Decision`}</h3>
                   <p className="whitespace-pre-wrap text-muted-foreground">{item.decision}</p>
                 </div>
               )}
               {suggestions.length > 0 ? (
                 <div className="space-y-1">
-                  <h3 className="font-semibold">{gt("Suggested actions")}</h3>
+                  <h3 className="font-semibold">{gt`Suggested actions`}</h3>
                   <ul className="list-disc space-y-1 pl-5 text-muted-foreground marker:text-primary">
                     {suggestions.map((suggestion) => (
                       <li key={suggestion}>{suggestion}</li>
@@ -118,7 +118,7 @@ export function InboxDetailsDialog(props: {
                   </ul>
                 </div>
               ) : null}
-              {notice ? <p role="status">{gt("Couldn’t open the message in Mail.")}</p> : null}
+              {notice ? <p role="status">{gt`Couldn’t open the message in Mail.`}</p> : null}
             </div>
           </DialogPanel>
         ) : null}
@@ -131,7 +131,7 @@ export function InboxDetailsDialog(props: {
                   variant={canManage ? "secondary" : "default"}
                   onClick={props.onOpenThread}
                 >
-                  {gt("Open thread")}
+                  {gt`Open thread`}
                   <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
                 </Button>
               ) : null}
@@ -145,7 +145,7 @@ export function InboxDetailsDialog(props: {
                   }}
                 >
                   <MailIcon aria-hidden="true" />
-                  {gt("Open in Mail")}
+                  {gt`Open in Mail`}
                 </Button>
               ) : null}
               {url === null ? null : (
@@ -154,7 +154,7 @@ export function InboxDetailsDialog(props: {
                   variant="ghost"
                   render={<a href={url} target="_blank" rel="noreferrer" />}
                 >
-                  {gt("Open source")}
+                  {gt`Open source`}
                   <ArrowUpRightIcon aria-hidden="true" />
                 </Button>
               )}
@@ -169,7 +169,7 @@ export function InboxDetailsDialog(props: {
                     else setStarting(false);
                   }}
                 >
-                  {gt("Start a thread")}
+                  {gt`Start a thread`}
                 </Button>
               )}
               {canManage ? (
@@ -179,7 +179,7 @@ export function InboxDetailsDialog(props: {
                     variant="ghost-muted"
                     onClick={() => props.onState("dismissed")}
                   >
-                    {gt("Dismiss")}
+                    {gt`Dismiss`}
                   </Button>
                   {item.state === "later" ? (
                     <Button
@@ -187,7 +187,7 @@ export function InboxDetailsDialog(props: {
                       variant="ghost"
                       onClick={() => props.onState("open")}
                     >
-                      {gt("Move to Inbox")}
+                      {gt`Move to Inbox`}
                     </Button>
                   ) : (
                     <Button
@@ -195,12 +195,12 @@ export function InboxDetailsDialog(props: {
                       variant="ghost"
                       onClick={() => props.onState("later")}
                     >
-                      {gt("Later")}
+                      {gt`Later`}
                     </Button>
                   )}
                   <Button size="multiline" onClick={() => props.onState("done")}>
                     <CheckIcon aria-hidden="true" />
-                    {gt("Done")}
+                    {gt`Done`}
                   </Button>
                 </>
               ) : null}
@@ -228,8 +228,8 @@ export function InboxCreateDialog(props: {
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{gt("Add to Inbox")}</DialogTitle>
-          <DialogDescription>{gt("Save a to-do without starting a chat.")}</DialogDescription>
+          <DialogTitle>{gt`Add to Inbox`}</DialogTitle>
+          <DialogDescription>{gt`Save a to-do without starting a chat.`}</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3 text-sm"
@@ -265,40 +265,40 @@ export function InboxCreateDialog(props: {
           }}
         >
           <label className="block">
-            {gt("Title")}
+            {gt`Title`}
             <Input name="title" required maxLength={100} />
           </label>
           <label className="block">
-            {gt("Summary")}
+            {gt`Summary`}
             <Textarea name="summary" rows={2} />
           </label>
           <label className="block">
-            {gt("What you need to do")}
+            {gt`What you need to do`}
             <Input name="action" />
           </label>
           <label className="block">
-            {gt("Decision")}
+            {gt`Decision`}
             <Input name="decision" />
           </label>
           <label className="block">
-            {gt("Suggested actions, one per line")}
+            {gt`Suggested actions, one per line`}
             <Textarea name="suggestions" rows={2} />
           </label>
           <label className="block">
-            {gt("Source link")}
+            {gt`Source link`}
             <Input name="url" type="url" placeholder="https://" />
           </label>
           {error ? (
             <p role="alert">
-              {gt("Couldn’t save the item. Check the title and HTTPS link, then try again.")}
+              {gt`Couldn’t save the item. Check the title and HTTPS link, then try again.`}
             </p>
           ) : null}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={saving} onClick={props.onClose}>
-              {gt("Cancel")}
+              {gt`Cancel`}
             </Button>
             <Button type="submit" disabled={saving}>
-              {gt("Save")}
+              {gt`Save`}
             </Button>
           </DialogFooter>
         </form>

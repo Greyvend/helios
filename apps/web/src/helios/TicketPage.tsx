@@ -4,7 +4,7 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { linearIssueUrl } from "@t3tools/contracts";
 import { sanitizeLinkedPrompt } from "@t3tools/shared/promptLinks";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
 import { placeLinkedPrompt } from "~/components/promptLinks/linkedPrompt";
@@ -78,13 +78,16 @@ export function TicketPage(props: { readonly ticketKey: string; readonly showAll
     if (others > 0) {
       toastManager.add({
         type: "info",
-        title: gt("Opened the newest thread for {key}", { key }),
-        description: gt(
-          "{count, plural, one {# other thread works on it.} other {# other threads work on it.}}",
+        title: gt`Opened the newest thread for ${{ key }}`,
+        description: gt`${plural(
           { count: others },
-        ),
+          {
+            one: part`${{ count: others }} other thread works on it.`,
+            other: part`${{ count: others }} other threads work on it.`,
+          },
+        )}`,
         actionProps: {
-          children: gt("Show all"),
+          children: gt`Show all`,
           onClick: () =>
             void navigate({ to: "/ticket/$key", params: { key }, search: { all: true } }),
         },
@@ -129,18 +132,16 @@ export function TicketPage(props: { readonly ticketKey: string; readonly showAll
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-4 py-5">
           {!ready || (opening && !props.showAll) || (!props.showAll && newest !== undefined) ? (
             <p className="px-1 text-muted-foreground text-sm">
-              {gt("Looking for the threads working on {key}…", { key })}
+              {gt`Looking for the threads working on ${{ key }}…`}
             </p>
           ) : matches.length === 0 ? (
             <>
-              <Notice>{gt("No thread works on {key} yet.", { key })}</Notice>
+              <Notice>{gt`No thread works on ${{ key }} yet.`}</Notice>
               <div>
-                <Button onClick={startThread}>{gt("Start a thread for this ticket")}</Button>
+                <Button onClick={startThread}>{gt`Start a thread for this ticket`}</Button>
               </div>
               <p className="px-1 text-muted-foreground text-xs">
-                {gt(
-                  "Home gets a brief to send: read the ticket and its comments, then propose the next step, posting nothing without your words.",
-                )}
+                {gt`Home gets a brief to send: read the ticket and its comments, then propose the next step, posting nothing without your words.`}
               </p>
             </>
           ) : (
@@ -159,7 +160,7 @@ export function TicketPage(props: { readonly ticketKey: string; readonly showAll
                   </div>
                   {ticketThreadState(thread) === "active" ? null : (
                     <span className="shrink-0 text-muted-foreground text-xs">
-                      {ticketThreadState(thread) === "archived" ? gt("Archived") : gt("Settled")}
+                      {ticketThreadState(thread) === "archived" ? gt`Archived` : gt`Settled`}
                     </span>
                   )}
                 </div>

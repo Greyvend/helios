@@ -1,5 +1,5 @@
 import { CheckCheckIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -51,13 +51,17 @@ export function useSettledPaletteItems(
       messageItems: messageItems.filter(isSettledItem).map(mark),
       open,
       toggle: () => setOpen((value) => !value),
-      label: gt("Settled"),
+      label: gt`Settled`,
       toggleTitle: (count: number) =>
         open
-          ? gt("Hide settled threads")
-          : gt("Show {count, plural, one {# settled thread} other {# settled threads}}", {
-              count,
-            }),
+          ? gt`Hide settled threads`
+          : gt`${plural(
+              { count },
+              {
+                one: part`Show ${{ count }} settled thread`,
+                other: part`Show ${{ count }} settled threads`,
+              },
+            )}`,
     } satisfies SettledPaletteItems,
   };
 }

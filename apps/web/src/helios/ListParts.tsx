@@ -148,11 +148,7 @@ const RISK_STYLE: Record<HeliosRisk, string> = {
 export function RiskBadge({ risk }: { readonly risk: HeliosRisk }) {
   const gt = useGT();
   const label =
-    risk === "low"
-      ? gt("Safe to go")
-      : risk === "medium"
-        ? gt("Skim first")
-        : gt("Review carefully");
+    risk === "low" ? gt`Safe to go` : risk === "medium" ? gt`Skim first` : gt`Review carefully`;
   return (
     <span
       className={cn(
@@ -189,10 +185,10 @@ export function GoButton(props: {
     <SharedTooltipTrigger
       label={
         armed
-          ? gt("Risky: click again to go ahead")
+          ? gt`Risky: click again to go ahead`
           : props.risk === "high"
-            ? gt("Go: do the suggested step. Risky, so it asks twice")
-            : gt("Go: do the suggested step")
+            ? gt`Go: do the suggested step. Risky, so it asks twice`
+            : gt`Go: do the suggested step`
       }
       render={
         <Button
@@ -204,7 +200,7 @@ export function GoButton(props: {
         />
       }
     >
-      {armed ? gt("Confirm Go") : gt("Go", { $context: "button: do the suggested step" })}
+      {armed ? gt`Confirm Go` : gt({ context: "button: do the suggested step" })`Go`}
     </SharedTooltipTrigger>
   );
 }
@@ -247,13 +243,13 @@ export function ReplyBox(props: {
         autoFocus
         value={text}
         disabled={sending}
-        placeholder={props.placeholder ?? gt("Reply, or tell it what to do")}
+        placeholder={props.placeholder ?? gt`Reply, or tell it what to do`}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
       />
       <Button size="sm" disabled={blocked} onClick={() => void send()}>
         <CornerDownLeftIcon />
-        {gt("Send")}
+        {gt`Send`}
       </Button>
     </div>
   );

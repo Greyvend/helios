@@ -94,12 +94,12 @@ export function useInboxActions() {
   const answerItem = async (item: HeliosInboxItem, answer: InboxAnswer) => {
     setNotice(null);
     if (orchestrator === null || environmentId === null) {
-      setNotice(gt("Start the orchestrator first: it carries inbox replies to where they belong."));
+      setNotice(gt`Start the orchestrator first: it carries inbox replies to where they belong.`);
       return false;
     }
     const sent = await sendTo(orchestrator, inboxReply(item, answer));
     if (sent._tag !== "Success") {
-      setNotice(gt("Couldn't reach the orchestrator. Try again."));
+      setNotice(gt`Couldn't reach the orchestrator. Try again.`);
       return false;
     }
     if (!("thread" in answer))
@@ -127,7 +127,7 @@ export function useInboxActions() {
             },
           })
         : await sendTo(thread, "go" in answer ? GO_TEXT : answer.text);
-    if (result._tag !== "Success") setNotice(gt("Couldn't reach that thread. Try again."));
+    if (result._tag !== "Success") setNotice(gt`Couldn't reach that thread. Try again.`);
     return result._tag === "Success";
   };
 
@@ -140,7 +140,7 @@ export function useInboxActions() {
     const threadId =
       opened === null ? item.threadId : opened._tag === "Success" ? opened.value.threadId : null;
     if (threadId === null) {
-      setNotice(gt("Couldn't open that thread. Try again."));
+      setNotice(gt`Couldn't open that thread. Try again.`);
       return;
     }
     void navigate({
@@ -155,7 +155,7 @@ export function useInboxActions() {
     if (item.url === null) return;
     void readLocalApi()
       ?.shell.openExternal(item.url)
-      .catch(() => setNotice(gt("Couldn't open that link. Try again.")));
+      .catch(() => setNotice(gt`Couldn't open that link. Try again.`));
   };
 
   return {

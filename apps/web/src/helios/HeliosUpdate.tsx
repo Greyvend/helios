@@ -21,9 +21,9 @@ export function HeliosUpdateButton(props: {
   const apply = useAtomCommand(heliosAppUpdateApply, { label: "helios app update" });
   const { environmentId, update } = props;
   const restart = () => void apply({ environmentId, input: { commit: update.commit } });
-  const title = gt("Helios rebuilt");
+  const title = gt`Helios rebuilt`;
   const description = `${update.subject} (${update.commit.slice(0, 7)})`;
-  const restartLabel = gt("Restart", { $context: "button: restart the app to apply an update" });
+  const restartLabel = gt({ context: "button: restart the app to apply an update" })`Restart`;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the toast manager lives outside React; show it once per staged build.
   useEffect(() => {
@@ -50,8 +50,8 @@ export function HeliosUpdateButton(props: {
     <Button
       variant="ghost"
       size="icon-xs"
-      aria-label={gt("Restart to update")}
-      title={`${gt("Restart to update")}: ${description}`}
+      aria-label={gt`Restart to update`}
+      title={`${gt`Restart to update`}: ${description}`}
       onClick={restart}
     >
       <RefreshCwIcon className="text-success-foreground" />

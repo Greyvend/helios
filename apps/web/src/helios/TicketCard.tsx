@@ -92,7 +92,7 @@ function TicketCardBody({
   const gt = useGT();
   const navigate = useNavigate();
   if (answer === null) {
-    return <p className="text-muted-foreground text-xs">{gt("Loading {id}…", { id })}</p>;
+    return <p className="text-muted-foreground text-xs">{gt`Loading ${{ id }}…`}</p>;
   }
   switch (answer.status) {
     case "found":
@@ -100,9 +100,9 @@ function TicketCardBody({
     case "not-connected":
       return (
         <div className="flex flex-col items-start gap-2">
-          <p className="text-sm">{gt("Connect Linear to see this ticket")}</p>
+          <p className="text-sm">{gt`Connect Linear to see this ticket`}</p>
           <p className="text-muted-foreground text-xs">
-            {gt("Add a Linear API key under Issue trackers. Helios only reads tickets with it.")}
+            {gt`Add a Linear API key under Issue trackers. Helios only reads tickets with it.`}
           </p>
           <Button
             size="xs"
@@ -111,23 +111,23 @@ function TicketCardBody({
               void navigate({ to: "/settings/source-control", hash: "issue-trackers" })
             }
           >
-            {gt("Open Issue trackers")}
+            {gt`Open Issue trackers`}
           </Button>
         </div>
       );
     case "not-found":
       return (
         <div className="flex flex-col gap-1">
-          <p className="text-sm">{gt("Couldn't load this ticket")}</p>
+          <p className="text-sm">{gt`Couldn't load this ticket`}</p>
           <p className="text-muted-foreground text-xs">
-            {gt("Linear has no {id}, or the saved key can't see it.", { id })}
+            {gt`Linear has no ${{ id }}, or the saved key can't see it.`}
           </p>
         </div>
       );
     case "failed":
       return (
         <div className="flex flex-col gap-1">
-          <p className="text-sm">{gt("Couldn't load this ticket")}</p>
+          <p className="text-sm">{gt`Couldn't load this ticket`}</p>
           <p className="text-muted-foreground text-xs">{answer.reason}</p>
         </div>
       );
@@ -164,7 +164,7 @@ function TicketDetails({ ticket }: { readonly ticket: HeliosTicket }) {
       <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
         <span className="inline-flex min-w-0 items-center gap-1">
           <UserIcon aria-hidden className="size-3 shrink-0" />
-          <span className="truncate">{ticket.assignee ?? gt("Unassigned")}</span>
+          <span className="truncate">{ticket.assignee ?? gt`Unassigned`}</span>
         </span>
         <span aria-hidden>·</span>
         <span className="shrink-0">
@@ -177,7 +177,7 @@ function TicketDetails({ ticket }: { readonly ticket: HeliosTicket }) {
             <span aria-hidden>·</span>
             <span className="inline-flex shrink-0 items-center gap-1">
               <CalendarIcon aria-hidden className="size-3" />
-              {gt("due {date}", { date: formatDue(ticket.dueDate) })}
+              {gt`due ${{ date: formatDue(ticket.dueDate) }}`}
             </span>
           </>
         )}

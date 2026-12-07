@@ -57,7 +57,7 @@ export function ThreadDetailsTickets({ threadRef }: { readonly threadRef: Scoped
   if (tickets.length === 0) return null;
   return (
     <div className="flex min-w-0 items-baseline gap-2 px-3 pt-2 text-muted-foreground text-xs">
-      <span className="shrink-0">{tickets.length === 1 ? gt("Ticket") : gt("Tickets")}</span>
+      <span className="shrink-0">{tickets.length === 1 ? gt`Ticket` : gt`Tickets`}</span>
       <TicketLinks tickets={tickets} all />
     </div>
   );

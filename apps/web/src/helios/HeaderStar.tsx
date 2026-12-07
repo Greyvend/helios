@@ -27,11 +27,11 @@ export function HeaderStar({ threadRef }: { readonly threadRef: ScopedThreadRef 
     <>
       {isArchived(thread) ? (
         <SharedTooltipTrigger
-          label={gt("Archived: click to unarchive")}
+          label={gt`Archived: click to unarchive`}
           render={
             <button
               type="button"
-              aria-label={gt("Unarchive")}
+              aria-label={gt`Unarchive`}
               onClick={() => void actions.unarchiveThread(threadRef)}
               className={headerIconClass}
             />
@@ -41,11 +41,11 @@ export function HeaderStar({ threadRef }: { readonly threadRef: ScopedThreadRef 
         </SharedTooltipTrigger>
       ) : null}
       <SharedTooltipTrigger
-        label={starred ? gt("Unstar") : gt("Star: keep it under Starred")}
+        label={starred ? gt`Unstar` : gt`Star: keep it under Starred`}
         render={
           <button
             type="button"
-            aria-label={starred ? gt("Unstar") : gt("Star")}
+            aria-label={starred ? gt`Unstar` : gt`Star`}
             aria-pressed={starred}
             onClick={() => void (starred ? unpinThread(threadRef) : pinThread(threadRef))}
             className={headerIconClass}

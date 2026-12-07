@@ -108,15 +108,15 @@ function RepositoryFilterMenu(props: {
   const chosen = new Set(props.chosen);
   const label =
     props.chosen.length === 0
-      ? gt("All repositories")
+      ? gt`All repositories`
       : props.chosen.length === 1
         ? props.chosen[0]!.split("/").at(-1)!
-        : gt("{count} repositories", { count: props.chosen.length });
+        : gt`${{ count: props.chosen.length }} repositories`;
   return (
     <Menu onOpenChange={(open) => (open ? undefined : setQuery(""))}>
       <MenuTrigger
         render={<Button variant="outline" />}
-        aria-label={gt("Filter by repository: {value}", { value: label })}
+        aria-label={gt`Filter by repository: ${{ value: label }}`}
         className="min-w-0"
       >
         <FolderGit2Icon aria-hidden className="size-4" />
@@ -128,19 +128,19 @@ function RepositoryFilterMenu(props: {
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
-            placeholder={gt("Search repositories")}
-            aria-label={gt("Search repositories")}
+            placeholder={gt`Search repositories`}
+            aria-label={gt`Search repositories`}
           />
         ) : null}
         <MenuCheckboxItem
           checked={chosen.size === 0}
           onCheckedChange={() => setRepositoryFilter([])}
         >
-          {gt("All repositories")}
+          {gt`All repositories`}
         </MenuCheckboxItem>
         <MenuSeparator />
         {visible.length === 0 ? (
-          <MenuItem disabled>{gt("No matching repositories.")}</MenuItem>
+          <MenuItem disabled>{gt`No matching repositories.`}</MenuItem>
         ) : null}
         {visible.map((repository) => (
           <MenuCheckboxItem
@@ -174,19 +174,17 @@ function RepositoryFilterEmpty({ count }: { readonly count: number }) {
       <EmptyHeader>
         <EmptyTitle>
           {count === 1
-            ? gt("No pull requests in this repository")
-            : gt("No pull requests in these repositories")}
+            ? gt`No pull requests in this repository`
+            : gt`No pull requests in these repositories`}
         </EmptyTitle>
         <EmptyDescription>
-          {gt(
-            "The other filters still apply. Clear the repository filter to see every repository.",
-          )}
+          {gt`The other filters still apply. Clear the repository filter to see every repository.`}
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
         <Button size="sm" variant="outline" onClick={() => setRepositoryFilter([])}>
           <XIcon className="size-3.5" />
-          {gt("Clear repository filter")}
+          {gt`Clear repository filter`}
         </Button>
       </EmptyContent>
     </Empty>

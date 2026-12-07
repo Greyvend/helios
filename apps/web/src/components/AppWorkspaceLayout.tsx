@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { useLocation, useRouter, type AnyRouter } from "@tanstack/react-router";
+import { useMatches, useRouter, type AnyRouter } from "@tanstack/react-router";
 
 import { moveWorkspaceFocus } from "../lib/workspaceFocus";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
@@ -91,7 +91,7 @@ function readRoutePanelsOpen(router: AnyRouter) {
   };
 }
 
-export function registerNavigationHistoryCommands(router: AnyRouter): () => void {
+function registerNavigationHistoryCommands(router: AnyRouter): () => void {
   return registerCommands(
     {
       "navigation.back": (event) => {
@@ -248,9 +248,10 @@ function registerAppShellCommands(router: AnyRouter): () => void {
 
 export function AppWorkspaceLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const panelAnimationsSuppressed = usePanelNavigationSuppression(pathname);
   const { active, durationMs } = usePanelAnimationSettings();
+  // The rendered route, not the location: the location moves one commit before its route renders.
+  const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
+  const panelAnimationsSuppressed = usePanelNavigationSuppression(renderedPathname, active);
   const isWindowFullscreen = useSyncExternalStore(
     subscribeToWindowFullscreen,
     readWindowFullscreen,

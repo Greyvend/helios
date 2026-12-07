@@ -28,13 +28,13 @@ export function ArchivedBar(props: { readonly thread: EnvironmentThreadShell }) 
               .finally(() => setBusy(false));
           }}
         >
-          {gt("Unarchive")}
+          {gt`Unarchive`}
         </Button>
       }
     >
       <ReadOnlyComposerLead>
         <ArchiveIcon className="size-4 shrink-0 text-muted-foreground" />
-        <span className="truncate">{gt("This thread is archived.")}</span>
+        <span className="truncate">{gt`This thread is archived.`}</span>
       </ReadOnlyComposerLead>
     </ReadOnlyComposerBar>
   );

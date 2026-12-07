@@ -119,7 +119,7 @@ export function HeliosNav(props: {
       </div>
       <nav
         {...workspaceAreaProps("navigation", 0.5)}
-        aria-label={gt("Workspace navigation")}
+        aria-label={gt`Workspace navigation`}
         data-drag-region-clipped-no-drag=""
         className="col-span-2 row-start-2 flex min-w-0 items-center gap-0.5 overflow-x-auto pr-safe pl-safe max-sm:justify-between @min-[880px]:col-span-1 @min-[880px]:col-start-2 @min-[880px]:row-start-1"
       >
@@ -131,7 +131,7 @@ export function HeliosNav(props: {
               ? "text-warning-foreground"
               : "text-warning-foreground/80"
           }
-          label={gt("Home")}
+          label={gt`Home`}
           to={
             orchestrator === null ? (
               <Link to="/orchestrator" onClick={props.onNavigate} />
@@ -151,7 +151,7 @@ export function HeliosNav(props: {
           active={pathname === "/inbox"}
           icon={<InboxIcon />}
           iconClass="text-info-foreground"
-          label={gt("Inbox")}
+          label={gt`Inbox`}
           to={<Link to="/inbox" onClick={props.onNavigate} />}
           trailing={<Count value={openItems} />}
         />
@@ -159,7 +159,7 @@ export function HeliosNav(props: {
           active={pathname === "/threads"}
           icon={<ListTodoIcon />}
           iconClass="text-primary"
-          label={gt("Threads")}
+          label={gt`Threads`}
           to={<Link to="/threads" onClick={props.onNavigate} />}
           trailing={<Count value={waiting.length} />}
         />
@@ -167,15 +167,15 @@ export function HeliosNav(props: {
           active={pathname === "/schedules"}
           icon={<CalendarClockIcon />}
           iconClass="text-success-foreground"
-          label={gt("Schedules")}
+          label={gt`Schedules`}
           to={<Link to="/schedules" onClick={props.onNavigate} />}
         />
         <NavLink
           active={pathname === "/pull-requests"}
           icon={<PullRequestGlyph.pullRequest />}
           iconClass="text-info-foreground/75"
-          label={gt("Pull requests")}
-          shortLabel={gt("PRs", { $context: "navigation tab, pull requests" })}
+          label={gt`Pull requests`}
+          shortLabel={gt({ context: "navigation tab, pull requests" })`PRs`}
           to={
             <Link
               to="/pull-requests"
@@ -193,12 +193,12 @@ export function HeliosNav(props: {
         <Button
           variant="ghost"
           size="xs"
-          aria-label={gt("Jump to")}
-          title={shortcut ? gt("Jump to ({shortcut})", { shortcut }) : gt("Jump to")}
+          aria-label={gt`Jump to`}
+          title={shortcut ? gt`Jump to (${{ shortcut }})` : gt`Jump to`}
           onClick={() => openCommandPalette()}
         >
           <SearchIcon />
-          <span className="hidden min-[460px]:inline">{gt("Jump to")}</span>
+          <span className="hidden min-[460px]:inline">{gt`Jump to`}</span>
           {shortcut ? (
             <span className="hidden lg:inline-flex">
               <Kbd>{shortcut}</Kbd>
@@ -209,8 +209,8 @@ export function HeliosNav(props: {
           variant="ghost"
           size="icon-xs"
           render={<Link to="/settings" />}
-          aria-label={gt("Settings")}
-          title={gt("Settings")}
+          aria-label={gt`Settings`}
+          title={gt`Settings`}
         >
           <SettingsIcon />
         </Button>

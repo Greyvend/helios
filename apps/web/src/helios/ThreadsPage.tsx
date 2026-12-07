@@ -174,15 +174,15 @@ export function ThreadsPage() {
     .filter((thread) => thread.pinnedAt === null && !needsUser(thread))
     .toSorted(newestFirst);
 
-  const statusOrder = [gt("Working"), gt("Idle")] as const;
+  const statusOrder = [gt`Working`, gt`Idle`] as const;
   const statusGroup = (thread: EnvironmentThreadShell) =>
     isWorking(thread) ? statusOrder[0] : statusOrder[1];
   const statusRank = (title: string) => (statusOrder as ReadonlyArray<string>).indexOf(title);
   const keyOf = (thread: EnvironmentThreadShell) =>
     groupBy === "project"
-      ? (projectTitle.get(thread.projectId) ?? gt("No project"))
+      ? (projectTitle.get(thread.projectId) ?? gt`No project`)
       : groupBy === "group"
-        ? (threadGroup(thread) ?? gt("Ungrouped"))
+        ? (threadGroup(thread) ?? gt`Ungrouped`)
         : statusGroup(thread);
   const groups = new Map<string, EnvironmentThreadShell[]>(
     groupBy === "status" && needle !== "" ? statusOrder.map((title) => [title, []]) : [],
@@ -238,7 +238,7 @@ export function ThreadsPage() {
   const rename = (thread: EnvironmentThreadShell, title: string) => {
     const trimmed = title.trim();
     if (trimmed.length === 0) {
-      toastManager.add({ type: "warning", title: gt("Thread title cannot be empty") });
+      toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
       return;
     }
     if (trimmed === thread.title) return;
@@ -250,8 +250,8 @@ export function ThreadsPage() {
         const error = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: gt("Failed to rename thread"),
-          description: error instanceof Error ? error.message : gt("An error occurred."),
+          title: gt`Failed to rename thread`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         });
       }
     });
@@ -285,19 +285,19 @@ export function ThreadsPage() {
   return (
     <SidebarInset {...workspaceAreaProps("threads", 1)} className="h-dvh min-h-0 overflow-hidden">
       <WorkspacePageHeader electron={isElectron} className="border-b">
-        <h1 className="truncate font-medium text-sm">{gt("Threads")}</h1>
+        <h1 className="truncate font-medium text-sm">{gt`Threads`}</h1>
         <span className="text-muted-foreground text-xs tabular-nums">{work.length}</span>
         <div className="ml-2 w-64 max-w-[40vw]">
           <Input
             size="sm"
             value={query}
-            placeholder={gt("Search threads")}
+            placeholder={gt`Search threads`}
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
           <ToggleGroup
-            aria-label={gt("Group threads by")}
+            aria-label={gt`Group threads by`}
             variant="segmented"
             value={[groupBy]}
             onValueChange={(next) => {
@@ -306,9 +306,9 @@ export function ThreadsPage() {
                 changeGroupBy(value);
             }}
           >
-            <Toggle value="status">{gt("Status")}</Toggle>
-            <Toggle value="project">{gt("Project")}</Toggle>
-            <Toggle value="group">{gt("Group", { $context: "custom thread group" })}</Toggle>
+            <Toggle value="status">{gt`Status`}</Toggle>
+            <Toggle value="project">{gt`Project`}</Toggle>
+            <Toggle value="group">{gt({ context: "custom thread group" })`Group`}</Toggle>
           </ToggleGroup>
         </div>
       </WorkspacePageHeader>
@@ -324,13 +324,13 @@ export function ThreadsPage() {
             onCheckIn={checkIn}
             row={row}
           />
-          <Section title={gt("Starred")} count={starred.length}>
+          <Section title={gt`Starred`} count={starred.length}>
             {starred.map(row)}
           </Section>
           <Section
-            title={gt("Waiting on you")}
+            title={gt`Waiting on you`}
             count={waitingThreads.length}
-            {...(needle === "" ? {} : { empty: gt("No matches.") })}
+            {...(needle === "" ? {} : { empty: gt`No matches.` })}
           >
             {waitingThreads.map(row)}
           </Section>
@@ -339,7 +339,7 @@ export function ThreadsPage() {
               key={title}
               title={title}
               count={members.length}
-              {...(needle === "" ? {} : { empty: gt("No matches.") })}
+              {...(needle === "" ? {} : { empty: gt`No matches.` })}
             >
               {members.map(row)}
             </Section>
@@ -353,7 +353,7 @@ export function ThreadsPage() {
           </SettledSection>
           {needle === "" && visible.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground text-sm">
-              {gt("No background threads.")}
+              {gt`No background threads.`}
             </p>
           ) : null}
         </div>
@@ -387,11 +387,9 @@ function TodayPanel(props: {
   return (
     <section className="flex flex-col gap-1">
       <h2 className="flex items-center gap-2 px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        {gt("Today")}
+        {gt`Today`}
         {props.today === null ? null : (
-          <span className="tabular-nums">
-            {gt("{done} of {total} done", { done, total: counted })}
-          </span>
+          <span className="tabular-nums">{gt`${{ done }} of ${{ total: counted }} done`}</span>
         )}
         <Button
           size="xs"
@@ -401,14 +399,14 @@ function TodayPanel(props: {
           onClick={() => setAsking((value) => !value)}
         >
           <SunIcon />
-          {gt("Check in")}
+          {gt`Check in`}
         </Button>
       </h2>
       {asking ? (
         <div className="rounded-lg border px-3 pt-1 pb-3">
           <ReplyBox
             allowEmpty
-            placeholder={gt("What must happen today? Optional: Enter sends")}
+            placeholder={gt`What must happen today? Optional: Enter sends`}
             onSend={props.onCheckIn}
             onClose={() => setAsking(false)}
           />
@@ -417,14 +415,8 @@ function TodayPanel(props: {
       {props.today === null ? (
         <div className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
           {props.last === null
-            ? gt(
-                "No priorities yet. Check in with the orchestrator: it gathers what changed and proposes today's list.",
-              )
-            : gt("No check-in yet today. Last one {date}: {done} of {total} done.", {
-                date: props.last.date,
-                done: lastDone,
-                total: props.last.items.length,
-              })}
+            ? gt`No priorities yet. Check in with the orchestrator: it gathers what changed and proposes today's list.`
+            : gt`No check-in yet today. Last one ${{ date: props.last.date }}: ${{ done: lastDone }} of ${{ total: props.last.items.length }} done.`}
         </div>
       ) : (
         <div className="flex flex-col divide-y divide-border rounded-lg border">
@@ -439,9 +431,7 @@ function TodayPanel(props: {
             />
           ))}
           {items.length === 0 ? (
-            <p className="px-4 py-3 text-muted-foreground text-sm">
-              {gt("Nothing set for today.")}
-            </p>
+            <p className="px-4 py-3 text-muted-foreground text-sm">{gt`Nothing set for today.`}</p>
           ) : null}
         </div>
       )}
@@ -564,12 +554,10 @@ function ThreadRow(props: {
           {pill === null ? null : <span className={pill.colorClass}>{m(pill.label)}</span>}
           {props.resumedAt === null ? null : (
             <SharedTooltipTrigger
-              label={gt("Helios resumed this thread after a restart, {time}", {
-                time: timeAgo(props.resumedAt),
-              })}
+              label={gt`Helios resumed this thread after a restart, ${{ time: timeAgo(props.resumedAt) }}`}
               render={<span className="shrink-0 cursor-default rounded bg-muted px-1" />}
             >
-              {gt("Resumed")}
+              {gt`Resumed`}
             </SharedTooltipTrigger>
           )}
           <span className="truncate">
@@ -597,47 +585,47 @@ function ThreadRow(props: {
           <GoButton risk={risk} onGo={() => props.onAnswer({ go: true })} />
         )}
         <IconAction
-          label={gt("Reply")}
-          tooltip={gt("Reply: send this thread a message")}
+          label={gt`Reply`}
+          tooltip={gt`Reply: send this thread a message`}
           onClick={() => setReplying((value) => !value)}
         >
           <MessageSquareReplyIcon />
         </IconAction>
         <IconAction
-          label={starred ? gt("Unstar") : gt("Star")}
-          tooltip={starred ? gt("Unstar") : gt("Star: keep it under Starred")}
+          label={starred ? gt`Unstar` : gt`Star`}
+          tooltip={starred ? gt`Unstar` : gt`Star: keep it under Starred`}
           onClick={props.onStar}
         >
           <StarIcon className={cn(starred && "fill-warning text-warning-foreground")} />
         </IconAction>
         <div className="flex gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
           <IconAction
-            label={gt("Open beside")}
-            tooltip={gt("Open beside: in a pane next to the current view (Cmd-click a row)")}
+            label={gt`Open beside`}
+            tooltip={gt`Open beside: in a pane next to the current view (Cmd-click a row)`}
             onClick={() => props.onOpen(true)}
           >
             <Columns2Icon />
           </IconAction>
           {isSettled(thread) ? (
             <IconAction
-              label={gt("Unsettle")}
-              tooltip={gt("Unsettle: back with the active threads")}
+              label={gt`Unsettle`}
+              tooltip={gt`Unsettle: back with the active threads`}
               onClick={props.onUnsettle}
             >
               <RotateCcwIcon />
             </IconAction>
           ) : (
             <IconAction
-              label={gt("Settle")}
-              tooltip={gt("Settle: not now; it folds into Settled")}
+              label={gt`Settle`}
+              tooltip={gt`Settle: not now; it folds into Settled`}
               onClick={props.onSettle}
             >
               <CheckCheckIcon />
             </IconAction>
           )}
           <IconAction
-            label={gt("Archive")}
-            tooltip={gt("Archive: put it away for good")}
+            label={gt`Archive`}
+            tooltip={gt`Archive: put it away for good`}
             destructive
             onClick={props.onArchive}
           >
@@ -668,7 +656,7 @@ function SettledSection(props: {
           onClick={props.onToggle}
           className="flex cursor-pointer items-center gap-2 rounded uppercase tracking-wide outline-none hover:text-foreground focus-visible:text-foreground"
         >
-          {gt("Settled")}
+          {gt`Settled`}
           <span className="tabular-nums">{props.count}</span>
           <Chevron className="-ms-1 size-3.5" />
         </button>

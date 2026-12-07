@@ -198,8 +198,10 @@ archived matches, organize unarchives) and `tools.ts` (search `archived` field),
 (list item `archived`), `McpToolAccess.testkit.ts` (`getShellSnapshot`), `toolkits/core.test.ts` (`archivedThreads` in a snapshot mock), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
 (`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` and `<StartThreadButton>` beside the title),
 `index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row),
-`ChatView.tsx` (`data-chat-composer-bottom-spacer`), `DesktopWindow.ts` (36px top bar) and
-`ThreadRelationshipsControl.browser.test.tsx` (panel below the error toast).
+`ChatView.tsx` (`data-chat-composer-bottom-spacer`), `DesktopWindow.ts` (36px top bar),
+`ThreadRelationshipsControl.browser.test.tsx` (panel below the error toast),
+`threadSidebarWidth.ts` (only the width Settings reads; the sidebar is gone) and
+`wireTransferBenchmark.integration.test.ts` (Helios service mocks).
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,
 `useThreadActions.ts`, `useThreadActionMenu.ts`, `useThreadLifecycle.tsx` and the settings files.

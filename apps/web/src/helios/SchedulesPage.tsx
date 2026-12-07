@@ -1,6 +1,6 @@
 import type { EnvironmentId, HeliosJobReport, ScheduledTask } from "@t3tools/contracts";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { part, plural, useGT } from "gt-react";
 import { MessageSquareIcon, PlayIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -30,20 +30,23 @@ function useDescribeSchedule() {
       case "interval": {
         const minutes = Math.round(schedule.everyMs / 60_000);
         return minutes % 60 === 0
-          ? gt("Every {count, plural, =1 {hour} other {{count} hours}}", { count: minutes / 60 })
-          : gt("Every {count} min", { count: minutes });
+          ? gt`${plural(
+              { count: minutes / 60 },
+              { "=1": "Every hour", other: part`Every ${{ count: minutes / 60 }} hours` },
+            )}`
+          : gt`Every ${{ count: minutes }} min`;
       }
       case "fixed_time": {
         const days =
           schedule.weekdays === undefined || schedule.weekdays.length === 7
-            ? gt("Daily")
+            ? gt`Daily`
             : schedule.weekdays.map((day) => WEEKDAYS[day]).join(", ");
-        return gt("{days} at {time}", { days, time: schedule.timeOfDay });
+        return gt`${{ days }} at ${{ time: schedule.timeOfDay }}`;
       }
       case "once":
-        return gt("Once, {when}", { when: new Date(schedule.runAt).toLocaleString() });
+        return gt`Once, ${{ when: new Date(schedule.runAt).toLocaleString() }}`;
       default:
-        return gt("On webhook");
+        return gt`On webhook`;
     }
   };
 }
@@ -89,17 +92,17 @@ export function SchedulesPage() {
   return (
     <SidebarInset {...workspaceAreaProps("schedules", 1)} className="h-dvh min-h-0 overflow-hidden">
       <WorkspacePageHeader electron={isElectron} className="border-b">
-        <h1 className="truncate font-medium text-sm">{gt("Schedules")}</h1>
+        <h1 className="truncate font-medium text-sm">{gt`Schedules`}</h1>
         <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
         <div className="ml-auto flex items-center gap-3 text-xs">
           <Link to="/workflows" className="text-muted-foreground hover:text-foreground">
-            {gt("Workflows")}
+            {gt`Workflows`}
           </Link>
           <Link
             to="/settings/scheduled-tasks"
             className="text-muted-foreground hover:text-foreground"
           >
-            {gt("Edit in settings")}
+            {gt`Edit in settings`}
           </Link>
         </div>
       </WorkspacePageHeader>
@@ -107,7 +110,7 @@ export function SchedulesPage() {
         <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 py-5">
           {list.length === 0 ? (
             <p className="py-16 text-center text-muted-foreground text-sm">
-              {gt("No scheduled tasks")}
+              {gt`No scheduled tasks`}
             </p>
           ) : null}
           {list.map((task) => (
@@ -179,37 +182,40 @@ function TaskRow(props: {
           <div className="text-muted-foreground text-xs">
             {props.schedule}
             {task.lastRunAt === null ? null : (
-              <> · {gt("last {when}", { when: timeAgo(task.lastRunAt) })}</>
+              <> · {gt`last ${{ when: timeAgo(task.lastRunAt) }}`}</>
             )}
             {task.enabled && task.nextRunAt !== null ? (
-              <> · {gt("next {when}", { when: timeAgo(task.nextRunAt) })}</>
+              <> · {gt`next ${{ when: timeAgo(task.nextRunAt) }}`}</>
             ) : null}
             {" · "}
-            {gt("{count, plural, =1 {1 run} other {{count} runs}}", { count: task.runCount })}
+            {gt`${plural(
+              { count: task.runCount },
+              { "=1": "1 run", other: part`${{ count: task.runCount }} runs` },
+            )}`}
           </div>
         </div>
         {thread === null || task.threadId === null ? null : (
           <IconAction
-            label={gt("Open its thread")}
-            tooltip={gt("Open the thread this job runs in")}
+            label={gt`Open its thread`}
+            tooltip={gt`Open the thread this job runs in`}
             onClick={() => task.threadId !== null && props.onOpenThread(task.threadId)}
           >
             <MessageSquareIcon />
           </IconAction>
         )}
         <IconAction
-          label={gt("Run now")}
-          tooltip={gt("Run now, outside its schedule")}
+          label={gt`Run now`}
+          tooltip={gt`Run now, outside its schedule`}
           disabled={props.running || thread?.runtime?.status === "running"}
           onClick={props.onRun}
         >
           <PlayIcon />
         </IconAction>
         <SharedTooltipTrigger
-          label={task.enabled ? gt("On: runs on its schedule") : gt("Off: does not run")}
+          label={task.enabled ? gt`On: runs on its schedule` : gt`Off: does not run`}
           render={
             <Switch
-              aria-label={gt("Enabled")}
+              aria-label={gt`Enabled`}
               checked={task.enabled}
               onCheckedChange={props.onToggle}
             />

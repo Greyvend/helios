@@ -77,11 +77,11 @@ export function ToastStackCorner({
       ref={clearAllRef}
       type="button"
       onClick={clearAll}
-      aria-label={gt("Clear all {count} notifications", { count: String(stack.length) })}
+      aria-label={gt`Clear all ${{ count: String(stack.length) }} notifications`}
       data-slot="toast-clear-all"
       className="absolute -top-1.5 -right-1.5 z-20 inline-flex h-6 cursor-pointer items-center rounded-full border border-border/60 bg-popover/92 px-2.5 text-xs font-medium text-muted-foreground shadow-sm outline-none backdrop-blur-sm transition-colors hover:bg-popover hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
     >
-      {gt("Clear all", { $context: "button: dismiss every notification toast" })}
+      {gt({ context: "button: dismiss every notification toast" })`Clear all`}
     </button>
   );
 }
@@ -92,7 +92,7 @@ export function ToastStackCount({ stack }: { readonly stack: ReadonlyArray<Stack
   if (stack === null) return null;
   return (
     <p className="-mt-1.5 px-3.5 pb-2.5 text-xs text-muted-foreground">
-      {gt("{count} notifications", { count: String(stack.length) })}
+      {gt`${{ count: String(stack.length) }} notifications`}
     </p>
   );
 }

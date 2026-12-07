@@ -51,8 +51,7 @@ export function ActivityCenter() {
   const entries = useSyncExternalStore(activityStore.subscribe, activityStore.snapshot);
   const [open, setOpen] = useState(false);
   const unread = entries.filter((entry) => !entry.read).length;
-  const label =
-    unread === 0 ? gt("Activity") : gt("Activity: {count} unread", { count: String(unread) });
+  const label = unread === 0 ? gt`Activity` : gt`Activity: ${{ count: String(unread) }} unread`;
 
   const openEntry = (entry: Activity) => {
     markActivityRead(entry.id);
@@ -86,21 +85,21 @@ export function ActivityCenter() {
           />
         ) : null}
       </SharedTooltipTrigger>
-      <PopoverPopup side="bottom" align="end" width="lg" padding="none" aria-label={gt("Activity")}>
+      <PopoverPopup side="bottom" align="end" width="lg" padding="none" aria-label={gt`Activity`}>
         <div className="flex items-center justify-between border-b px-3 py-2">
-          <span className="text-sm font-medium">{gt("Activity")}</span>
+          <span className="text-sm font-medium">{gt`Activity`}</span>
           <Button
             size="xs"
             variant="ghost"
             disabled={entries.length === 0}
             onClick={() => clearActivity()}
           >
-            {gt("Clear")}
+            {gt`Clear`}
           </Button>
         </div>
         {entries.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-            {gt("Nothing yet. Thread notifications land here, and stay after their toast closes.")}
+            {gt`Nothing yet. Thread notifications land here, and stay after their toast closes.`}
           </p>
         ) : (
           <ul className="max-h-[min(60vh,28rem)] overflow-y-auto py-1">

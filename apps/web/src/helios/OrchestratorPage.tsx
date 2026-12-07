@@ -87,7 +87,7 @@ export function OrchestratorPage() {
       input: {
         threadId,
         projectId,
-        title: gt("Orchestrator"),
+        title: gt`Orchestrator`,
         modelSelection,
         runtimeMode: "full-access",
         interactionMode: "default",
@@ -139,22 +139,20 @@ export function OrchestratorPage() {
       className="h-dvh min-h-0 overflow-hidden"
     >
       <WorkspacePageHeader electron={isElectron} className="border-b">
-        <h1 className="truncate font-medium text-sm">{gt("Orchestrator")}</h1>
+        <h1 className="truncate font-medium text-sm">{gt`Orchestrator`}</h1>
       </WorkspacePageHeader>
       <div className="flex flex-1 items-center justify-center p-6">
         <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border bg-card p-6">
           <SunIcon className="size-8 text-info-foreground" />
           <div>
-            <h2 className="font-medium text-lg">{gt("Start the orchestrator")}</h2>
+            <h2 className="font-medium text-lg">{gt`Start the orchestrator`}</h2>
             <p className="mt-1 text-muted-foreground text-sm">
-              {gt(
-                "One chat for all your projects. It reads your inbox, coordinates work in project threads, and tells you what needs your attention.",
-              )}
+              {gt`One chat for all your projects. It reads your inbox, coordinates work in project threads, and tells you what needs your attention.`}
             </p>
           </div>
           {modelSelection === null ? (
             <p className="text-warning-foreground text-sm">
-              {gt("No provider is ready on this machine.")}
+              {gt`No provider is ready on this machine.`}
             </p>
           ) : null}
           {error === null ? null : <p className="text-destructive-foreground text-sm">{error}</p>}
@@ -162,7 +160,7 @@ export function OrchestratorPage() {
             disabled={busy || environmentId === null || modelSelection === null}
             onClick={() => void start()}
           >
-            {busy ? gt("Starting…") : gt("Start orchestrator")}
+            {busy ? gt`Starting…` : gt`Start orchestrator`}
           </Button>
         </div>
       </div>

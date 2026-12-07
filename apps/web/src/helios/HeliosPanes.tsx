@@ -56,7 +56,7 @@ export function HeliosPaneSwitch(props: {
   readonly onSelect: (key: string | null) => void;
 }) {
   const gt = useGT();
-  const label = props.selectedKey === null ? gt("Side chat") : gt("Main view");
+  const label = props.selectedKey === null ? gt`Side chat` : gt`Main view`;
   if (props.panes.length === 1) {
     const pane = props.panes[0]!;
     return (
@@ -73,16 +73,16 @@ export function HeliosPaneSwitch(props: {
   }
   return (
     <Menu>
-      <MenuTrigger render={<Button variant="ghost" size="xs" />} aria-label={gt("Side chats")}>
+      <MenuTrigger render={<Button variant="ghost" size="xs" />} aria-label={gt`Side chats`}>
         <PanelRightIcon />
-        <span className="hidden min-[360px]:inline">{gt("Side chats")}</span>
+        <span className="hidden min-[360px]:inline">{gt`Side chats`}</span>
       </MenuTrigger>
       <MenuPopup align="end">
         <MenuRadioGroup
           value={props.selectedKey ?? ""}
           onValueChange={(key) => props.onSelect(key === "" ? null : key)}
         >
-          <MenuRadioItem value="">{gt("Main view")}</MenuRadioItem>
+          <MenuRadioItem value="">{gt`Main view`}</MenuRadioItem>
           {props.panes.map((pane) => (
             <PaneMenuItem key={paneKey(pane)} pane={pane} />
           ))}
@@ -95,7 +95,7 @@ export function HeliosPaneSwitch(props: {
 function PaneMenuItem({ pane }: { readonly pane: Pane }) {
   const gt = useGT();
   const shell = useQuietThreadShell(scopeThreadRef(pane.environmentId, pane.threadId));
-  return <MenuRadioItem value={paneKey(pane)}>{shell?.title ?? gt("Thread")}</MenuRadioItem>;
+  return <MenuRadioItem value={paneKey(pane)}>{shell?.title ?? gt`Thread`}</MenuRadioItem>;
 }
 
 /**
@@ -276,7 +276,7 @@ function PaneDivider({ index }: { readonly index: number }) {
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={gt("Resize panes")}
+      aria-label={gt`Resize panes`}
       tabIndex={0}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
@@ -342,13 +342,13 @@ function ThreadPane({
     event.preventDefault();
     movePane(dragged, index);
   };
-  const title = shell?.title ?? gt("Thread");
+  const title = shell?.title ?? gt`Thread`;
 
   return (
     <section
       data-helios-pane={key}
       data-side-chat-pane={pane.threadId}
-      aria-label={gt("Pane: {title}", { title })}
+      aria-label={gt`Pane: ${{ title }}`}
       className={cn(
         "flex h-full min-h-0 flex-col bg-background",
         wide && focused && "outline-1 -outline-offset-1 outline-ring/50",
@@ -382,11 +382,11 @@ function ThreadPane({
           {title}
         </button>
         <SharedTooltipTrigger
-          label={gt("Open in the main view")}
+          label={gt`Open in the main view`}
           render={
             <button
               type="button"
-              aria-label={gt("Open in the main view")}
+              aria-label={gt`Open in the main view`}
               onClick={openInMain}
               className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground [&_svg]:size-3.5"
             />
@@ -395,11 +395,11 @@ function ThreadPane({
           <Maximize2Icon />
         </SharedTooltipTrigger>
         <SharedTooltipTrigger
-          label={gt("Close pane")}
+          label={gt`Close pane`}
           render={
             <button
               type="button"
-              aria-label={gt("Close pane")}
+              aria-label={gt`Close pane`}
               onClick={() => closePane(key)}
               className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground [&_svg]:size-3.5"
             />
@@ -410,7 +410,7 @@ function ThreadPane({
       </header>
       {shell === null ? (
         <p className="p-3 text-xs text-muted-foreground">
-          {loaded ? gt("This thread is no longer available.") : gt("Loading…")}
+          {loaded ? gt`This thread is no longer available.` : gt`Loading…`}
         </p>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
