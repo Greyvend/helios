@@ -112,13 +112,27 @@ provider and goes through it (`McpSignIn.ts`, `McpAppRequests.ts` and `McpAppFra
 app keeps its own server and the callable-tool check; it asks before any call, since the tool's
 read-only flag can't be read without a session. An app that only renders never starts a helper.
 
+## Install or update Helios on a Mac
+
+Download the Apple silicon or Intel disk image from [Helios Releases](https://github.com/Greyvend/helios/releases/latest)
+and drag Helios into Applications. Quit Helios before replacing an existing copy. Builds made
+before GitHub releases were introduced need this one-time manual installation.
+
+The [Helios release workflow](.github/workflows/helios-release.yml) packages app changes pushed to
+`main` and publishes both Mac installers as one version. Run **Release Helios for macOS** on
+`main` to publish on demand. It uses T3 Code's desktop packaging and update feed. Signed releases
+include the updater assets, so Helios checks for the newest version when it opens. Until Apple
+signing and notarization are configured, releases use disk-image installs. Add the five signing and
+notarization secrets from the [release runbook](docs/operations/03_release.md#apple-signing-and-notarization-macos)
+to the Helios GitHub repository. The Helios workflow skips the optional T3 Connect passkey profile.
+
 ## Change Helios (agents read this)
 
 Helios runs as `/Applications/Helios.app`, built from this checkout. To change it:
 
 1. Edit here and run the checks below for what you touched.
 2. Commit to `main` and `git push origin main`. Never push to `upstream`.
-3. Run `vp run helios:rebuild` (in the background: about 5–10 minutes). It builds `Helios.app`
+3. For an immediate update on this Mac, run `vp run helios:rebuild`. It builds `Helios.app`
    and stages it in `~/.helios2/updates`. The running app shows a **Restart** toast in the corner
    and a **Restart to update** button in the top bar (or both appear when Helios next opens); Serge
    clicks it when he is ready. Never install a build any other way while Helios runs.
