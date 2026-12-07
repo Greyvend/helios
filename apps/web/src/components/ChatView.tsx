@@ -2442,6 +2442,7 @@ export default function ChatView(props: ChatViewProps) {
     onComposerPageScrollKeyUpStable,
     onComposerPageScrollReleaseStable,
     scrollToEnd,
+    scrollToEndAfterSend,
     onTimelineAnchorReadyStable,
     onTimelineAnchorSizeChangedStable,
     onTimelineFooterGrowStable,
@@ -2805,7 +2806,7 @@ export default function ChatView(props: ChatViewProps) {
     clearUsageLimitsFor,
     beginLocalDispatch,
     resetLocalDispatch,
-    scrollToEnd,
+    scrollToEnd: scrollToEndAfterSend,
     persistThreadSettingsForNextTurn,
   });
   const activeThreadHasCompactableConversation = hasCompactableConversation({
@@ -3329,7 +3330,7 @@ export default function ChatView(props: ChatViewProps) {
     composerRef,
     persistThreadSettingsForNextTurn,
     clearUsageLimitsFor,
-    scrollToEnd,
+    scrollToEnd: scrollToEndAfterSend,
     setThreadError,
   });
   const { onSend, captureDetachedSend } = useComposerSend({

@@ -39,6 +39,7 @@ import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import type { deriveThreadActivityRun } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/threads";
 import type { TimelineEntry } from "../../session-logic";
+import { sendFollowsEnd } from "~/helios/sendKeepsPlace";
 
 interface TimelineAnchor {
   readonly threadKey: string | null;
@@ -527,11 +528,17 @@ export function useTimelineFollow(input: TimelineFollowInput) {
 
   /** Arms the anchor for a message the user just sent, before its run exists. */
   const anchorNewTurn = (threadKey: string, messageId: MessageId) => {
+    if (!sendFollowsEnd(readFollow())) return;
     followStore.dispatch(visit, { type: "followEnd" });
     visitScroll().showScrollDebouncer.cancel();
     setShowScrollToBottom(false);
     setTimelineAnchor({ threadKey, messageId });
   };
+
+  const scrollToEndAfterSend = () => {
+    if (sendFollowsEnd(readCurrentFollow())) scrollToEndStable();
+  };
+  const scrollToEndAfterSendStable = useStableCallback(scrollToEndAfterSend);
 
   return {
     showScrollToBottom,
@@ -540,6 +547,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
     onComposerPageScrollKeyUpStable,
     onComposerPageScrollReleaseStable,
     scrollToEnd: scrollToEndStable,
+    scrollToEndAfterSend: scrollToEndAfterSendStable,
     onTimelineAnchorReadyStable,
     onTimelineAnchorSizeChangedStable,
     onTimelineFooterGrowStable,

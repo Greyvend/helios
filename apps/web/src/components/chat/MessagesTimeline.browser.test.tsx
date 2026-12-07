@@ -1105,10 +1105,12 @@ describe("MessagesTimeline citations", () => {
     entries,
     routeThreadKey,
     citationRequest,
+    sendMessageId,
   }: {
     entries: Entry[];
     routeThreadKey: string;
     citationRequest: NonNullable<TimelineProps["citationRequest"]> | null;
+    sendMessageId?: MessageId;
   }) {
     const [staticProps] = useState(baseProps);
     const listRef = useRef<LegendListRef | null>(null);
@@ -1151,6 +1153,17 @@ describe("MessagesTimeline citations", () => {
             onScrollToEnd={() => follow.scrollToEnd(true)}
           />
         ) : null}
+        {sendMessageId ? (
+          <button
+            type="button"
+            onClick={() => {
+              follow.anchorNewTurn(routeThreadKey, sendMessageId);
+              follow.scrollToEndAfterSend();
+            }}
+          >
+            Send
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -1189,6 +1202,44 @@ describe("MessagesTimeline citations", () => {
     await expect
       .element(screen.getByRole("button", { name: "Scroll to end" }))
       .not.toBeInTheDocument();
+  });
+
+  it("keeps a scrolled-up place when a message is sent", async () => {
+    setup();
+    const routeThreadKey = `environment-local:thread-send-${Math.random().toString(36).slice(2)}`;
+    const entries = Array.from({ length: 16 }, (_, index) => [
+      message(`Question ${index}`, {}, `send-user-${index}`),
+      message(`Answer ${index}`, { role: "assistant" }, `send-assistant-${index}`),
+    ]).flat();
+    rememberTimelinePosition(
+      routeThreadKey,
+      { rowId: "entry-send-user-4", offsetWithinRow: 0, scrollOffset: 0, atEnd: false },
+      false,
+    );
+    await using screen = await renderElement(
+      <CitationFollowTimeline
+        entries={entries}
+        routeThreadKey={routeThreadKey}
+        citationRequest={null}
+        sendMessageId={MessageId.make("send-user-15")}
+      />,
+    );
+    const viewport = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+    const rowOffset = () =>
+      screen.container
+        .querySelector('[data-timeline-row-id="entry-send-user-4"]')!
+        .getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+    await vi.waitFor(() => expect(Math.abs(rowOffset())).toBeLessThanOrEqual(2));
+    const before = viewport.scrollTop;
+
+    using _timers = fakeTimers();
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await act(async () => {
+      for (let frame = 0; frame < 4; frame++) vi.advanceTimersToNextFrame();
+    });
+
+    expect(viewport.scrollTop).toBe(before);
+    await expect.element(screen.getByRole("button", { name: "Scroll to end" })).toBeVisible();
   });
 });
 

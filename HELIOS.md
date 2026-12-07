@@ -104,6 +104,10 @@ window. The top bar is 36px, just over its 28px icons; on macOS the window butto
 A thread's panel toggles (details, terminal drawer, right panel) sit at the end of the top bar
 (`helios/titlebarSlots.tsx`), and Home has no header row of its own.
 
+Sending a message never scrolls a chat that is scrolled up: the view stays where Serge reads, and
+only **Scroll to end** goes to the end (`helios/sendKeepsPlace.ts`). A chat already at its end
+still follows the new turn and its output.
+
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
 output, as a message saying Serge ran it (`HeliosTerminalRun.ts`). Its shell exits once the
@@ -203,6 +207,8 @@ archived matches, organize unarchives) and `tools.ts` (search `archived` field),
 (`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` and `<StartThreadButton>` beside the title),
 `index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row, `<FieldActions>` around the primary actions and its slot),
 `PanelLayoutControls.tsx` (`useTitlebarPortal` on the panel toggles),
+`useTimelineFollow.ts` (`sendFollowsEnd`, `scrollToEndAfterSend`), `ChatView.tsx` (`scrollToEndAfterSend` for
+standalone commands and resume),
 `ChatView.tsx` (`data-chat-composer-bottom-spacer`), `DesktopWindow.ts` (36px top bar),
 `ThreadRelationshipsControl.browser.test.tsx` (panel below the error toast),
 `threadSidebarWidth.ts` (only the width Settings reads; the sidebar is gone) and
