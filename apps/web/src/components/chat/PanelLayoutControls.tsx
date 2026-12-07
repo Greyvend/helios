@@ -253,6 +253,31 @@ export function WorkspaceTitlebarControls(props: {
     return () => animation.cancel();
   }, [rightPanelOpen, maximized]);
 
+  const maximizeControl = useTitlebarPortal(
+    "panel-tabs",
+    props.showMaximizeControl ? (
+      <span
+        aria-hidden={!props.rightPanelOpen}
+        // Fading out on close would show it beside the thread details toggle that replaces it.
+        className={cn(
+          "flex shrink-0",
+          props.rightPanelOpen &&
+            props.animationsActive &&
+            "motion-safe:transition-opacity motion-safe:duration-(--panel-animation-duration) motion-safe:ease-out",
+          props.rightPanelOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none absolute right-full mr-1 opacity-0",
+        )}
+        inert={!props.rightPanelOpen}
+      >
+        <RightPanelMaximizeControl
+          maximized={props.maximized}
+          onToggle={props.onToggleMaximized}
+          shortcutLabel={props.maximizeShortcutLabel}
+        />
+      </span>
+    ) : null,
+  );
   const mobileSidebarSheetMounted = useMobileSidebarSheetMounted();
   return useTitlebarPortal(
     "controls",
@@ -264,28 +289,7 @@ export function WorkspaceTitlebarControls(props: {
       )}
       data-workspace-titlebar-controls
     >
-      {props.showMaximizeControl ? (
-        <span
-          aria-hidden={!props.rightPanelOpen}
-          // Fading out on close would show it beside the thread details toggle that replaces it.
-          className={cn(
-            "flex shrink-0",
-            props.rightPanelOpen &&
-              props.animationsActive &&
-              "motion-safe:transition-opacity motion-safe:duration-(--panel-animation-duration) motion-safe:ease-out",
-            props.rightPanelOpen
-              ? "pointer-events-auto opacity-100"
-              : "pointer-events-none absolute right-full mr-1 opacity-0",
-          )}
-          inert={!props.rightPanelOpen}
-        >
-          <RightPanelMaximizeControl
-            maximized={props.maximized}
-            onToggle={props.onToggleMaximized}
-            shortcutLabel={props.maximizeShortcutLabel}
-          />
-        </span>
-      ) : null}
+      {maximizeControl}
       <div className="pointer-events-auto flex h-full items-center">{props.children}</div>
     </div>,
   );

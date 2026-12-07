@@ -56,6 +56,11 @@
   height: auto;
 }
 
+/* The right panel's tab row no longer leaves room for floating toggles; maximize sits at its end. */
+[data-right-panel-tabbar]:has(> [data-helios-titlebar-slot="panel-tabs"]) {
+  padding-right: 0.5rem;
+}
+
 /* Home's header row held only those toggles: fold it, keeping it as the details popover's anchor. */
 [data-chat-header]:has([data-helios-empty-header]) {
   height: 0;

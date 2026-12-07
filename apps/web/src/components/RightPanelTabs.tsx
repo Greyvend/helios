@@ -130,6 +130,7 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { PanelTabsSlot } from "~/helios/titlebarSlots";
 
 export interface RightPanelTabsHandle {
   closeSelectedTabs: () => boolean;
@@ -1868,6 +1869,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           ) : null}
         </div>
         {props.layoutControls}
+        {props.mode === "inline" ? <PanelTabsSlot /> : null}
         {ownsDesktopTitleBar && !props.layoutControls ? (
           <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
         ) : null}

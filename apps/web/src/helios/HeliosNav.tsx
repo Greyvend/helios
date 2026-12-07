@@ -110,7 +110,7 @@ export function HeliosNav(props: {
     <header
       inert={props.inert}
       className={cn(
-        "relative z-10 grid h-(--helios-nav-height) shrink-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[var(--workspace-topbar-height)_minmax(0,1fr)] items-center gap-x-2 border-b bg-muted/40 @min-[880px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] @min-[880px]:grid-rows-none",
+        "relative z-10 grid h-(--helios-nav-height) shrink-0 grid-cols-[minmax(0,1fr)_auto] grid-rows-[var(--workspace-topbar-height)_minmax(0,1fr)] items-center gap-x-2 border-b bg-muted/40 @min-[880px]:grid-cols-[minmax(max-content,1fr)_auto_minmax(max-content,1fr)] @min-[880px]:grid-rows-none",
         isElectron && "drag-region",
       )}
     >
