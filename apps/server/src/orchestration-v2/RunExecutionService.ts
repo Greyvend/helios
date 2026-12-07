@@ -1,5 +1,8 @@
 import { HELIOS_ORCHESTRATOR_TAG } from "@t3tools/contracts";
-import { HELIOS_HOME_INSTRUCTIONS } from "../helios/homeInstructions.ts";
+import {
+  HELIOS_HOME_INSTRUCTIONS,
+  HELIOS_THREAD_INSTRUCTIONS,
+} from "../helios/homeInstructions.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -2302,6 +2305,11 @@ export const layer: Layer.Layer<
         const appContext: NonNullable<
           ProviderAdapter.ProviderAdapterV2TurnInput["appContext"]
         >[number][] = appNotes;
+        appContext.unshift({
+          key: "helios_links",
+          text: HELIOS_THREAD_INSTRUCTIONS,
+          instruction: true,
+        });
         if (input.appThread.tags?.includes(HELIOS_ORCHESTRATOR_TAG)) {
           appContext.unshift({
             key: "helios_home",

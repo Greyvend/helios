@@ -860,9 +860,13 @@ it.effect.each([{ home: false }, { home: true }])(
         assert.match(instructions?.text ?? "", /returned.*link.*verbatim/);
         assert.match(instructions?.text ?? "", /Do not use delegate_task/);
       }
+      assert.match(
+        input.appContext?.find((entry) => entry.key === "helios_links")?.text ?? "",
+        /full GitHub URL/,
+      );
       assert.equal(input.message.text, "What is on my list?");
       assert.deepEqual(
-        input.appContext?.filter((entry) => entry.key !== "helios_home"),
+        input.appContext?.filter((entry) => !entry.key.startsWith("helios_")),
         [
           {
             key: "mcp_app_turn-item_provider_codex_native-item_call-1",

@@ -1,7 +1,11 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { describe, expect, it } from "vite-plus/test";
 
-import { pullRequestReferences } from "./pullRequestAutolinks";
+import {
+  linkPullRequests,
+  pullRequestReferences,
+  threadPullRequestHref,
+} from "./pullRequestAutolinks";
 
 const project = (owner: string, name: string) =>
   ({ repositoryIdentity: { provider: "github", owner, name } }) as unknown as EnvironmentProject;
@@ -34,5 +38,17 @@ describe("pullRequestReferences", () => {
     expect(hrefs("PR #1456 is up")).toEqual([]);
     expect(hrefs("somerepo#12 and issue #3")).toEqual([]);
     expect(hrefs("path/to/file#L12")).toEqual([]);
+  });
+
+  it("marks a bare PR number for the thread's repository, which a thread without one leaves as text", () => {
+    const parts = linkPullRequests([{ type: "text", value: "PR #12, pull request #7 and #3" }]);
+    const hrefs = parts.flatMap((part) =>
+      part.type === "element" ? [String(part.properties.href)] : [],
+    );
+    expect(hrefs).toEqual(["#helios-pull-request-12", "#helios-pull-request-7"]);
+    expect(threadPullRequestHref(hrefs[0], undefined, projects)).toBeNull();
+    expect(threadPullRequestHref("https://example.com", undefined, projects)).toBe(
+      "https://example.com",
+    );
   });
 });

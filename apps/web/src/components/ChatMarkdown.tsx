@@ -209,6 +209,7 @@ import {
   isBrowserSettingsReadError,
 } from "../browser/openFileInPreview";
 import { resolveLinkTarget } from "../browser/browserLinkTarget";
+import { threadPullRequestHref } from "~/helios/pullRequestAutolinks";
 import { linearTicketId, TicketCard } from "~/helios/TicketCard";
 import { PullRequestLinkPreview } from "./pullRequest/PullRequestLinkPreview";
 import { IssueLinkPreview, IssueLinkPreviewFallback } from "./issue/IssueLinkPreview";
@@ -1376,7 +1377,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       />
     );
   },
-  a: function MarkdownAnchor({ node, href, children, title: _title, ...props }) {
+  a: function MarkdownAnchor({ node, href: writtenHref, children, title: _title, ...props }) {
     const gt = useGT();
     const {
       canOperateHost,
@@ -1405,6 +1406,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
       fileLinkChip,
       renderContextReference,
     } = use(ChatMarkdownRendererContext);
+    const href = threadPullRequestHref(writtenHref, threadRef, projects);
+    if (href === null) return children;
     const text = use(ChatMarkdownTextContext);
     const citation = href ? parseAssistantCitationHref(href) : null;
     const before = node?.position?.start.offset;

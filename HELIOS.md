@@ -65,7 +65,10 @@ works whether Helios is running or not.
 
 Pull request references in chat (`owner/repo#12`, or a project's repository name before `#12`,
 ` #12` or ` PR #12`) link to GitHub and show T3 Code's PR hover card; so does the PR number on a
-Threads row. A bare `PR #12` stays text, since chat Markdown has no thread context to resolve it.
+Threads row. A bare `PR #12` or `pull request #12` links to that PR in the thread's own GitHub
+repository, and stays text when the thread's project has none. Every Claude and Codex turn also
+tells the agent to write PRs as full GitHub links or `owner/repo#12`
+(`HELIOS_THREAD_INSTRUCTIONS` in the Home instructions file).
 
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast that
 stays until closed, whatever the notification settings say (scheduled jobs' threads only on
@@ -203,7 +206,8 @@ button, `<ToastStackCount>`, `<StackViewport>` as the viewport's `render`), `ser
 (title double-click and F2 rename, `helios/doubleClick.ts`), `wordsHast.ts` (ticket ids in chat
 text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,
 `helios/pullRequestAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
-links), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`), `ChatView.tsx`
+links, `threadPullRequestHref` on a bare PR link), `RunExecutionService.ts` (Home and thread
+instructions in `appContext`), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`), `ChatView.tsx`
 (`HeliosChatHeader`, `ArchivedBar` in place of the composer), `CommandPalette.tsx` (`useSettledPaletteItems`,
 `withSettledSection`), `OrchestratorMcpService.ts` (`listThreads` appends archived matches),
 `toolkits/orchestrator/handlers.ts` (send unarchives), `toolkits/thread/handlers.ts` (search appends
