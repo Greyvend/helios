@@ -65,7 +65,8 @@ works whether Helios is running or not.
 
 Pull request references in chat (`owner/repo#12`, or a project's repository name before `#12`,
 ` #12` or ` PR #12`) link to GitHub and show T3 Code's PR hover card; so does the PR number on a
-Threads row. A bare `PR #12` or `pull request #12` links to that PR in the thread's own GitHub
+Threads row. Merge on a PR (the header button and **Merge now**) acts on the first click; a
+stack merge and auto-merge still ask to confirm. A bare `PR #12` or `pull request #12` links to that PR in the thread's own GitHub
 repository, and stays text when the thread's project has none. Every Claude and Codex turn also
 tells the agent to write PRs as full GitHub links or `owner/repo#12`
 (`HELIOS_THREAD_INSTRUCTIONS` in the Home instructions file).
@@ -207,7 +208,9 @@ button, `<ToastStackCount>`, `<StackViewport>` as the viewport's `render`), `ser
 text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,
 `helios/pullRequestAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
 links, `threadPullRequestHref` on a bare PR link), `RunExecutionService.ts` (Home and thread
-instructions in `appContext`), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`), `ChatView.tsx`
+instructions in `appContext`), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`),
+`PullRequestDetailActions.tsx` and `PullRequestActionsMenu.tsx` (merge on the first click, no
+confirm; their browser tests follow), `ChatView.tsx`
 (`HeliosChatHeader`, `ArchivedBar` in place of the composer), `CommandPalette.tsx` (`useSettledPaletteItems`,
 `withSettledSection`), `OrchestratorMcpService.ts` (`listThreads` appends archived matches),
 `toolkits/orchestrator/handlers.ts` (send unarchives), `toolkits/thread/handlers.ts` (search appends

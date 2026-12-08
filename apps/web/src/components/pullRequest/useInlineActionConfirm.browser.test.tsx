@@ -83,8 +83,11 @@ it.each(["merge", "enable-auto-merge"] as const)(
     expect(perform).not.toHaveBeenCalled();
     await screen.rerender(control(null));
     await userEvent.click(button);
-    expect(perform).not.toHaveBeenCalled();
-    await userEvent.click(button);
+    // Merge acts on the first click; enabling auto-merge still asks to confirm.
+    if (primaryAction === "enable-auto-merge") {
+      expect(perform).not.toHaveBeenCalled();
+      await userEvent.click(button);
+    }
     expect(perform).toHaveBeenCalledExactlyOnceWith(primaryAction, "squash");
   },
 );

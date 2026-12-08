@@ -344,7 +344,7 @@ export function PullRequestPrimaryAction({
                 aria-disabled={mergeBlockedReason !== null || undefined}
                 aria-description={mergeBlockedReason ?? undefined}
                 {...(mergeBlockedReason === null
-                  ? inlineConfirm.props("merge", () => void perform("merge", selectedMergeMethod))
+                  ? { onClick: () => void perform("merge", selectedMergeMethod) }
                   : {})}
                 aria-label={
                   pendingAction === "merge"

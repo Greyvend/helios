@@ -231,7 +231,6 @@ it("keeps a merge and a review on the head the reader was shown until they load 
     );
   const merge = async () => {
     await screen.getByRole("button", { name: "Squash and merge" }).click();
-    await screen.getByRole("button", { name: "Confirm merge?" }).click();
   };
   shown.detail = at("shown-head");
   await using screen = await render(panel());

@@ -398,13 +398,12 @@ export function PullRequestActionsMenu({
             ) : null}
             {showsMergeNow ? (
               <MenuItem
-                closeOnClick={inlineConfirm.isArmed("merge")}
-                aria-label={inlineConfirm.isArmed("merge") ? gt`Confirm merge?` : gt`Merge now`}
+                aria-label={gt`Merge now`}
                 disabled={actionPending}
-                {...inlineConfirm.props("merge", () => void perform("merge", selectedMergeMethod))}
+                onClick={() => void perform("merge", selectedMergeMethod)}
               >
                 <PullRequestGlyph.merged className="size-3.5" />
-                {inlineConfirm.isArmed("merge") ? gt`Confirm merge?` : gt`Merge now`}
+                {gt`Merge now`}
               </MenuItem>
             ) : null}
             {autoMergeArmed && can("disable-auto-merge") ? (
