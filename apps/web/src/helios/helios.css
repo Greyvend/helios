@@ -76,10 +76,13 @@
 
 /* Phones keep T3 Code's card, which collapses to one row when the field loses focus. */
 @media (min-width: 640px) {
-  /* The field is the only card; the rest of the composer is page-coloured glass. */
+  /* The field is the only card. Behind it and the model row, the exact page colour: translucent,
+     blurred glass came out a shade off on coloured themes and showed its rounded corners. */
   [data-slot="composer-shell"]::before,
   [data-slot="composer-host"]::before {
-    background-color: color-mix(in srgb, var(--background) var(--glass-opacity), transparent);
+    background: var(--background);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 
   [data-slot="composer-host"] {
