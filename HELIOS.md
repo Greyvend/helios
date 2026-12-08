@@ -71,9 +71,10 @@ repository, and stays text when the thread's project has none. Every Claude and 
 tells the agent to write PRs as full GitHub links or `owner/repo#12`
 (`HELIOS_THREAD_INSTRUCTIONS` in the Home instructions file).
 
-Every thread notifies: a finished turn, a question, an approval or a failure shows a toast that
-stays until closed, whatever the notification settings say (scheduled jobs' threads only on
-failure). Closed toasts and **Helios rebuilt** notices stay in the Activity Center. Open it with
+Every thread notifies: a finished turn, a question, an approval or a failure shows a toast,
+whatever the notification settings say (scheduled jobs' threads only on failure). A question or an
+approval stays until closed; the rest close after 5 seconds (`heliosToastTimeout`), the **Helios
+rebuilt** one too. Toasts are small cards just under the top bar at the right (`helios.css`). Closed toasts and **Helios rebuilt** notices stay in the Activity Center. Open it with
 the bell at the top right of the workspace. The list lives in each device's local storage. Two or more toasts stack (Base UI's stack). A click on the stack
 expands it, not a hover; a click outside it or Escape folds it (`StackViewport`). Keyboard focus
 still expands it; the top card shows the count and has **Clear all** in its close button's corner
@@ -198,7 +199,7 @@ Expect conflicts only in the hook points: `__root.tsx` (mounts the workspace wit
 `_chat.index.tsx` (`<HeliosHomeRedirect>`), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `DesktopClerk.ts` (`helios://ticket` links, scheme registration), `build-desktop-artifact.ts` (`helios` scheme), `DesktopWebLinkCoordinator.tsx` (`heliosLinkAppPath`), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
-`recordThreadActivity`, hanging toasts, toasts while unfocused without desktop notifications),
+`recordThreadActivity`, `heliosToastTimeout`, toasts while unfocused without desktop notifications),
 `SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view, one-row `--helios-nav-height`),
 `ThreadContextChip.tsx` (Cmd-click opens a pane), `ThreadNotificationCoordinator.tsx` also
 (`isPaneOpen` counts a pane as on screen), `toast.tsx` (`<ToastStackCorner>` around the top card's close

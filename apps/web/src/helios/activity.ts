@@ -114,3 +114,7 @@ export const heliosNotificationSettings = <
 >(
   settings: S,
 ): S => ({ ...settings, inAppNotificationsEnabled: true });
+
+/** A thread toast closes after 5 seconds, unless the thread waits on an answer or approval. */
+export const heliosToastTimeout = (kind: "input" | "completion", status: string): number =>
+  kind === "input" && status !== "failed" && status !== "limited" ? 0 : 5000;

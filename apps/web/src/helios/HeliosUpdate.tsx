@@ -33,7 +33,7 @@ export function HeliosUpdateButton(props: {
       type: "info",
       title,
       description,
-      timeout: 0,
+      timeout: 5000,
       actionProps: {
         children: restartLabel,
         onClick: () => {

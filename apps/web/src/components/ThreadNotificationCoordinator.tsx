@@ -45,7 +45,11 @@ import {
   type ThreadNotificationObservation,
 } from "./ThreadNotificationCoordinator.logic";
 import { toastManager } from "./ui/toast";
-import { heliosNotificationSettings, recordThreadActivity } from "~/helios/activity";
+import {
+  heliosNotificationSettings,
+  heliosToastTimeout,
+  recordThreadActivity,
+} from "~/helios/activity";
 import { isPaneOpen } from "~/helios/panes";
 
 interface NotificationState extends ThreadNotificationObservation {
@@ -204,7 +208,7 @@ export function startThreadNotifications(
       const toastKey = threadKey({ environmentId, threadId: thread.id });
       const toastId: ToastId = toastManager.add({
         onRemove: (): void => forgetToast(toastKey, toastId),
-        timeout: 0,
+        timeout: heliosToastTimeout(kind, status),
         type: kind === "completion" ? "success" : status === "failed" ? "error" : "warning",
         title,
         description: thread.title,

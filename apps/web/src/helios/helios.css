@@ -129,3 +129,22 @@
     height: env(safe-area-inset-bottom);
   }
 }
+
+/* Toasts: small cards just under the top bar, close to the window's right edge. */
+@media (min-width: 640px) {
+  [data-slot="toast-viewport"] {
+    --toast-inset: 0.75rem;
+    max-width: 18rem;
+  }
+
+  [data-slot="toast-viewport"][data-position*="top"] {
+    top: calc(var(--workspace-topbar-height) + 0.5rem);
+  }
+
+  [data-slot="toast-viewport"] > [data-type] > :has([data-slot="toast-title"]) {
+    padding-block: 0.5rem;
+    padding-left: 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.125rem;
+  }
+}
