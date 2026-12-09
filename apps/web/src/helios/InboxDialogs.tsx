@@ -54,7 +54,8 @@ export function InboxDetailsDialog(props: {
   readonly threadTitle?: string | undefined;
   readonly onClose: () => void;
   readonly onOpenThread: () => void;
-  readonly onStartThread?: () => Promise<boolean>;
+  /** Opens a new thread for the item; false when it could not. */
+  readonly onStartThread?: () => boolean;
   /** Sends Serge's words to the item's thread. */
   readonly onReply?: (text: string) => Promise<boolean>;
   readonly onState: (state: HeliosInboxState) => void;
@@ -62,7 +63,6 @@ export function InboxDetailsDialog(props: {
   const gt = useGT();
   const { item } = props;
   const [notice, setNotice] = useState(false);
-  const [starting, setStarting] = useState(false);
   // The window itself takes focus, so a link in the report does not open its card on arrival.
   const top = useRef<HTMLDivElement>(null);
   const url = httpsLink(item.url);
@@ -186,11 +186,8 @@ export function InboxDetailsDialog(props: {
             <Button
               size="sm"
               variant="ghost"
-              disabled={starting}
-              onClick={async () => {
-                setStarting(true);
-                if (await props.onStartThread?.()) props.onClose();
-                else setStarting(false);
+              onClick={() => {
+                if (props.onStartThread?.()) props.onClose();
               }}
             >
               {gt`Start a thread`}
