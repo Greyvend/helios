@@ -344,19 +344,26 @@ const make = Effect.gen(function* () {
       readonly sender: string | null;
     }>`
       SELECT thread_id AS "threadId", json_extract(payload_json, '$.text') AS text,
-        json_extract(payload_json, '$.senderThreadId') AS sender, min(created_at)
+        json_extract(payload_json, '$.senderThreadId') AS sender, min(created_at) AS at
       FROM orchestration_v2_projection_messages
       WHERE role = 'user'
-      GROUP BY thread_id`;
+      GROUP BY thread_id
+      ORDER BY at`;
     const tickets: Record<string, ReadonlyArray<string>> = {};
     // The thread whose agent started this one (t3_thread_launch, create_threads) sent its first message.
     const parents: Record<string, string> = {};
+    // A relaunch repeats an earlier thread's brief; its parent is that thread's, not the relauncher.
+    const briefs = new Map<string, string | null>();
     for (const row of rows) {
       let first = firstMessages.get(row.threadId);
       if (first === undefined) {
-        first = { tickets: ticketIds(row.text), sender: row.sender };
+        const brief = row.text !== null && row.text.length >= 200 ? row.text : null;
+        const sender = brief !== null && briefs.has(brief) ? briefs.get(brief)! : row.sender;
+        first = { tickets: ticketIds(row.text), sender };
         firstMessages.set(row.threadId, first);
       }
+      if (row.text !== null && row.text.length >= 200 && !briefs.has(row.text))
+        briefs.set(row.text, first.sender);
       if (first.tickets.length > 0) tickets[row.threadId] = first.tickets;
       if (first.sender !== null && first.sender !== row.threadId)
         parents[row.threadId] = first.sender;

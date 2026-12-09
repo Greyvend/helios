@@ -284,6 +284,9 @@ it.layer(layer)("HeliosInbox", (it) => {
         yield* message("m2", "t1", "user", "2026-12-01T11:00:00Z", "Also AI-1");
         yield* message("m3", "t2", "user", "2026-12-01T10:00:00Z", "No ticket here", "t1");
         yield* message("m4", "t1", "user", "2026-12-01T12:00:00Z", "Later word", "t2");
+        const brief = "Own the migration. ".repeat(12);
+        yield* message("m5", "t4", "user", "2026-12-01T13:00:00Z", brief, "lead");
+        yield* message("m6", "t5", "user", "2026-12-01T14:00:00Z", brief, "t1");
         yield* sql`INSERT INTO orchestration_v2_command_receipts
         (command_id, thread_id, command_type, accepted_at, result_sequence, status)
         VALUES ('scheduled-task:new', 't2', 'thread.create', '2026-12-01T10:00:00Z', 1, 'accepted'),
@@ -293,7 +296,7 @@ it.layer(layer)("HeliosInbox", (it) => {
         const inbox = yield* HeliosInbox.HeliosInbox;
         const [first] = yield* inbox.subscribe({}).pipe(Stream.take(1), Stream.runCollect);
         expect(first?.threadTickets).toEqual({ t1: ["NN-2704"] });
-        expect(first?.threadParents).toEqual({ t2: "t1" });
+        expect(first?.threadParents).toEqual({ t2: "t1", t4: "lead", t5: "lead" });
         expect(first?.scheduledThreadIds).toEqual(["t2"]);
         expect(first?.importedThreadIds).toEqual(["t3"]);
         expect((yield* inbox.snapshot({})).threadTickets).toBeUndefined();

@@ -2,7 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
-import { PinIcon, XIcon } from "lucide-react";
+import { PinIcon, PlusIcon, XIcon } from "lucide-react";
 import {
   type DragEvent,
   type MouseEvent,
@@ -12,6 +12,8 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { openCommandPalette } from "~/commandPaletteBus";
+import { useCommandPaletteStore } from "~/commandPaletteStore";
 import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
 import { Kbd } from "~/components/ui/kbd";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -44,6 +46,7 @@ const OWN_CLOSE_AREAS =
 /**
  * Threads open as tabs above the main view, like Linear's: opening a thread adds its tab, ⌘W closes
  * it, and ⌃⇧P pins it. A pinned tab asks for a second ⌘W. Home is a nav tab, never a thread tab.
+ * ⌘T shows a New tab while Cmd-K picks what it opens.
  */
 export function HeliosTabs(props: {
   readonly mainThreadRef: ScopedThreadRef | null;
@@ -55,6 +58,10 @@ export function HeliosTabs(props: {
   const threads = useQuietThreadShells();
   const [notice, setNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
+  const [newTabSession, setNewTabSession] = useState<number | null>(null);
+  const newTab = useCommandPaletteStore(
+    (palette) => palette.open && palette.session === newTabSession,
+  );
   const orchestrator = pickOrchestrator(threads);
   const mainKey = props.mainThreadRef === null ? null : tabKey(props.mainThreadRef);
   const homeKey =
@@ -101,10 +108,22 @@ export function HeliosTabs(props: {
     closeTab(key);
   };
 
+  const openNewTab = () => {
+    openCommandPalette();
+    setNewTabSession(useCommandPaletteStore.getState().session);
+  };
+
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.repeat) return;
     const active = shown.find(({ tab }) => tabKey(tab) === mainKey)?.tab;
     const mod = isMac() ? event.metaKey : event.ctrlKey;
+    if (event.code === "KeyT" && mod && !event.shiftKey && !event.altKey) {
+      if (document.activeElement?.closest(OWN_CLOSE_AREAS)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      openNewTab();
+      return;
+    }
     if (event.code === "KeyW" && mod && !event.shiftKey && !event.altKey) {
       if (active === undefined) return;
       if (document.activeElement?.closest(OWN_CLOSE_AREAS)) return;
@@ -188,7 +207,7 @@ export function HeliosTabs(props: {
 
   return (
     <>
-      {shown.length === 0 || props.hidden ? null : (
+      {(shown.length === 0 && !newTab) || props.hidden ? null : (
         <div
           role="tablist"
           aria-label={gt`Open threads`}
@@ -203,7 +222,7 @@ export function HeliosTabs(props: {
               key={tabKey(tab)}
               tab={tab}
               thread={thread}
-              active={tabKey(tab) === mainKey}
+              active={!newTab && tabKey(tab) === mainKey}
               dragging={dragging === tabKey(tab)}
               onSelect={() => show(tab)}
               onClose={() => close(tabKey(tab))}
@@ -213,6 +232,31 @@ export function HeliosTabs(props: {
               onDrop={(event) => onDrop(event, index)}
             />
           ))}
+          {newTab ? (
+            <div
+              role="tab"
+              aria-selected
+              className="flex h-7 w-52 min-w-28 shrink select-none items-center gap-2 rounded-lg pr-1.5 pl-2.5 text-foreground text-xs shadow-xs ring-1 ring-foreground/10 ring-inset bg-foreground/[0.07]"
+            >
+              <PlusIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{gt`New tab`}</span>
+            </div>
+          ) : (
+            <SharedTooltipTrigger
+              label={`${gt`New tab`} (${isMac() ? "⌘T" : "Ctrl+T"})`}
+              side="bottom"
+              render={
+                <button
+                  type="button"
+                  aria-label={gt`New tab`}
+                  onClick={openNewTab}
+                  className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground [-webkit-app-region:no-drag] hover:bg-foreground/5 hover:text-foreground"
+                />
+              }
+            >
+              <PlusIcon className="size-3.5" />
+            </SharedTooltipTrigger>
+          )}
         </div>
       )}
       {noticeTab === undefined ? null : (
