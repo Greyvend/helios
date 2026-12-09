@@ -9662,6 +9662,8 @@
   "ff6105e03912a1b3": "No pull requests in these repositories",
   "02769e7eba6f177b": "The other filters still apply. Clear the repository filter to see every repository.",
   "eeb3f417645ec2ed": "Clear repository filter",
+  "aeb7897b091b399e": "Rewind to here",
+  "9e50d5f0e30d9b7e": "Rewind to here: remove every message after this response",
   "4b2ff14ba70b67d2": [
     [
       "count",
@@ -10684,7 +10686,9 @@
   ],
   "2ce5b965862599cc": "У вас есть незакоммиченные изменения. Они перейдут в другую ветку или заблокируют переключение при конфликте.",
   "c4280e2f9ff0e319": "Переключить ветку",
+  "4842ee757edf39aa": "Rewind to this response?",
   "2369e92930d2d529": "Редактировать отсюда?",
+  "ae9c5993f81b8dd7": "Every message after this response leaves the chat. “Revert files too” also undoes the edits made after it.",
   "987f9aa263ef7cfd": "Чат откатится к моменту перед этим сообщением. Ваш промпт и вложения вернутся в поле ввода. «Откатить и репозитории» также отменяет ваши собственные правки в рабочих деревьях репозиториев этого треда. Файлы в самой папке проекта остаются как есть.",
   "2028c02df18f2ccd": "Чат откатится к моменту перед этим сообщением. Ваш промпт и вложения вернутся в поле ввода. «Откатить и файлы» также отменяет ваши собственные правки.",
   "cf29d70fe35f9529": "Откатить и репозитории",

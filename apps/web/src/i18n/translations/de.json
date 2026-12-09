@@ -8895,6 +8895,8 @@
   "ff6105e03912a1b3": "No pull requests in these repositories",
   "02769e7eba6f177b": "The other filters still apply. Clear the repository filter to see every repository.",
   "eeb3f417645ec2ed": "Clear repository filter",
+  "aeb7897b091b399e": "Rewind to here",
+  "9e50d5f0e30d9b7e": "Rewind to here: remove every message after this response",
   "4b2ff14ba70b67d2": [
     [
       "count",
@@ -9878,7 +9880,9 @@
   ],
   "2ce5b965862599cc": "Du hast nicht committete Änderungen. Sie werden in den anderen Branch übernommen oder blockieren den Wechsel, wenn sie kollidieren.",
   "c4280e2f9ff0e319": "Branch wechseln",
+  "4842ee757edf39aa": "Rewind to this response?",
   "2369e92930d2d529": "Ab hier bearbeiten?",
+  "ae9c5993f81b8dd7": "Every message after this response leaves the chat. “Revert files too” also undoes the edits made after it.",
   "987f9aa263ef7cfd": "Chat auf den Stand vor dieser Nachricht zurückspulen. Dein Prompt und deine Anhänge kehren ins Eingabefeld zurück. „Auch Repositorys zurücksetzen“ macht auch deine eigenen Änderungen in den Repository-Worktrees dieses Threads rückgängig. Dateien im Projektordner selbst bleiben unverändert.",
   "2028c02df18f2ccd": "Chat auf den Stand vor dieser Nachricht zurückspulen. Dein Prompt und deine Anhänge kehren ins Eingabefeld zurück. „Auch Dateien zurücksetzen“ macht auch deine eigenen Änderungen rückgängig.",
   "cf29d70fe35f9529": "Auch Repositorys zurücksetzen",

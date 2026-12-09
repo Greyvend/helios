@@ -9741,6 +9741,8 @@
   "ff6105e03912a1b3": "No pull requests in these repositories",
   "02769e7eba6f177b": "The other filters still apply. Clear the repository filter to see every repository.",
   "eeb3f417645ec2ed": "Clear repository filter",
+  "aeb7897b091b399e": "Rewind to here",
+  "9e50d5f0e30d9b7e": "Rewind to here: remove every message after this response",
   "4b2ff14ba70b67d2": [
     [
       "count",
@@ -10759,7 +10761,9 @@
   ],
   "2ce5b965862599cc": "Masz niezcommitowane zmiany. Przeniosą się na drugą gałąź albo zablokują przełączenie w razie konfliktu.",
   "c4280e2f9ff0e319": "Przełącz gałąź",
+  "4842ee757edf39aa": "Rewind to this response?",
   "2369e92930d2d529": "Edytować od tego miejsca?",
+  "ae9c5993f81b8dd7": "Every message after this response leaves the chat. “Revert files too” also undoes the edits made after it.",
   "987f9aa263ef7cfd": "Przewiń czat do miejsca przed tą wiadomością. Twój prompt i załączniki wracają do kompozytora. Opcja “Przywróć też repozytoria” cofa również Twoje własne edycje w worktree repozytoriów tego wątku. Pliki w samym folderze projektu pozostają bez zmian.",
   "2028c02df18f2ccd": "Przewiń czat do miejsca przed tą wiadomością. Twój prompt i załączniki wracają do kompozytora. Opcja “Przywróć też pliki” cofa również Twoje własne edycje.",
   "cf29d70fe35f9529": "Przywróć też repozytoria",

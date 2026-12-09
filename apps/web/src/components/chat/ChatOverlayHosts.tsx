@@ -205,6 +205,8 @@ export function BranchRestoreConfirmHost(props: {
 interface PendingRevert {
   readonly turnCount: number;
   readonly messageId: MessageId;
+  /** From a response's Rewind to here: the later messages go, and none returns to the composer. */
+  readonly keepComposer?: true;
 }
 
 const revertConfirmAtom = makeThreadOverlayAtom<PendingRevert>("revert-confirm");
@@ -223,7 +225,12 @@ export function RevertConfirmHost(props: {
     "checkpoints" | "checkpointScopes"
   > | null;
   readonly worktreePath: string | null;
-  readonly onConfirm: (turnCount: number, messageId: MessageId, restoreFiles: boolean) => void;
+  readonly onConfirm: (
+    turnCount: number,
+    messageId: MessageId,
+    restoreFiles: boolean,
+    keepComposer?: boolean,
+  ) => void;
 }) {
   const pending = useThreadOverlay(revertConfirmAtom, props.threadKey);
   const checkpoint =
@@ -249,7 +256,9 @@ export function RevertConfirmHost(props: {
   const confirm = (restoreFiles: boolean) => {
     if (pending === null || (restoreFiles && fileRestore === null)) return;
     closeThreadOverlay(revertConfirmAtom);
-    props.onConfirm(pending.turnCount, pending.messageId, restoreFiles);
+    if (pending.keepComposer)
+      props.onConfirm(pending.turnCount, pending.messageId, restoreFiles, true);
+    else props.onConfirm(pending.turnCount, pending.messageId, restoreFiles);
   };
   return (
     <AlertDialog
@@ -261,10 +270,15 @@ export function RevertConfirmHost(props: {
       <AlertDialogPopup>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            <T>Edit from here?</T>
+            {pending?.keepComposer ? <T>Rewind to this response?</T> : <T>Edit from here?</T>}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {fileRestore === "repositories" ? (
+            {pending?.keepComposer ? (
+              <T>
+                Every message after this response leaves the chat. “Revert files too” also undoes
+                the edits made after it.
+              </T>
+            ) : fileRestore === "repositories" ? (
               <T>
                 Rewind chat to before this message. Your prompt and attachments return to the
                 composer. “Revert repositories too” also undoes your own edits in this thread’s

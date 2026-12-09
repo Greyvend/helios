@@ -8876,6 +8876,8 @@
   "ff6105e03912a1b3": "No pull requests in these repositories",
   "02769e7eba6f177b": "The other filters still apply. Clear the repository filter to see every repository.",
   "eeb3f417645ec2ed": "Clear repository filter",
+  "aeb7897b091b399e": "Rewind to here",
+  "9e50d5f0e30d9b7e": "Rewind to here: remove every message after this response",
   "4b2ff14ba70b67d2": [
     [
       "count",
@@ -9850,7 +9852,9 @@
   ],
   "2ce5b965862599cc": "Vous avez des modifications non commitées. Elles seront reportées sur l’autre branche, ou bloqueront le changement en cas de conflit.",
   "c4280e2f9ff0e319": "Changer de branche",
+  "4842ee757edf39aa": "Rewind to this response?",
   "2369e92930d2d529": "Modifier à partir d’ici ?",
+  "ae9c5993f81b8dd7": "Every message after this response leaves the chat. “Revert files too” also undoes the edits made after it.",
   "987f9aa263ef7cfd": "Ramène la discussion avant ce message. Votre prompt et vos pièces jointes reviennent dans la zone de saisie. « Annuler aussi les dépôts » annule également vos propres modifications dans les worktrees de dépôt de ce fil. Les fichiers du dossier du projet lui-même restent tels quels.",
   "2028c02df18f2ccd": "Ramène la discussion avant ce message. Votre prompt et vos pièces jointes reviennent dans la zone de saisie. « Annuler aussi les fichiers » annule également vos propres modifications.",
   "cf29d70fe35f9529": "Annuler aussi les dépôts",

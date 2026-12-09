@@ -8064,6 +8064,8 @@
   "ff6105e03912a1b3": "No pull requests in these repositories",
   "02769e7eba6f177b": "The other filters still apply. Clear the repository filter to see every repository.",
   "eeb3f417645ec2ed": "Clear repository filter",
+  "aeb7897b091b399e": "Rewind to here",
+  "9e50d5f0e30d9b7e": "Rewind to here: remove every message after this response",
   "4b2ff14ba70b67d2": [
     [
       "count",
@@ -8988,7 +8990,9 @@
   ],
   "2ce5b965862599cc": "你有未提交的改动。它们会带到另一个分支；如果有冲突，则无法切换。",
   "c4280e2f9ff0e319": "切换分支",
+  "4842ee757edf39aa": "Rewind to this response?",
   "2369e92930d2d529": "从这里开始编辑？",
+  "ae9c5993f81b8dd7": "Every message after this response leaves the chat. “Revert files too” also undoes the edits made after it.",
   "987f9aa263ef7cfd": "对话将回退到这条消息之前，你的提示词和附件会回到输入框。选择“同时还原仓库”还会撤销你在此会话的仓库工作树中自己做的修改。项目文件夹本身的文件保持不变。",
   "2028c02df18f2ccd": "对话将回退到这条消息之前，你的提示词和附件会回到输入框。选择“同时还原文件”还会撤销你自己做的修改。",
   "cf29d70fe35f9529": "同时还原仓库",

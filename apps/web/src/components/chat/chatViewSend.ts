@@ -174,6 +174,8 @@ export async function rewindToMessage(input: {
   readonly threadId: ThreadId;
   readonly turnCount: number;
   readonly restoreFiles: boolean;
+  /** Rewinding to just after a response drops the later messages without recalling one. */
+  readonly keepComposer?: boolean;
   readonly checkpoint: ReturnType<typeof findRevertCheckpoint>;
   readonly draftTarget: ScopedThreadRef | DraftId;
   readonly composerHasPendingAttachments: boolean;
@@ -202,12 +204,14 @@ export async function rewindToMessage(input: {
     }
     const connection = readPreparedConnection(environmentId);
     if (!connection) throw new Error(m(msg("The environment is not connected.")));
-    const files = await prepareRevertedMessageAttachments({
-      message,
-      environmentId,
-      httpBaseUrl: connection.httpBaseUrl,
-      createAssetUrl: input.createAssetUrl,
-    });
+    const files = input.keepComposer
+      ? []
+      : await prepareRevertedMessageAttachments({
+          message,
+          environmentId,
+          httpBaseUrl: connection.httpBaseUrl,
+          createAssetUrl: input.createAssetUrl,
+        });
     const store = useComposerDraftStore.getState();
     const draft = store.getComposerDraft(draftTarget);
     if (
@@ -293,6 +297,7 @@ export async function rewindToMessage(input: {
       }),
     );
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
+    if (input.keepComposer) return { error: null, prompt: currentPrompt };
     const { prompt: restoredPrompt, mentions } = recallComposerMessage(message, attachmentChips);
     const nextPrompt =
       restoredPrompt.length === 0

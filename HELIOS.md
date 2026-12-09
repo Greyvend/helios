@@ -136,6 +136,12 @@ A thread's panel toggles (details, terminal drawer, right panel) sit at the end 
 (`helios/titlebarSlots.tsx`), the right panel's maximize toggle at the end of its own tab row, and
 Home has no header row of its own.
 
+**Rewind to here** (the undo arrow beside Copy and Fork under a response) removes every message after
+that response, so a thread drops a wrong turn without the noise. It reverts the turn of the next
+message Serge sent (T3 Code's **Edit from here**, which needs that provider's rollback) but puts
+nothing back in the composer; the dialog still offers to revert files too
+(`helios/rewindAfterResponse.ts`). The last response has no button: nothing follows it.
+
 Sending a message never scrolls a chat that is scrolled up: the view stays where Serge reads, and
 only **Scroll to end** goes to the end (`helios/sendKeepsPlace.ts`). A chat already at its end
 still follows the new turn and its output.
@@ -248,7 +254,11 @@ standalone commands and resume),
 `ChatView.tsx` (`data-chat-composer-bottom-spacer`), `DesktopWindow.ts` (36px top bar),
 `ThreadRelationshipsControl.browser.test.tsx` (panel below the error toast),
 `threadSidebarWidth.ts` (only the width Settings reads; the sidebar is gone) and
-`wireTransferBenchmark.integration.test.ts` (Helios service mocks).
+`wireTransferBenchmark.integration.test.ts` (Helios service mocks), and for Rewind to here
+`MessagesTimeline.logic.ts` (`rewindAfter` on response rows), `TimelineAssistantRows.tsx` (the
+button), `timelineRowContext.ts` and `MessagesTimeline.tsx` (`keepComposer` option),
+`useTimelineRewind.ts`, `chatViewSend.ts` and `ChatOverlayHosts.tsx` (`keepComposer` skips the
+composer restore and words the dialog).
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,
 `useThreadActions.ts`, `useThreadActionMenu.ts`, `useThreadLifecycle.tsx` and the settings files.

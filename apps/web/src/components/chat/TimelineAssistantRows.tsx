@@ -1,4 +1,6 @@
 import { ReadAloudButton, toastReadAloudError } from "./ReadAloudButton";
+import { RewindAfterResponseButton } from "~/helios/RewindAfterResponseButton";
+import type { RewindAfter } from "~/helios/rewindAfterResponse";
 import {
   clearReadAloudHover,
   hoverReadAloudWord,
@@ -104,6 +106,7 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             message={row.message}
             showCopyButton={row.showAssistantCopyButton}
             copyStreaming={row.assistantCopyStreaming}
+            rewindAfter={row.rewindAfter}
           />
         ) : null}
       </div>
@@ -210,6 +213,7 @@ export function AssistantMetaTimelineRow({
         message={row.message}
         showCopyButton={row.showAssistantCopyButton}
         copyStreaming={row.assistantCopyStreaming}
+        rewindAfter={row.rewindAfter}
         alwaysVisible
       />
     </div>
@@ -222,6 +226,7 @@ function AssistantMessageMeta({
   message,
   showCopyButton,
   copyStreaming,
+  rewindAfter,
   alwaysVisible = false,
 }: {
   className?: string;
@@ -229,6 +234,7 @@ function AssistantMessageMeta({
   message: ChatMessage;
   showCopyButton: boolean;
   copyStreaming: boolean;
+  rewindAfter?: RewindAfter | undefined;
   alwaysVisible?: boolean;
 }) {
   const ctx = use(TimelineRowCtx);
@@ -254,6 +260,9 @@ function AssistantMessageMeta({
       />
       {projectedItem?.item.type === "assistant_message" ? (
         <AssistantForkButton projectedItem={projectedItem} />
+      ) : null}
+      {rewindAfter && !message.streaming ? (
+        <RewindAfterResponseButton target={rewindAfter} />
       ) : null}
       {!message.streaming && projectedItem ? (
         <AssistantReplyButton message={message} itemId={projectedItem.sourceItemId} />

@@ -56,6 +56,11 @@ import {
   type TimelineEntry,
   type WorkLogEntry,
 } from "../../session-logic";
+import {
+  type RewindAfter,
+  rewindTargetsAfterResponses,
+  sameRewindAfter,
+} from "~/helios/rewindAfterResponse";
 import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
 import {
   idleCompactionOf,
@@ -677,6 +682,7 @@ type MessagesTimelineRowContent =
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
       revertTurnCount?: number | undefined;
+      rewindAfter?: RewindAfter | undefined;
       /** Another of your messages follows directly, so the two sit closer together. */
       groupedWithNext?: boolean;
       /** Another of your messages sits directly above, so the joined corners tighten. */
@@ -692,6 +698,7 @@ type MessagesTimelineRowContent =
       message: ChatMessage;
       showAssistantCopyButton: boolean;
       assistantCopyStreaming: boolean;
+      rewindAfter?: RewindAfter | undefined;
     }
   | {
       kind: "event";
@@ -1542,6 +1549,7 @@ function attachTrailingToolGroupsToAssistant(
       message: row.message,
       showAssistantCopyButton: row.showAssistantCopyButton,
       assistantCopyStreaming: row.assistantCopyStreaming,
+      rewindAfter: row.rewindAfter,
     });
   }
 
@@ -1828,6 +1836,11 @@ export function deriveMessagesTimelineRows(
     : new Map<MessageId, number>();
   const nextRows: MessagesTimelineRow[] = [];
   const terminalAssistantMessageIds = deriveTerminalAssistantMessageIds(timelineEntries);
+  const rewindTargets = rewindTargetsAfterResponses(
+    timelineEntries,
+    revertTurnCountByUserMessageId,
+    terminalAssistantMessageIds,
+  );
   const failedRunIds = failedTimelineRunIds(timelineEntries, input.latestRun ?? null);
   const liveSubagentEntryIds = liveSubagentCardEntryIds(timelineEntries);
   const retainedAssistantReplyIds = retainedAssistantReplyEntryIds(timelineEntries);
@@ -2551,6 +2564,7 @@ export function deriveMessagesTimelineRows(
         timelineEntry.message.role === "user"
           ? revertTurnCountByUserMessageId.get(timelineEntry.message.id)
           : undefined,
+      rewindAfter: showAssistantMeta ? rewindTargets.get(timelineEntry.message.id) : undefined,
     });
   }
 
@@ -3039,7 +3053,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.projectedItem === bm.projectedItem &&
         a.message === bm.message &&
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&
-        a.assistantCopyStreaming === bm.assistantCopyStreaming
+        a.assistantCopyStreaming === bm.assistantCopyStreaming &&
+        sameRewindAfter(a.rewindAfter, bm.rewindAfter)
       );
     }
 
@@ -3158,6 +3173,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.showAssistantCopyButton === bm.showAssistantCopyButton &&
         a.assistantCopyStreaming === bm.assistantCopyStreaming &&
         a.revertTurnCount === bm.revertTurnCount &&
+        sameRewindAfter(a.rewindAfter, bm.rewindAfter) &&
         a.groupedWithNext === bm.groupedWithNext &&
         a.groupedWithPrevious === bm.groupedWithPrevious &&
         a.continuesSteer === bm.continuesSteer
