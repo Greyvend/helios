@@ -295,6 +295,7 @@ export function InboxPage() {
         <InboxDetailsDialog
           key={selected.id}
           item={selected}
+          threadTitle={selectedThread?.title}
           onClose={() => setSelectedId(null)}
           onOpenThread={() => {
             setSelectedId(null);
