@@ -39,3 +39,51 @@ export function families<T extends { readonly id: string; readonly updatedAt: st
   }
   return { childrenOf, nested };
 }
+
+/** One row of the Tree graph: where its node sits and which family lines cross it. */
+export interface GraphRow<T> {
+  readonly thread: T;
+  /** The node's lane: 0 for a top thread, one more per parent above it. */
+  readonly depth: number;
+  /** The family's colour, counted over the families that have children. */
+  readonly family: number;
+  /** Lanes whose line runs through the whole row: a parent with more children below. */
+  readonly through: ReadonlyArray<number>;
+  /** The parent's lane the curve into this node leaves from, if it has a parent. */
+  readonly from: number | null;
+  /** Whether a line runs from the node down to its first child. */
+  readonly down: boolean;
+}
+
+/** Lays the top threads and their children out top to bottom, each child right under its parent. */
+export function graphRows<T extends { readonly id: string }>(
+  top: ReadonlyArray<T>,
+  childrenOf: ReadonlyMap<string, ReadonlyArray<T>>,
+): ReadonlyArray<GraphRow<T>> {
+  const rows: GraphRow<T>[] = [];
+  let familyCount = 0;
+  const walk = (
+    thread: T,
+    depth: number,
+    through: ReadonlyArray<number>,
+    from: number | null,
+    family: number,
+  ) => {
+    const children = childrenOf.get(thread.id) ?? [];
+    rows.push({ thread, depth, family, through, from, down: children.length > 0 });
+    children.forEach((child, index) =>
+      walk(
+        child,
+        depth + 1,
+        index < children.length - 1 ? [...through, depth] : through,
+        depth,
+        family,
+      ),
+    );
+  };
+  for (const thread of top) {
+    const hasChildren = (childrenOf.get(thread.id) ?? []).length > 0;
+    walk(thread, 0, [], null, hasChildren ? familyCount++ : -1);
+  }
+  return rows;
+}

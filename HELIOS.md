@@ -91,10 +91,10 @@ marks the Activity Center read.
 
 **Tree** on Threads (remembered per device) shows each thread under the thread that started it:
 a fork's parent, or the thread whose agent launched it (`t3_thread_launch`, `create_threads`), read
-from its first message's sender (`threadParents` from `HeliosInbox.ts`; `helios/families.ts`). A
-parent and its children share one soft surface; a family folds to a row of its threads' status
-dots, and opens on its own while one of them works or waits on Serge. Home's threads stay at the
-top, since Home is not in the list.
+from its first message's sender (`threadParents` from `HeliosInbox.ts`; `helios/families.ts`).
+A thread that relaunches another with the same brief takes that thread's parent. The rows draw a
+graph like a git history: each family has one line colour, the status dot is the node, and a child
+curves off its parent's line. Home's threads stay at the top, since Home is not in the list.
 
 Settle is the everyday "not now"; Archive is the rare, permanent one (`helios/settled.ts`). A
 thread settles by hand (Settle on its Threads row), after days without activity, or when its PR

@@ -72,7 +72,7 @@ import {
   timeAgo,
   workspaceThreads,
 } from "./state";
-import { families } from "./families";
+import { families, type GraphRow, graphRows } from "./families";
 import { openPane } from "./panes";
 import { PullRequestBadge } from "./PullRequestBadge";
 import { TicketLinks } from "./TicketLinks";
@@ -126,8 +126,6 @@ export function ThreadsPage() {
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState(readGroupBy);
   const [tree, setTree] = useState(readTree);
-  // A family's fold, by its root's id, when Serge changed it; otherwise it opens while its threads work.
-  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   // Folded whenever the view opens or its grouping changes; never remembered.
   const [settledOpen, setSettledOpen] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
@@ -291,10 +289,14 @@ export function ThreadsPage() {
     });
   };
 
-  const row = (thread: EnvironmentThreadShell) => (
+  const row = (
+    thread: EnvironmentThreadShell,
+    graph?: { readonly row: GraphRow<EnvironmentThreadShell>; readonly deepest: number },
+  ) => (
     <ThreadRow
       key={`${thread.environmentId}:${thread.id}`}
       thread={thread}
+      graph={graph}
       project={projectTitle.get(thread.projectId) ?? null}
       tickets={ticketsOf(thread)}
       resumedAt={resumedAt[thread.id] ?? null}
@@ -316,37 +318,13 @@ export function ThreadsPage() {
     />
   );
 
-  /** A thread with the threads it started under it, on one shared surface. */
-  const node = (thread: EnvironmentThreadShell): ReactNode => {
-    const children = tied?.childrenOf.get(thread.id) ?? [];
-    if (children.length === 0) return row(thread);
-    const descendants = (item: EnvironmentThreadShell): EnvironmentThreadShell[] =>
-      (tied?.childrenOf.get(item.id) ?? []).flatMap((child) => [child, ...descendants(child)]);
-    const all = descendants(thread);
-    const open = folds.get(thread.id) ?? all.some((item) => isWorking(item) || needsUser(item));
-    const toggle = () => setFolds((current) => new Map(current).set(thread.id, !open));
-    const branch = (item: EnvironmentThreadShell): ReactNode => {
-      const kids = tied?.childrenOf.get(item.id) ?? [];
-      return (
-        <div key={`${item.environmentId}:${item.id}`} className="flex flex-col gap-px">
-          {row(item)}
-          {kids.length === 0 ? null : (
-            <div className="flex flex-col gap-px pl-5">{kids.map(branch)}</div>
-          )}
-        </div>
-      );
-    };
-    return (
-      <div
-        key={`${thread.environmentId}:${thread.id}`}
-        data-thread-family
-        className="flex flex-col gap-px rounded-xl bg-muted/40 p-0.5"
-      >
-        {row(thread)}
-        {open ? <div className="flex flex-col gap-px pl-5">{children.map(branch)}</div> : null}
-        <FamilyFold threads={all} open={open} onToggle={toggle} />
-      </div>
-    );
+  /** Plain rows, or in Tree the top threads with their children drawn as a graph. */
+  const list = (threads: ReadonlyArray<EnvironmentThreadShell>): ReactNode => {
+    if (tied === null) return threads.map((thread) => row(thread));
+    const rows = graphRows(threads, tied.childrenOf);
+    // Titles line up across the section, right of its deepest lane.
+    const deepest = Math.max(0, ...rows.map((item) => item.depth));
+    return rows.map((graph) => row(graph.thread, { row: graph, deepest }));
   };
   return (
     <SidebarInset {...workspaceAreaProps("threads", 1)} className="h-dvh min-h-0 overflow-hidden">
@@ -407,7 +385,7 @@ export function ThreadsPage() {
             row={row}
           />
           <Section plain title={gt`Starred`} count={topStarred.length}>
-            {topStarred.map(node)}
+            {list(topStarred)}
           </Section>
           <Section
             plain
@@ -415,7 +393,7 @@ export function ThreadsPage() {
             count={topWaiting.length}
             {...(needle === "" ? {} : { empty: gt`No matches.` })}
           >
-            {topWaiting.map(node)}
+            {list(topWaiting)}
           </Section>
           {orderedGroups.map(([title, members]) => (
             <Section
@@ -425,7 +403,7 @@ export function ThreadsPage() {
               count={members.length}
               {...(needle === "" ? {} : { empty: gt`No matches.` })}
             >
-              {members.map(node)}
+              {list(members)}
             </Section>
           ))}
           <SettledSection
@@ -433,7 +411,7 @@ export function ThreadsPage() {
             open={settledOpen}
             onToggle={() => setSettledOpen((value) => !value)}
           >
-            {settled.map(row)}
+            {settled.map((thread) => row(thread))}
           </SettledSection>
           {needle === "" && visible.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground text-sm">
@@ -564,7 +542,7 @@ function PriorityBlock(props: {
         </div>
       </div>
       {linked.length === 0 ? null : (
-        <div className="ml-6 flex flex-col gap-px">{linked.map(props.row)}</div>
+        <div className="ml-6 flex flex-col gap-px">{linked.map((thread) => props.row(thread))}</div>
       )}
     </div>
   );
@@ -576,6 +554,10 @@ function ThreadRow(props: {
   readonly tickets: ReadonlyArray<ThreadTicket>;
   /** Set while the thread's latest turn is the one Helios resumed after a restart. */
   readonly resumedAt: string | null;
+  /** Set in Tree: the row's place in the graph, drawn in place of its status dot. */
+  readonly graph?:
+    | { readonly row: GraphRow<EnvironmentThreadShell>; readonly deepest: number }
+    | undefined;
   readonly onOpen: (beside: boolean) => void;
   readonly onRename: ((title: string) => void) | undefined;
   readonly onAnswer: (answer: ThreadAnswer) => Promise<boolean>;
@@ -605,17 +587,24 @@ function ThreadRow(props: {
           )
         : {})}
       className={cn(
-        "group/row flex items-start gap-3 rounded-lg py-2 pr-2 pl-3",
+        "group/row relative flex items-start gap-3 rounded-lg py-2 pr-2 pl-3",
         ROW_LINK_CLASS,
         "bg-transparent",
       )}
+      style={
+        props.graph === undefined ? undefined : { paddingLeft: laneX(props.graph.deepest) + 16 }
+      }
     >
-      <span
-        className={cn(
-          "mt-1.5 size-2 shrink-0 rounded-full",
-          pill?.dotClass ?? "bg-muted-foreground/30",
-        )}
-      />
+      {props.graph === undefined ? (
+        <span
+          className={cn(
+            "mt-1.5 size-2 shrink-0 rounded-full",
+            pill?.dotClass ?? "bg-muted-foreground/30",
+          )}
+        />
+      ) : (
+        <GraphLane graph={props.graph.row} dotClass={pill?.dotClass ?? "bg-muted-foreground/40"} />
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
           {onRename === undefined || draftTitle === null ? (
@@ -720,44 +709,62 @@ function ThreadRow(props: {
   );
 }
 
-/** A family's fold: its threads' status dots and count while folded, a small Fold once open. */
-function FamilyFold(props: {
-  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
-  readonly open: boolean;
-  readonly onToggle: () => void;
+// Each family's line colour; a lone thread draws only its node.
+const LANE_COLORS = [
+  { line: "bg-sky-500/55", stroke: "stroke-sky-500/55" },
+  { line: "bg-violet-500/55", stroke: "stroke-violet-500/55" },
+  { line: "bg-amber-500/55", stroke: "stroke-amber-500/55" },
+  { line: "bg-emerald-500/55", stroke: "stroke-emerald-500/55" },
+  { line: "bg-pink-500/55", stroke: "stroke-pink-500/55" },
+] as const;
+const LANE_STEP = 16;
+// The title line's middle: the row's 8px padding plus half its 20px line.
+const NODE_Y = 18;
+const laneX = (depth: number) => 16 + depth * LANE_STEP;
+
+/** A row's slice of the Tree graph, like a git history: the node, its curve in and lines through. */
+function GraphLane(props: {
+  readonly graph: GraphRow<EnvironmentThreadShell>;
+  readonly dotClass: string;
 }) {
-  const gt = useGT();
-  const count = props.threads.length;
+  const { depth, from, through, down, family } = props.graph;
+  const color = LANE_COLORS[Math.max(family, 0) % LANE_COLORS.length]!;
+  const x = laneX(depth);
+  // Rows sit 1px apart; the lines reach across the gap so they read as one.
+  const line = "absolute -bottom-px w-0.5 -translate-x-1/2 rounded-full";
   return (
-    <button
-      type="button"
-      aria-expanded={props.open}
-      onClick={props.onToggle}
-      className="mb-1 ml-8 flex w-fit cursor-pointer items-center gap-1.5 rounded-full px-2 py-0.5 text-muted-foreground text-xs outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-y-0 left-0"
+      style={{ width: x + 8 }}
     >
-      {props.open ? (
-        <>
-          <ChevronDownIcon className="size-3" />
-          {gt`Fold`}
-        </>
-      ) : (
-        <>
-          <span className="flex gap-0.5">
-            {props.threads.slice(0, 8).map((thread) => (
-              <span
-                key={thread.id}
-                className={cn(
-                  "size-1.5 rounded-full",
-                  resolveThreadStatusPill({ thread })?.dotClass ?? "bg-muted-foreground/40",
-                )}
-              />
-            ))}
-          </span>
-          {count === 1 ? gt`1 derived thread` : gt`${{ count }} derived threads`}
-          <ChevronRightIcon className="size-3" />
-        </>
+      {through.map((level) => (
+        <span
+          key={level}
+          className={cn(line, "top-0", color.line)}
+          style={{ left: laneX(level) }}
+        />
+      ))}
+      {down ? <span className={cn(line, color.line)} style={{ left: x, top: NODE_Y }} /> : null}
+      {from === null ? null : (
+        <svg className="absolute top-0 left-0 overflow-visible" width={x + 8} height={NODE_Y}>
+          <path
+            d={`M${laneX(from)} 0 C${laneX(from)} ${NODE_Y * 0.7}, ${x} ${NODE_Y * 0.35}, ${x} ${NODE_Y}`}
+            className={color.stroke}
+            strokeWidth={2}
+            fill="none"
+            strokeLinecap="round"
+          />
+        </svg>
       )}
-    </button>
+      <span
+        className={cn(
+          "absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
+          props.dotClass,
+        )}
+        style={{ left: x, top: NODE_Y }}
+      />
+    </span>
   );
 }
 
