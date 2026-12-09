@@ -2,6 +2,7 @@ import { OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import * as HeliosInbox from "../../../helios/HeliosInbox.ts";
+import { moveThreadToProject } from "../../../helios/moveThread.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { dispatchFailure, newCommandId, readThread } from "../../threadAccess.ts";
 import { HeliosToolkit } from "./tools.ts";
@@ -79,6 +80,17 @@ export const layer = McpToolAccess.toLayer(HeliosToolkit, {
           })
           .pipe(Effect.mapError(dispatchFailure));
         return { sequence: result.sequence };
+      }),
+  ),
+  helios_thread_move: McpToolAccess.writesThreads(
+    (input) => [input.threadId],
+    (input) =>
+      Effect.gen(function* () {
+        const { projection } = yield* readThread(input.threadId);
+        return yield* moveThreadToProject({
+          threadId: projection.thread.id,
+          projectId: input.projectId,
+        }).pipe(Effect.mapError(toFailure));
       }),
   ),
 });

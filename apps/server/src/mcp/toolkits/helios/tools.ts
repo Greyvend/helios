@@ -13,6 +13,7 @@ import {
   HeliosPrioritiesSetInput,
   HeliosTodoAskInput,
   OrchestratorMcpFailure,
+  ProjectId,
   ThreadId,
   ThreadTag,
 } from "@t3tools/contracts";
@@ -20,7 +21,9 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 
+import { ProjectStoreV2 } from "../../../orchestration-v2/ProjectStore.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import { ScheduledTaskService } from "../../../scheduledTasks/ScheduledTaskService.ts";
 
 import * as HeliosInbox from "../../../helios/HeliosInbox.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -119,6 +122,21 @@ const ThreadTagTool = Tool.make("helios_thread_tag", {
   success: Schema.Struct({ sequence: Schema.Number }),
 }).annotate(Tool.Destructive, false);
 
+const ThreadMoveTool = Tool.make("helios_thread_move", {
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    ProjectStoreV2,
+    ScheduledTaskService,
+  ],
+  description:
+    "List a thread under another project, as Serge asks a project's main chat to include a chat. It keeps its folder, branch and conversation; it must not be running. Omit `threadId` for this thread.",
+  parameters: Schema.Struct({ threadId: Schema.optional(ThreadId), projectId: ProjectId }),
+  success: Schema.Struct({ moved: Schema.Boolean }),
+}).annotate(Tool.Destructive, false);
+
 export const HeliosToolkit = Toolkit.make(
   InboxReadTool,
   InboxSyncTool,
@@ -129,4 +147,5 @@ export const HeliosToolkit = Toolkit.make(
   JobReportTool,
   PrioritiesSetTool,
   ThreadTagTool,
+  ThreadMoveTool,
 );

@@ -41,7 +41,7 @@ numbered migrations, so upstream migrations never collide with it.
 Agents get extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helios_inbox_update`,
 `helios_inbox_create`, `helios_todo_ask` (a thread's decision for Serge, under Waiting on you),
 `helios_job_report` (a scheduled job's one-line result, shown on Schedules),
-`helios_priorities_set` (the day's priorities, stored beside the inbox) and `helios_thread_tag`
+`helios_priorities_set` (the day's priorities, stored beside the inbox), `helios_thread_move` (a thread to another project, the way the tab menu's **Move to project** does) and `helios_thread_tag`
 (`risk:<low|medium|high>`, `helios:system`, `helios:orchestrator`, `helios:project-home`).
 
 The **To-do** page (the Inbox tab before; its route and tools keep the inbox name) has two
@@ -89,7 +89,7 @@ tells the agent to write PRs as full GitHub links or `owner/repo#12`
 Every project has a main chat, its own Home under Helios Home (`helios/ProjectHeading.tsx`). On
 Threads grouped by project, the project's icon and name open it; the first click starts it, tagged
 `helios:project-home`, and the server gives it standing instructions (`homeInstructions.ts`): it
-starts larger work as chats in the project that report back to it. The heading's menu renames the
+starts larger work as chats in the project that report back to it, and moves a chat into the project with `helios_thread_move` when asked. A moved thread keeps its folder and branch; a running thread or one with a linked PR stays where it is (`apps/server/src/helios/moveThread.ts`). The heading's menu renames the
 project or picks its emoji icon (T3 Code's project title and icon).
 
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast,
@@ -130,7 +130,7 @@ within 3 seconds closes it. ⌃⇧P (Alt+Shift+P off macOS) pins or unpins the t
 first. Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and on desktop Cmd+1…8 pick that tab and
 Cmd+9 the last (T3 Code's `thread.jump.N` keys, which picked the removed sidebar's rows). ⌘T, or the
 **+** at the row's end, shows a **New tab** while Cmd-K picks what it opens. A tab drags to a new
-place, and its context menu pins it, splits it into a pane, forks its thread from the latest response, renames its thread in place, copies a link to it (it pastes into a chat as a thread link the agent can read), archives its thread, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
+place, and its context menu pins it, splits it into a pane, forks its thread from the latest response, renames its thread in place, copies a link to it (it pastes into a chat as a thread link the agent can read), marks its thread unread (⌘⇧U, Alt+Shift+U off macOS) so it waits on Threads as Completed, moves its thread to another project, archives its thread, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
 pane still closes that surface's own tab. The tabs stay across restarts (local storage).
 
 Threads open side by side in one window (`helios/HeliosPanes.tsx`): Cmd-click a row on Threads, or
@@ -247,7 +247,7 @@ Expect conflicts only in the hook points: `__root.tsx` (mounts the workspace wit
 `McpSignIn.ts` (helper fallback), `RpcInstrumentation.ts`, `ws.test.ts`, `agentContextBudget.json`,
 `TimelineAssistantRows.tsx` (author name),
 `_chat.index.tsx` (`<HeliosHomeRedirect>`), `rpc.ts`, `ws.ts`, `runtimeLayer.ts`, `McpHttpServer.ts`, `RpcAuthorization.ts`,
-`clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
+`clientRpcPermissions.ts`, `client.ts` (subscription tag list), `AgentContextBudget.test.ts` (`ProjectStoreV2` mock for `helios_thread_move`), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `DesktopClerk.ts` (`helios://ticket` links, scheme registration), `build-desktop-artifact.ts` (`helios` scheme), `DesktopWebLinkCoordinator.tsx` (`heliosLinkAppPath`), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
 `recordThreadActivity`, `heliosToastTimeout`, toasts while unfocused without desktop notifications),
 `SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view, `<HeliosTabs>` under the top bar, one-row `--helios-nav-height`, `--helios-tabs-height`),

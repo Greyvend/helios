@@ -164,6 +164,7 @@ import * as ScheduledTasks from "./scheduledTasks/ScheduledTaskService.ts";
 import * as HeliosInbox from "./helios/HeliosInbox.ts";
 import * as HeliosThreadOpener from "./helios/HeliosThreadOpener.ts";
 import * as HeliosLinear from "./helios/HeliosLinear.ts";
+import { moveThreadToProject } from "./helios/moveThread.ts";
 import * as HeliosTerminalRun from "./helios/HeliosTerminalRun.ts";
 import * as Workflows from "./workflows/Workflows.ts";
 import * as WorkflowRuntime from "./workflows/WorkflowRuntime.ts";
@@ -3169,6 +3170,7 @@ export const layerWsRpc = (
         [WS_METHODS.heliosAppUpdateApply]: (input) => heliosInbox.applyAppUpdate(input),
         [WS_METHODS.heliosInboxOpen]: (input) =>
           HeliosThreadOpener.HeliosThreadOpener.use((opener) => opener.open(input)),
+        [WS_METHODS.heliosThreadMove]: (input) => moveThreadToProject(input),
         [WS_METHODS.heliosTicketGet]: (input) =>
           HeliosLinear.HeliosLinear.use((linear) => linear.ticket(input.id)),
         [WS_METHODS.heliosTerminalRunWatch]: (input) =>

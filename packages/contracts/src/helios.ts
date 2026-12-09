@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { IsoDateTime, NonNegativeInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 
 export const HELIOS_ORCHESTRATOR_TAG = "helios:orchestrator";
 /** A project's main chat: its heading on Threads opens it. */
@@ -275,6 +281,10 @@ export const HeliosInboxOpenResult = Schema.Struct({ threadId: ThreadId });
 export type HeliosInboxOpenResult = typeof HeliosInboxOpenResult.Type;
 
 export const HeliosTicketInput = Schema.Struct({ id: TrimmedNonEmptyString });
+
+/** Lists a thread under another project. It keeps its folder, branch and conversation. */
+export const HeliosThreadMoveInput = Schema.Struct({ threadId: ThreadId, projectId: ProjectId });
+export const HeliosThreadMoveResult = Schema.Struct({ moved: Schema.Boolean });
 
 /** A Linear issue as its hover card shows it. */
 export const HeliosTicket = Schema.Struct({

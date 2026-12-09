@@ -35,10 +35,11 @@ import { configuredHostedAppUrl } from "~/hostedPairing";
 import { m } from "~/i18n/messages";
 import { copyThreadReference } from "~/lib/copyThreadReference";
 import { cn } from "~/lib/utils";
-import { useQuietThreadShells } from "~/state/entities";
+import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { openPane } from "./panes";
 import { canForkThread, useForkThread } from "./useForkThread";
+import { useMoveThread } from "./useMoveThread";
 import { useRenameThread } from "./useRenameThread";
 import { pickOrchestrator } from "./state";
 import {
@@ -57,6 +58,8 @@ import {
 
 const isMac = () => navigator.platform.startsWith("Mac");
 const PINNED_NOTICE_MS = 3000;
+// Unread marks a finished turn, so a thread with none has nothing to come back to.
+const hasFinishedTurn = canForkThread;
 // ⌘W there closes that surface's own tab or terminal, as in T3 Code.
 const OWN_CLOSE_AREAS =
   '[data-workspace-area="terminal"], [data-workspace-area="panel"], [data-right-panel-tabbar], [data-right-panel-surface-content], [data-helios-pane]';
@@ -75,6 +78,8 @@ export function HeliosTabs(props: {
   const threadActions = useThreadActions();
   const renameThread = useRenameThread();
   const forkThread = useForkThread();
+  const moveThread = useMoveThread();
+  const projects = useProjects();
   const [renaming, setRenaming] = useState<string | null>(null);
   const tabs = useSyncExternalStore(tabStore.subscribe, tabStore.snapshot);
   const threads = useQuietThreadShells();
@@ -145,6 +150,12 @@ export function HeliosTabs(props: {
     if (result._tag === "Success") closeTab(key);
   };
 
+  // Leaves the tab too: a thread on screen is read again at once.
+  const markUnread = (tab: Tab) => {
+    threadActions.markThreadUnread(scopeThreadRef(tab.environmentId, tab.threadId));
+    void leave(tabKey(tab));
+  };
+
   const openNewTab = () => {
     openCommandPalette();
     setNewTabSession(useCommandPaletteStore.getState().session);
@@ -152,7 +163,8 @@ export function HeliosTabs(props: {
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.repeat) return;
-    const active = shown.find(({ tab }) => tabKey(tab) === mainKey)?.tab;
+    const activeEntry = shown.find(({ tab }) => tabKey(tab) === mainKey);
+    const active = activeEntry?.tab;
     const mod = isMac() ? event.metaKey : event.ctrlKey;
     // T3 Code's thread.jump.N (Cmd+1…9 on desktop) picked sidebar rows; Helios has tabs instead.
     if (mod && !isCommandPaletteOpen() && !isModelPickerOpen()) {
@@ -186,6 +198,16 @@ export function HeliosTabs(props: {
       const key = tabKey(active);
       if (active.pinned && notice !== key) setNotice(key);
       else close(key);
+      return;
+    }
+    const unread = isMac()
+      ? event.metaKey && event.shiftKey && !event.ctrlKey && !event.altKey
+      : event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey;
+    if (event.code === "KeyU" && unread && active !== undefined) {
+      if (!hasFinishedTurn(activeEntry?.thread)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      markUnread(active);
       return;
     }
     const pin = isMac()
@@ -222,8 +244,12 @@ export function HeliosTabs(props: {
     const key = tabKey(tab);
     const pinShortcut = isMac() ? "⌃⇧P" : "Alt+Shift+P";
     const closeShortcut = isMac() ? "⌘W" : "Ctrl+W";
+    const unreadShortcut = isMac() ? "⌘⇧U" : "Alt+Shift+U";
     const at = shown.findIndex((item) => tabKey(item.tab) === key);
     const thread = shown[at]?.thread;
+    const destinations = projects.filter(
+      (project) => project.environmentId === tab.environmentId && project.id !== thread?.projectId,
+    );
     const picked = await api.contextMenu.show(
       [
         {
@@ -236,6 +262,26 @@ export function HeliosTabs(props: {
         { id: "fork", label: gt`Fork`, icon: "git-branch", disabled: !canForkThread(thread) },
         { id: "rename", label: gt`Rename…`, icon: "pencil", separatorBefore: true },
         { id: "copy", label: gt`Copy link`, icon: "copy" },
+        {
+          id: "unread",
+          label: gt`Mark as unread`,
+          icon: "mail-open",
+          detail: unreadShortcut,
+          disabled: !hasFinishedTurn(thread),
+        },
+        {
+          id: "move",
+          label: gt`Move to project`,
+          icon: "folder-tree",
+          disabled: destinations.length === 0,
+          children: destinations.map((project) => ({
+            id: `move:${project.id}`,
+            label:
+              project.projectIcon?.kind === "emoji"
+                ? `${project.projectIcon.emoji} ${project.title}`
+                : project.title,
+          })),
+        },
         {
           id: "close",
           label: gt`Close tab`,
@@ -265,7 +311,11 @@ export function HeliosTabs(props: {
     else if (picked === "beside") openPane(tab);
     else if (picked === "archive") void archive(tab);
     else if (picked === "rename") setRenaming(key);
-    else if (picked === "fork" && thread !== undefined) void forkThread(thread);
+    else if (picked === "unread") markUnread(tab);
+    else if (picked?.startsWith("move:") && thread !== undefined) {
+      const project = destinations.find((candidate) => `move:${candidate.id}` === picked);
+      if (project !== undefined) void moveThread(thread, project);
+    } else if (picked === "fork" && thread !== undefined) void forkThread(thread);
     else if (picked === "copy" && thread !== undefined) {
       void copyThreadReference(
         threadChipCopyTarget(tab, thread.title, configuredHostedAppUrl(), m),

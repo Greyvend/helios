@@ -8280,6 +8280,8 @@
   "ae995bf13359c919": "Fork",
   "73d28359cd450c43": "Rename…",
   "3e8600bbd366d3b6": "リンクをコピー",
+  "6697777f0efc4822": "Mark as unread",
+  "6812b206d45ffb8f": "Move to project",
   "fde4e843d123ffe2": "Close tab",
   "5cd8bf7293ce509b": "Close other tabs",
   "123051a00e03b44e": "Close tabs to the right",
@@ -8546,6 +8548,8 @@
   "8ff909af546833a0": "Couldn't reach that thread. Try again.",
   "90a89f5c750dbdc7": "Couldn't open that thread. Try again.",
   "2987a36f07286d81": "Couldn't open that link. Try again.",
+  "0c5ae785e87b6190": ["Moved to ", ["project"]],
+  "f87d2d384e3b23b9": "Could not move the thread",
   "fc37d0dc21caa8aa": [
     [
       "count",
