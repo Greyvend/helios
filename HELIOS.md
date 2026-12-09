@@ -19,7 +19,7 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 | Area      | What it does                                                                                                                                                                                                                                      |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                      |
-| Inbox     | A to-do queue for pending Helios questions and approvals, source items, and manually added tasks. Open an item for its details and actions. Use **Add to Inbox** or ask an agent to add a to-do.                                                  |
+| To-do     | **Waiting on you**: the decisions Helios threads wait on (questions, approvals, asks), answered right there. **Inbox** below: Slack, Linear and Gmail items and manual to-dos. Use **Add to Inbox** or ask an agent to add a to-do.               |
 | Threads   | Work already underway in Helios. Linked daily priorities appear above starred chats, chats waiting for your input, and the rest grouped by status, project or custom group. Settled chats are folded at the bottom. Open a row to enter its chat. |
 | Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless yes could hurt.                                                                                                                                        |
 | Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                       |
@@ -38,12 +38,19 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 The inbox table is created by the service on start (`CREATE TABLE IF NOT EXISTS`), outside the
 numbered migrations, so upstream migrations never collide with it.
 
-Agents get six extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helios_inbox_update`,
+Agents get extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helios_inbox_update`,
+`helios_inbox_create`, `helios_todo_ask` (a thread's decision for Serge, under Waiting on you),
 `helios_job_report` (a scheduled job's one-line result, shown on Schedules),
 `helios_priorities_set` (the day's priorities, stored beside the inbox) and `helios_thread_tag`
 (`group:<name>`, `risk:<low|medium|high>`, `helios:system`, `helios:orchestrator`).
 
-Inbox combines actions from integrated sources, pending Helios requests, and manual to-dos.
+The **To-do** page (the Inbox tab before; its route and tools keep the inbox name) has two
+sections. **Waiting on you** holds thread work: each thread's pending question or approval, and the
+ask it filed with `helios_todo_ask` when its work stopped on Serge's decision. Every thread is told
+to file one (`HELIOS_THREAD_INSTRUCTIONS`); Home files them for the workers that report to it. A
+thread keeps one ask, a newer one replaces it, and Serge's next message in that thread closes it
+(a message another thread sends does not). An item opens with a reply box that answers the thread.
+The tab's count is this section. **Inbox** below holds items from the sources and manual to-dos.
 Dragging an item keeps its place on that device. **Start a thread** sends the selected item to Home
 to route it to a project. Opening a Claude item imports its transcript and shows the chat in Threads.
 The chat follows the transcript until someone continues it in Helios. Imported sessions match the

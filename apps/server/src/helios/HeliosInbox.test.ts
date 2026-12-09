@@ -300,6 +300,27 @@ it.layer(layer)("HeliosInbox", (it) => {
       }),
   );
 
+  it.effect("closes a thread's ask when Serge writes in that thread, not when a thread does", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const message = (id: string, at: string, senderThreadId?: string) =>
+        sql`INSERT INTO orchestration_v2_projection_messages
+            (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
+          VALUES (${id}, 'asker', 'user', 0, ${at}, ${at}, ${JSON.stringify({ text: "x", senderThreadId })})`;
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      const threadId = ThreadId.make("asker");
+      yield* inbox.ask({ threadId, title: "Pick a schema" });
+      const asked = yield* inbox.ask({ threadId, title: "Merge the PR?", risk: "medium" });
+      expect(asked).toMatchObject({ id: "helios:ask:asker", source: "helios", tier: 1, threadId });
+      expect((yield* inbox.snapshot({})).items).toEqual([asked]);
+
+      yield* message("from-home", "2026-12-01T10:00:00Z", "home");
+      expect((yield* inbox.snapshot({})).items).toEqual([asked]);
+      yield* message("from-serge", "2026-12-01T11:00:00Z");
+      expect((yield* inbox.snapshot({})).items).toEqual([]);
+    }),
+  );
+
   it.effect(
     "resolves an item a later scan no longer reports, and keeps it when the scan failed",
     () =>

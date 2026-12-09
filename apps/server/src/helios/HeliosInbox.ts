@@ -3,6 +3,7 @@
 import {
   ThreadId,
   type HeliosInboxCreateInput,
+  type HeliosTodoAskInput,
   type HeliosAppUpdateApplyInput,
   HeliosInboxError,
   HeliosInboxItem,
@@ -48,6 +49,9 @@ export class HeliosInbox extends Context.Service<
     ) => Stream.Stream<HeliosInboxSnapshot, HeliosInboxError>;
     readonly create: (
       input: HeliosInboxCreateInput,
+    ) => Effect.Effect<HeliosInboxItem, HeliosInboxError>;
+    readonly ask: (
+      input: HeliosTodoAskInput & { readonly threadId: ThreadId },
     ) => Effect.Effect<HeliosInboxItem, HeliosInboxError>;
     readonly syncTodoist: (
       input: HeliosTodoistSyncInput,
@@ -222,13 +226,6 @@ const make = Effect.gen(function* () {
       };
     });
   });
-  const pendingChanges = Stream.fromEffectSchedule(
-    pendingItems.pipe(
-      Effect.map((items) => JSON.stringify(items)),
-      Effect.orElseSucceed(() => ""),
-    ),
-    Schedule.spaced("2 seconds"),
-  ).pipe(Stream.changes, Stream.as(undefined));
 
   const create = Effect.fn("HeliosInbox.create")(
     function* (input: HeliosInboxCreateInput) {
@@ -257,8 +254,63 @@ const make = Effect.gen(function* () {
     Effect.mapError(inboxError("Could not add the Inbox item.")),
   );
 
+  // One open ask per thread: a newer ask from the same thread replaces it.
+  const ask = Effect.fn("HeliosInbox.ask")(
+    function* (input: HeliosTodoAskInput & { readonly threadId: ThreadId }) {
+      const at = DateTime.formatIso(yield* DateTime.now);
+      const { threadId, tier, risk, ...details } = input;
+      const item: HeliosInboxItem = {
+        ...details,
+        id: `helios:ask:${threadId}`,
+        source: "helios",
+        externalId: threadId,
+        who: null,
+        quote: null,
+        url: null,
+        tier: tier ?? 1,
+        risk: risk ?? null,
+        at,
+        firstSeenAt: at,
+        updatedAt: at,
+        state: "open",
+        snoozedUntil: null,
+        threadId,
+      };
+      yield* write(item);
+      yield* notify;
+      return item;
+    },
+    Effect.mapError(inboxError("Could not add the To-do item.")),
+  );
+
+  // Serge's own message in the thread (not one another thread sent) answers its ask.
+  const resolveAnsweredAsks = Effect.gen(function* () {
+    const now = DateTime.formatIso(yield* DateTime.now);
+    const rows = yield* sql<{ readonly id: string }>`
+      UPDATE helios_inbox_items
+      SET state = 'resolved', updated_at = ${now},
+        data = json_set(data, '$.state', 'resolved', '$.updatedAt', ${now})
+      WHERE id GLOB 'helios:ask:*' AND state IN ('open', 'later')
+        AND EXISTS (
+          SELECT 1 FROM orchestration_v2_projection_messages m
+          WHERE m.thread_id = json_extract(helios_inbox_items.data, '$.threadId')
+            AND m.role = 'user'
+            AND json_extract(m.payload_json, '$.senderThreadId') IS NULL
+            AND m.created_at > json_extract(helios_inbox_items.data, '$.at'))
+      RETURNING id`;
+    return rows.length;
+  });
+  const pendingChanges = Stream.fromEffectSchedule(
+    Effect.all([pendingItems, resolveAnsweredAsks]).pipe(
+      Effect.map((state) => JSON.stringify(state)),
+      Effect.orElseSucceed(() => ""),
+    ),
+    Schedule.spaced("2 seconds"),
+  ).pipe(Stream.changes, Stream.as(undefined));
+
   const snapshot = Effect.fn("HeliosInbox.snapshot")(
     function* (input: HeliosInboxListInput) {
+      yield* resolveAnsweredAsks;
       const now = DateTime.toEpochMillis(yield* DateTime.now);
       const items = (yield* readAll).map((item) =>
         item.state === "later" && item.snoozedUntil !== null && time(item.snoozedUntil) <= now
@@ -604,6 +656,7 @@ const make = Effect.gen(function* () {
   );
 
   return HeliosInbox.of({
+    ask,
     create,
     snapshot,
     subscribe,

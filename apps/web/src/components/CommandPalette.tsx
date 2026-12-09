@@ -74,7 +74,7 @@ import {
   FolderGit2Icon,
   FolderIcon,
   FolderPlusIcon,
-  InboxIcon,
+  ListChecksIcon,
   ListTodoIcon,
   MessageSquareDashedIcon,
   LinkIcon,
@@ -1864,7 +1864,7 @@ function OpenCommandPaletteDialog(props: {
 
   for (const { to, title, Icon } of [
     { to: "/orchestrator", title: gt`Home`, Icon: SunIcon },
-    { to: "/inbox", title: gt`Inbox`, Icon: InboxIcon },
+    { to: "/inbox", title: gt`To-do`, Icon: ListChecksIcon },
     { to: "/threads", title: gt`Threads`, Icon: ListTodoIcon },
     { to: "/schedules", title: gt`Schedules`, Icon: CalendarClockIcon },
   ] as const) {

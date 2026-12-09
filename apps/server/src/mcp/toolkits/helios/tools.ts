@@ -11,6 +11,7 @@ import {
   HeliosJobReportInput,
   HeliosPriorities,
   HeliosPrioritiesSetInput,
+  HeliosTodoAskInput,
   OrchestratorMcpFailure,
   ThreadId,
   ThreadTag,
@@ -37,7 +38,7 @@ const shared = {
 const InboxReadTool = Tool.make("helios_inbox_read", {
   ...shared,
   description:
-    "Read the user's Helios inbox: Slack, Linear and Gmail items waiting on them, with each item's state, the last scan time and today's priorities.",
+    "Read the user's Helios To-do: decisions threads wait on (source `helios`) and Inbox items from Slack, Linear and Gmail, with each item's state, the last scan time and today's priorities.",
   parameters: HeliosInboxListInput,
   success: HeliosInboxSnapshot,
 })
@@ -57,6 +58,14 @@ const InboxCreateTool = Tool.make("helios_inbox_create", {
   description:
     "When the user asks to add a to-do, save it in their Inbox without starting a chat. Return the saved item and its ID.",
   parameters: HeliosInboxCreateInput,
+  success: HeliosInboxItem,
+}).annotate(Tool.Destructive, false);
+
+const TodoAskTool = Tool.make("helios_todo_ask", {
+  ...shared,
+  description:
+    "When a thread's work stops on a decision or review only the user can give, put it on their To-do under Waiting on you, linked to the thread. Ask the decision in `title`; give the options in `suggestions`. One open ask per thread: a new one replaces it, and the user's next message in the thread closes it.",
+  parameters: HeliosTodoAskInput,
   success: HeliosInboxItem,
 }).annotate(Tool.Destructive, false);
 
@@ -114,6 +123,7 @@ export const HeliosToolkit = Toolkit.make(
   InboxReadTool,
   InboxSyncTool,
   InboxCreateTool,
+  TodoAskTool,
   TodoistSyncTool,
   InboxUpdateTool,
   JobReportTool,

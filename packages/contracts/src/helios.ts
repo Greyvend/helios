@@ -33,10 +33,10 @@ const Tier = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 })).anno
     "0: someone outside waits today or prod is affected. 1: blocked on the user's decision. 2: a review, merge or question for the user. 3: a soft ask.",
 });
 
-/** How much a careless Go could hurt; Helios shows it as a green, yellow or red badge. */
+/** How much a careless yes could hurt; Helios shows it as a green, yellow or red badge. */
 export const HeliosRisk = Schema.Literals(["low", "medium", "high"]).annotate({
   description:
-    "The harm if the user says Go without reading closely. low: small and easy to undo (logging, docs, tests, a draft). medium: others see it or it ships, but it can be undone. high: security, secrets, permissions, customer or prod data, money, compliance, or anything that can't be undone.",
+    "The harm if the user says yes without reading closely. low: small and easy to undo (logging, docs, tests, a draft). medium: others see it or it ships, but it can be undone. high: security, secrets, permissions, customer or prod data, money, compliance, or anything that can't be undone.",
 });
 export type HeliosRisk = typeof HeliosRisk.Type;
 
@@ -79,6 +79,18 @@ const ScannedItemFields = {
   risk: Schema.optional(Schema.NullOr(HeliosRisk)),
   at: IsoDateTime.annotate({ description: "When it happened at the source, ISO with offset." }),
 };
+
+/** A decision a thread's work waits on; To-do shows it under Waiting on you. */
+export const HeliosTodoAskInput = Schema.Struct({
+  threadId: Schema.optional(ThreadId).annotate({
+    description: "The thread whose work waits on the user. Omit for this thread.",
+  }),
+  title: ScannedItemFields.title,
+  ...InboxDetails,
+  tier: Schema.optional(Tier),
+  risk: Schema.optional(HeliosRisk),
+});
+export type HeliosTodoAskInput = typeof HeliosTodoAskInput.Type;
 
 export const HeliosInboxItem = Schema.Struct({
   id: TrimmedNonEmptyString,

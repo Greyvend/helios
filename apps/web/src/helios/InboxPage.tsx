@@ -23,7 +23,7 @@ import { SidebarInset } from "~/components/ui/sidebar";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
-import { useQuietThreadShell } from "~/state/entities";
+import { useQuietThreadShell, useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
@@ -34,8 +34,10 @@ import { SourceIcon, sourceLabel } from "./SourceIcon";
 import {
   clockTime,
   heliosInboxCreate,
+  isThreadWork,
   heliosInboxLive,
   readInboxOrder,
+  timeAgo,
   urgencyScore,
   writeInboxOrder,
 } from "./state";
@@ -66,6 +68,7 @@ export function InboxPage() {
     label: "helios inbox scan now",
   });
   const actions = useInboxActions();
+  const threads = useQuietThreadShells();
   const [view, setView] = useState(readView);
   const [cardIndex, setCardIndex] = useState(0);
   const [scanning, setScanning] = useState(false);
@@ -76,6 +79,10 @@ export function InboxPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const items = inbox.data?.items ?? [];
   const selected = items.find((item) => item.id === selectedId);
+  const selectedThread =
+    selected?.threadId == null
+      ? undefined
+      : threads.find((thread) => thread.id === selected.threadId);
   const lastScan = inbox.data?.lastScan ?? null;
   const later = items.filter((item) => item.state === "later");
   const scanTask =
@@ -91,6 +98,13 @@ export function InboxPage() {
   const open = items
     .filter((item) => item.state === "open")
     .toSorted((a, b) => scoreOf(a) - scoreOf(b));
+  // Thread work first: decisions Helios threads wait on. The sources' items come below.
+  const waiting = open.filter(isThreadWork);
+  const incoming = open.filter((item) => !isThreadWork(item));
+  const threadTitle = (item: HeliosInboxItem) =>
+    item.threadId === null
+      ? undefined
+      : threads.find((thread) => thread.id === item.threadId)?.title;
 
   const changeView = (next: "list" | "cards") => {
     setView(next);
@@ -102,12 +116,12 @@ export function InboxPage() {
     }
   };
 
-  const onDragEnd = (event: DragEndEvent) => {
-    const from = open.findIndex((item) => item.id === event.active.id);
-    const to = open.findIndex((item) => item.id === event.over?.id);
-    const moved = open[from];
+  const onDragEnd = (list: ReadonlyArray<HeliosInboxItem>) => (event: DragEndEvent) => {
+    const from = list.findIndex((item) => item.id === event.active.id);
+    const to = list.findIndex((item) => item.id === event.over?.id);
+    const moved = list[from];
     if (moved === undefined || to < 0 || from === to) return;
-    const rest = open.filter((_, index) => index !== from);
+    const rest = list.filter((_, index) => index !== from);
     const before = rest[to - 1];
     const after = rest[to];
     const score =
@@ -123,6 +137,16 @@ export function InboxPage() {
     );
   };
 
+  const sortable = (list: ReadonlyArray<HeliosInboxItem>) => (
+    <SortableList ids={list.map((item) => item.id)} onDragEnd={onDragEnd(list)}>
+      {list.map((item) => (
+        <SortableRow key={item.id} id={item.id}>
+          <InboxEntry item={item} thread={threadTitle(item)} onOpen={setSelectedId} />
+        </SortableRow>
+      ))}
+    </SortableList>
+  );
+
   const scanNow = async () => {
     if (environmentId === null || scanTask === null) return;
     setScanning(true);
@@ -135,32 +159,84 @@ export function InboxPage() {
   return (
     <SidebarInset {...workspaceAreaProps("inbox", 1)} className="h-dvh min-h-0 overflow-hidden">
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6 sm:px-6">
-          <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{gt`Inbox`}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>
-                  {lastScan === null
-                    ? gt`Never refreshed`
-                    : gt`Refreshed ${{ time: clockTime(lastScan.at) }}`}
-                </span>
-                {lastScan?.sources
-                  .filter((source) => source.source !== "claude")
-                  .map((source) => (
-                    <span
-                      key={source.source}
-                      className={cn(
-                        "inline-flex items-center",
-                        !source.ok && "opacity-40 grayscale",
-                      )}
-                    >
-                      <SourceIcon source={source.source} className="size-3.5" />
-                    </span>
-                  ))}
-              </div>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
+          <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{gt`To-do`}</h1>
+            <Button size="sm" disabled={environmentId === null} onClick={() => setCreating(true)}>
+              <PlusIcon />
+              {gt`Add to Inbox`}
+            </Button>
+          </header>
+
+          {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
+
+          <section className="space-y-2" aria-labelledby="helios-todo-waiting">
+            <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+              <h2 id="helios-todo-waiting" className="flex items-center gap-2 text-sm font-medium">
+                {gt`Waiting on you`}
+                <span className="text-xs text-muted-foreground tabular-nums">{waiting.length}</span>
+              </h2>
+              {waiting.length > 1 ? (
+                <ToggleGroup
+                  aria-label={gt`Waiting on you view`}
+                  variant="segmented"
+                  value={[view]}
+                  onValueChange={(next) => {
+                    if (next[0] === "list" || next[0] === "cards") changeView(next[0]);
+                  }}
+                >
+                  <Toggle value="list">{gt({ context: "view mode" })`List`}</Toggle>
+                  <Toggle value="cards">{gt({ context: "view mode" })`Cards`}</Toggle>
+                </ToggleGroup>
+              ) : null}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            {waiting.length === 0 ? (
+              <p className="py-3 text-muted-foreground text-sm">{gt`No thread waits on you.`}</p>
+            ) : view === "cards" ? (
+              <CardStack
+                items={waiting}
+                index={Math.min(cardIndex, waiting.length - 1)}
+                onIndex={setCardIndex}
+                onOpen={setSelectedId}
+                threadTitle={threadTitle}
+              />
+            ) : (
+              <div className="flex flex-col gap-px rounded-xl bg-muted/40 p-0.5">
+                {sortable(waiting)}
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-2" aria-labelledby="helios-todo-inbox">
+            <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 id="helios-todo-inbox" className="flex items-center gap-2 text-sm font-medium">
+                  {gt`Inbox`}
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {incoming.length}
+                  </span>
+                </h2>
+                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>
+                    {lastScan === null
+                      ? gt`Never refreshed`
+                      : gt`Refreshed ${{ time: clockTime(lastScan.at) }}`}
+                  </span>
+                  {lastScan?.sources
+                    .filter((source) => source.source !== "claude")
+                    .map((source) => (
+                      <span
+                        key={source.source}
+                        className={cn(
+                          "inline-flex items-center",
+                          !source.ok && "opacity-40 grayscale",
+                        )}
+                      >
+                        <SourceIcon source={source.source} className="size-3.5" />
+                      </span>
+                    ))}
+                </span>
+              </div>
               {scanTask === null ? null : (
                 <Button
                   size="sm"
@@ -172,81 +248,39 @@ export function InboxPage() {
                   {gt`Scan now`}
                 </Button>
               )}
-              <Button size="sm" disabled={environmentId === null} onClick={() => setCreating(true)}>
-                <PlusIcon />
-                {gt`Add to Inbox`}
-              </Button>
             </div>
-          </header>
+            {scanTask?.lastRunStatus === "failed" ? (
+              <Notice tone="error">
+                {gt`The last scan failed: ${{ error: scanTask.lastRunError ?? "" }}`}
+              </Notice>
+            ) : null}
+            {failedSources.length === 0 ? null : (
+              <Notice tone="error">
+                {failedSources
+                  .map(
+                    (source) =>
+                      gt`${{ source: sourceLabel(source.source) }} was not read: ${{ error: source.error ?? gt`unknown error` }}`,
+                  )
+                  .join(" · ")}
+              </Notice>
+            )}
+            {incoming.length === 0 ? (
+              <p className="py-3 text-muted-foreground text-sm">{gt`Nothing new from your sources.`}</p>
+            ) : (
+              <div className="flex flex-col gap-px">{sortable(incoming)}</div>
+            )}
+          </section>
 
-          {scanTask?.lastRunStatus === "failed" ? (
-            <Notice tone="error">
-              {gt`The last scan failed: ${{ error: scanTask.lastRunError ?? "" }}`}
-            </Notice>
-          ) : null}
-          {failedSources.length === 0 ? null : (
-            <Notice tone="error">
-              {failedSources
-                .map(
-                  (source) =>
-                    gt`${{ source: sourceLabel(source.source) }} was not read: ${{ error: source.error ?? gt`unknown error` }}`,
-                )
-                .join(" · ")}
-            </Notice>
-          )}
-          {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
-
-          {open.length > 0 ? (
-            <section className="space-y-2" aria-labelledby="helios-inbox-queue">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="helios-inbox-queue" className="flex items-center gap-2 text-sm font-medium">
-                  {gt`Waiting on you`}
-                  <span className="text-xs text-muted-foreground tabular-nums">{open.length}</span>
-                </h2>
-                <ToggleGroup
-                  aria-label={gt`Inbox view`}
-                  variant="segmented"
-                  value={[view]}
-                  onValueChange={(next) => {
-                    if (next[0] === "list" || next[0] === "cards") changeView(next[0]);
-                  }}
-                >
-                  <Toggle value="list">{gt({ context: "view mode" })`List`}</Toggle>
-                  <Toggle value="cards">{gt({ context: "view mode" })`Cards`}</Toggle>
-                </ToggleGroup>
-              </div>
-              {view === "cards" ? (
-                <CardStack
-                  items={open}
-                  index={Math.min(cardIndex, open.length - 1)}
-                  onIndex={setCardIndex}
-                  onOpen={setSelectedId}
-                />
-              ) : (
-                <div className="divide-y divide-border border-y">
-                  <SortableList ids={open.map((item) => item.id)} onDragEnd={onDragEnd}>
-                    {open.map((item) => (
-                      <SortableRow key={item.id} id={item.id}>
-                        <InboxEntry item={item} onOpen={setSelectedId} />
-                      </SortableRow>
-                    ))}
-                  </SortableList>
-                </div>
-              )}
-            </section>
-          ) : null}
-          {view === "list" || open.length === 0 ? (
-            <Section title={gt`Later`} count={later.length} muted>
-              {later.map((item) => (
-                <InboxEntry key={item.id} item={item} onOpen={setSelectedId} />
-              ))}
-            </Section>
-          ) : null}
-          {open.length === 0 ? (
-            <p className="py-10 text-center text-muted-foreground text-sm">
-              {gt`Nothing waits on you.`}
-            </p>
-          ) : null}
+          <Section title={gt`Later`} count={later.length} muted>
+            {later.map((item) => (
+              <InboxEntry
+                key={item.id}
+                item={item}
+                thread={threadTitle(item)}
+                onOpen={setSelectedId}
+              />
+            ))}
+          </Section>
         </div>
       </div>
       {creating ? (
@@ -271,6 +305,15 @@ export function InboxPage() {
           actions.orchestrator === null
             ? {}
             : { onStartThread: () => actions.answerItem(selected, { thread: true }) })}
+          {...(selectedThread === undefined
+            ? {}
+            : {
+                onReply: async (text: string) => {
+                  const done = await actions.answerThread(selectedThread, { text });
+                  if (done === "open") void actions.openItem(selected);
+                  return done !== false;
+                },
+              })}
           onState={(state) => {
             actions.setItemState(selected, state);
             setSelectedId(null);
@@ -311,12 +354,12 @@ function SortableRow(props: { readonly id: string; readonly children: ReactNode 
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("group/row relative bg-background", isDragging && "z-10 shadow-lg")}
+      className={cn("group/row relative rounded-lg", isDragging && "z-10 bg-background shadow-lg")}
     >
       <button
         type="button"
         aria-label={gt`Drag to reorder`}
-        className="absolute top-3 left-0.5 z-10 cursor-grab text-muted-foreground opacity-0 group-hover/row:opacity-100 active:cursor-grabbing"
+        className="absolute top-2.5 left-0.5 z-10 cursor-grab text-muted-foreground opacity-0 group-hover/row:opacity-100 active:cursor-grabbing"
         {...attributes}
         {...listeners}
       >
@@ -329,28 +372,35 @@ function SortableRow(props: { readonly id: string; readonly children: ReactNode 
 
 function InboxEntry({
   item,
+  thread,
   onOpen,
   card,
 }: {
   readonly item: HeliosInboxItem;
+  /** The title of the thread the item belongs to, when Helios has it. */
+  readonly thread?: string | undefined;
   readonly onOpen: (id: string) => void;
   readonly card?: boolean;
 }) {
   const gt = useGT();
-  const summary = item.summary ?? item.quote;
+  const summary = item.decision ?? item.summary ?? item.quote;
   return (
     <button
       type="button"
       onClick={() => onOpen(item.id)}
       className={cn(
-        "flex w-full items-start gap-3 bg-background text-start hover:bg-accent focus-visible:outline-ring",
-        card ? "rounded-xl border p-6" : "py-2.5 pr-3 pl-5",
+        "flex w-full items-start gap-3 rounded-lg text-start hover:bg-accent focus-visible:outline-ring",
+        card ? "border p-6" : "py-2 pr-2 pl-5",
       )}
     >
       <SourceIcon source={item.source} className="mt-0.5" />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{item.title}</span>
-        <span className="block text-muted-foreground text-xs">{itemMeta(item, gt`Urgent`)}</span>
+        <span className="block truncate text-muted-foreground text-xs">
+          {thread === undefined || thread === item.title
+            ? itemMeta(item, gt`Urgent`)
+            : [thread, timeAgo(item.at)].join(" · ")}
+        </span>
         {summary === null ? null : (
           <span className="line-clamp-2 text-muted-foreground text-xs">{summary}</span>
         )}
@@ -365,6 +415,7 @@ function CardStack(props: {
   readonly index: number;
   readonly onIndex: (index: number) => void;
   readonly onOpen: (id: string) => void;
+  readonly threadTitle: (item: HeliosInboxItem) => string | undefined;
 }) {
   const gt = useGT();
   const item = props.items[props.index];
@@ -379,7 +430,7 @@ function CardStack(props: {
   };
   return (
     <div className="space-y-3" onKeyDown={onKeyDown}>
-      <InboxEntry item={item} onOpen={props.onOpen} card />
+      <InboxEntry item={item} thread={props.threadTitle(item)} onOpen={props.onOpen} card />
       <div className="flex items-center justify-center gap-3">
         <Button variant="ghost" onClick={() => move(-1)}>
           {gt`Previous`}

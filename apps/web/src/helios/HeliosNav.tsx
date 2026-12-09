@@ -4,7 +4,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {
   CalendarClockIcon,
-  InboxIcon,
+  ListChecksIcon,
   ListTodoIcon,
   SearchIcon,
   SettingsIcon,
@@ -32,7 +32,13 @@ import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import { HeliosBrandMark } from "./HeliosBrandMark";
 import { HeliosUpdateButton } from "./HeliosUpdate";
 import { useCompactNav } from "./navFit";
-import { heliosInboxLive, needsUser, pickOrchestrator, workspaceThreads } from "./state";
+import {
+  heliosInboxLive,
+  isThreadWork,
+  needsUser,
+  pickOrchestrator,
+  workspaceThreads,
+} from "./state";
 
 function Count({ value, compact }: { value: number; compact?: boolean }) {
   if (value === 0) return null;
@@ -100,7 +106,7 @@ export function HeliosNav(props: {
   const orchestrator = pickOrchestrator(threads);
   const items = inbox.data?.items ?? [];
   const waiting = workspaceThreads(threads, environmentId, inbox.data).filter(needsUser);
-  const openItems = items.filter((item) => item.state === "open").length;
+  const waitingItems = items.filter((item) => item.state === "open" && isThreadWork(item)).length;
   const appUpdate = inbox.data?.appUpdate ?? null;
   const homeActive =
     pathname === "/" ||
@@ -161,11 +167,11 @@ export function HeliosNav(props: {
         <NavLink
           compact={compact}
           active={pathname === "/inbox"}
-          icon={<InboxIcon />}
+          icon={<ListChecksIcon />}
           iconClass="text-info-foreground"
-          label={gt`Inbox`}
+          label={gt`To-do`}
           to={<Link to="/inbox" onClick={props.onNavigate} />}
-          count={openItems}
+          count={waitingItems}
         />
         <NavLink
           compact={compact}

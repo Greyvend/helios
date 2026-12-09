@@ -28,6 +28,17 @@ export const layer = McpToolAccess.toLayer(HeliosToolkit, {
       Effect.mapError(toFailure),
     ),
   ),
+  helios_todo_ask: McpToolAccess.writesThreads(
+    (input) => [input.threadId],
+    (input) =>
+      Effect.gen(function* () {
+        const { projection } = yield* readThread(input.threadId);
+        const inbox = yield* HeliosInbox.HeliosInbox;
+        return yield* inbox
+          .ask({ ...input, threadId: projection.thread.id })
+          .pipe(Effect.mapError(toFailure));
+      }),
+  ),
   helios_todoist_sync: McpToolAccess.writes((input) =>
     HeliosInbox.HeliosInbox.pipe(
       Effect.flatMap((inbox) => inbox.syncTodoist(input)),

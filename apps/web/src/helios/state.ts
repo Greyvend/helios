@@ -2,6 +2,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import {
   CommandId,
   type EnvironmentId,
+  type HeliosInboxItem,
   type HeliosInboxSnapshot,
   type HeliosRisk,
   linearIssueUrl,
@@ -188,6 +189,9 @@ export function timeAgo(iso: string | null | undefined, now = Date.now()): strin
 
 export const clockTime = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+
+/** A decision a Helios thread waits on: a pending question or approval, or the thread's ask. */
+export const isThreadWork = (item: HeliosInboxItem) => item.source === "helios";
 
 const ORDER_KEY = "helios:inbox-order";
 

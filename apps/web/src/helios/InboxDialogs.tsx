@@ -21,7 +21,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Textarea } from "~/components/ui/textarea";
 import { readLocalApi } from "~/localApi";
-import { itemMeta } from "./ListParts";
+import { itemMeta, ReplyBox } from "./ListParts";
 import { SourceIcon } from "./SourceIcon";
 
 const httpsLink = (raw: string | null) => {
@@ -39,12 +39,15 @@ export function InboxDetailsDialog(props: {
   readonly onClose: () => void;
   readonly onOpenThread: () => void;
   readonly onStartThread?: () => Promise<boolean>;
+  /** Sends Serge's words to the item's thread. */
+  readonly onReply?: (text: string) => Promise<boolean>;
   readonly onState: (state: HeliosInboxState) => void;
 }) {
   const gt = useGT();
   const { item } = props;
   const [notice, setNotice] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [replying, setReplying] = useState(false);
   const url = httpsLink(item.url);
   const shell = readLocalApi()?.shell;
   const mail =
@@ -53,7 +56,8 @@ export function InboxDetailsDialog(props: {
       : null;
   const summary = item.summary ?? item.quote;
   const hasThread = item.threadId !== null || item.source === "claude";
-  const canManage = item.source !== "helios";
+  // A pending question or approval closes only in its thread; a thread's ask can be closed here.
+  const canManage = !item.id.startsWith("helios:request:");
   const action = item.action === item.title ? undefined : item.action;
   const suggestions = [...new Set(item.suggestions)];
   const canOpenMail = mail !== null && shell !== undefined;
@@ -62,6 +66,7 @@ export function InboxDetailsDialog(props: {
     action !== undefined ||
     item.decision !== undefined ||
     suggestions.length > 0 ||
+    props.onReply !== undefined ||
     notice;
   const hasFooter =
     hasThread || canManage || canOpenMail || url !== null || props.onStartThread !== undefined;
@@ -110,15 +115,44 @@ export function InboxDetailsDialog(props: {
               )}
               {suggestions.length > 0 ? (
                 <div className="space-y-1">
-                  <h3 className="font-semibold">{gt`Suggested actions`}</h3>
-                  <ul className="list-disc space-y-1 pl-5 text-muted-foreground marker:text-primary">
-                    {suggestions.map((suggestion) => (
-                      <li key={suggestion}>{suggestion}</li>
-                    ))}
-                  </ul>
+                  <h3 className="font-semibold">
+                    {props.onReply === undefined ? gt`Suggested actions` : gt`Answer with`}
+                  </h3>
+                  {props.onReply === undefined ? (
+                    <ul className="list-disc space-y-1 pl-5 text-muted-foreground marker:text-primary">
+                      {suggestions.map((suggestion) => (
+                        <li key={suggestion}>{suggestion}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {suggestions.map((suggestion) => (
+                        <Button
+                          key={suggestion}
+                          size="sm-multiline"
+                          variant="outline"
+                          disabled={replying}
+                          onClick={async () => {
+                            setReplying(true);
+                            if (await props.onReply?.(suggestion)) props.onClose();
+                            else setReplying(false);
+                          }}
+                        >
+                          {suggestion}
+                        </Button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ) : null}
               {notice ? <p role="status">{gt`Couldn’t open the message in Mail.`}</p> : null}
+              {props.onReply === undefined ? null : (
+                <ReplyBox
+                  onSend={props.onReply}
+                  onClose={props.onClose}
+                  placeholder={gt`Answer the thread`}
+                />
+              )}
             </div>
           </DialogPanel>
         ) : null}
