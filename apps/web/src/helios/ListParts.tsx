@@ -116,6 +116,8 @@ export function Section(props: {
   readonly title: ReactNode;
   readonly count: number;
   readonly muted?: boolean;
+  /** A list without a frame or lines between rows; rows mark themselves on hover. */
+  readonly plain?: boolean;
   /** Shown instead of hiding the section when it has nothing. */
   readonly empty?: ReactNode;
   readonly children: ReactNode;
@@ -130,7 +132,12 @@ export function Section(props: {
       {props.count === 0 ? (
         <p className="px-1 text-muted-foreground text-xs">{props.empty}</p>
       ) : (
-        <div className="flex flex-col divide-y divide-border rounded-lg border">
+        <div
+          className={cn(
+            "flex flex-col",
+            props.plain ? "gap-px" : "divide-y divide-border rounded-lg border",
+          )}
+        >
           {props.children}
         </div>
       )}
@@ -144,7 +151,7 @@ const RISK_STYLE: Record<HeliosRisk, string> = {
   high: "bg-destructive/12 text-destructive-foreground",
 };
 
-/** Green, yellow or red: how much a careless Go could hurt. */
+/** Green, yellow or red: how much a careless yes could hurt. */
 export function RiskBadge({ risk }: { readonly risk: HeliosRisk }) {
   const gt = useGT();
   const label =
@@ -159,49 +166,6 @@ export function RiskBadge({ risk }: { readonly risk: HeliosRisk }) {
       <span className="size-1.5 rounded-full bg-current" />
       {label}
     </span>
-  );
-}
-
-/** Go; on a red decision the first click only arms it, so a careful read comes first. */
-export function GoButton(props: {
-  readonly risk: HeliosRisk | null | undefined;
-  readonly onGo: () => Promise<unknown>;
-  readonly size?: "sm" | "default";
-}) {
-  const gt = useGT();
-  const [busy, setBusy] = useState(false);
-  const [armed, setArmed] = useState(false);
-  const go = async () => {
-    if (props.risk === "high" && !armed) {
-      setArmed(true);
-      return;
-    }
-    setArmed(false);
-    setBusy(true);
-    await props.onGo();
-    setBusy(false);
-  };
-  return (
-    <SharedTooltipTrigger
-      label={
-        armed
-          ? gt`Risky: click again to go ahead`
-          : props.risk === "high"
-            ? gt`Go: do the suggested step. Risky, so it asks twice`
-            : gt`Go: do the suggested step`
-      }
-      render={
-        <Button
-          size={props.size ?? "sm"}
-          variant={armed ? "destructive-outline" : props.size === "default" ? "default" : "outline"}
-          disabled={busy}
-          onBlur={() => setArmed(false)}
-          onClick={() => void go()}
-        />
-      }
-    >
-      {armed ? gt`Confirm Go` : gt({ context: "button: do the suggested step" })`Go`}
-    </SharedTooltipTrigger>
   );
 }
 

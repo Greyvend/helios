@@ -15,12 +15,10 @@ import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { sourceLabel } from "./SourceIcon";
 import { heliosInboxOpen, heliosInboxUpdate, pickOrchestrator } from "./state";
 
-/** What Serge can say to a thread: Go, or his own words. */
-export type ThreadAnswer = { readonly go: true } | { readonly text: string };
+/** What Serge can say to a thread: his own words. */
+export type ThreadAnswer = { readonly text: string };
 /** An inbox item also takes "start a thread for this". */
 export type InboxAnswer = ThreadAnswer | { readonly thread: true };
-
-const GO_TEXT = "Go ahead with the step you suggested.";
 
 /** What the orchestrator receives when Serge answers an inbox item; Home routes it. */
 function inboxReply(item: HeliosInboxItem, answer: InboxAnswer) {
@@ -37,11 +35,7 @@ function inboxReply(item: HeliosInboxItem, answer: InboxAnswer) {
       decision: item.decision,
       suggestions: item.suggestions,
     }),
-    "go" in answer
-      ? "Serge: Go, do the suggested step."
-      : "thread" in answer
-        ? "Serge: Start a thread for this."
-        : `Serge: "${answer.text}"`,
+    "thread" in answer ? "Serge: Start a thread for this." : `Serge: "${answer.text}"`,
   ].join("\n");
 }
 
@@ -108,8 +102,8 @@ export function useInboxActions() {
   };
 
   /**
-   * Answers a Helios thread directly: Go approves its pending request (a reply declines it with
-   * that feedback), otherwise the words go to the thread. "open" when only the thread can answer.
+   * Answers a Helios thread directly: a reply declines its pending request with that feedback,
+   * otherwise the words go to the thread. "open" when only the thread can answer.
    */
   const answerThread = async (thread: EnvironmentThreadShell, answer: ThreadAnswer) => {
     setNotice(null);
@@ -122,11 +116,11 @@ export function useInboxActions() {
             input: {
               threadId: thread.id,
               requestId: request.id,
-              decision: "go" in answer ? "accept" : "decline",
-              ...("text" in answer ? { feedback: answer.text } : {}),
+              decision: "decline",
+              feedback: answer.text,
             },
           })
-        : await sendTo(thread, "go" in answer ? GO_TEXT : answer.text);
+        : await sendTo(thread, answer.text);
     if (result._tag !== "Success") setNotice(gt`Couldn't reach that thread. Try again.`);
     return result._tag === "Success";
   };

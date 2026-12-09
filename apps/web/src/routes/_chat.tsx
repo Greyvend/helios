@@ -11,6 +11,7 @@ import { ThreadLinkPrompt } from "../components/promptLinks/ThreadLinkPrompt";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import { HeliosPaneSwitch, HeliosPanes } from "../helios/HeliosPanes";
 import { HeliosNav } from "../helios/HeliosNav";
+import { HeliosTabs } from "../helios/HeliosTabs";
 import { paneKey, paneStore } from "../helios/panes";
 import { observeResize } from "../lib/observeResize";
 import { cn } from "../lib/utils";
@@ -58,7 +59,8 @@ function ChatRouteLayout() {
             ) : null
           }
         />
-        <div className="relative flex min-h-0 min-w-0 flex-1 [--workspace-fixed-controls-top:calc(var(--workspace-controls-top)+var(--helios-nav-height))]">
+        <HeliosTabs mainThreadRef={mainThreadRef} hidden={modalOpen} />
+        <div className="relative flex min-h-0 min-w-0 flex-1 [--workspace-fixed-controls-top:calc(var(--workspace-controls-top)+var(--helios-nav-height)+var(--helios-tabs-height,0px))]">
           <div
             className={cn(
               "flex min-h-0 min-w-0 flex-1 [&>[data-slot=sidebar-inset]]:max-h-full",

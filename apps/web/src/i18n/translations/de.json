@@ -8811,6 +8811,32 @@
   "c662b3cfe97094fa": "Close pane",
   "4cfe7195af3e0489": "Dieser Thread ist nicht mehr verfügbar.",
   "da538f16f19de0d3": "Wird geladen…",
+  "381187fd70fbd0d9": "Unpin tab",
+  "902839a3573d25fe": "Pin tab",
+  "3240113fceec3154": "Open beside",
+  "fde4e843d123ffe2": "Close tab",
+  "5cd8bf7293ce509b": "Close other tabs",
+  "61b86e483c0be251": "Open threads",
+  "5d951bbad16901a1": "Angeheftet",
+  "9a0f7cbbe207d779": [
+    "Press",
+    " ",
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    {
+      "t": "Kbd",
+      "i": 3,
+      "c": "W"
+    },
+    " again to close this pinned tab"
+  ],
   "4c540ac958562c80": "Helios rebuilt",
   "2e697cd7cc487d24": "Restart",
   "4abee348e58b2712": "Neu starten zum Aktualisieren",
@@ -8849,11 +8875,6 @@
   "4a4aa381baae8860": "Safe to go",
   "cdd75c890981a95d": "Skim first",
   "29851a864fcff846": "Review carefully",
-  "1a80833af16ad041": "Risky: click again to go ahead",
-  "43435657608552a3": "Go: do the suggested step. Risky, so it asks twice",
-  "ff977112bb39a345": "Go: do the suggested step",
-  "c4007bb3daeea552": "Confirm Go",
-  "ff98dc7e901bfdc0": "Go",
   "d8fd5d5898971aeb": "Reply, or tell it what to do",
   "3c1b66a2c683daa3": "Senden",
   "126cbf095a74fc95": "Orchestrator",
@@ -8985,7 +9006,6 @@
   "1933e426a651d270": "Resumed",
   "9a726dafca1759f6": "Antwort",
   "db069db7c150675b": "Reply: send this thread a message",
-  "3240113fceec3154": "Open beside",
   "6d82530add166326": "Open beside: in a pane next to the current view (Cmd-click a row)",
   "ac6c0977de8b4c37": "Unsettle",
   "79172e27facfc403": "Unsettle: back with the active threads",
@@ -14093,7 +14113,6 @@
   "9cafaac53d033b63": "Änderungen durch Maintainer erlauben",
   "d1def024f139f121": "Bereit für Review",
   "5a5b5cef22274c05": "In Entwurf umwandeln",
-  "591d0c71e4717e80": "Merge bestätigen?",
   "4da923a8a4e1a3ee": "Jetzt mergen",
   "d795226536612d09": "Auto-Merge bestätigen?",
   "407cf5c07f44ac11": "Auto-Merge aktivieren",
@@ -14405,6 +14424,7 @@
     ": Der Host mergt dies selbst, sobald die Voraussetzungen erfüllt sind"
   ],
   "4e4c2216dece760d": "Wird aktiviert...",
+  "591d0c71e4717e80": "Merge bestätigen?",
   "5bfd2fec5d870931": "Wird genehmigt...",
   "b581e95321046024": "Genehmigung bestätigen?",
   "4126e9ffcc03ecca": "Ausführung der Workflows genehmigen",
@@ -21936,7 +21956,6 @@
     ]
   ],
   "b57c98da94af259e": "Thread loslösen",
-  "5d951bbad16901a1": "Angeheftet",
   "c44f94c59e5d5430": [
     [
       "count",

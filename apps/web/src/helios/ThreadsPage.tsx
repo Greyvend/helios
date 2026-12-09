@@ -49,7 +49,6 @@ import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import {
-  GoButton,
   IconAction,
   Notice,
   ReplyBox,
@@ -324,10 +323,11 @@ export function ThreadsPage() {
             onCheckIn={checkIn}
             row={row}
           />
-          <Section title={gt`Starred`} count={starred.length}>
+          <Section plain title={gt`Starred`} count={starred.length}>
             {starred.map(row)}
           </Section>
           <Section
+            plain
             title={gt`Waiting on you`}
             count={waitingThreads.length}
             {...(needle === "" ? {} : { empty: gt`No matches.` })}
@@ -336,6 +336,7 @@ export function ThreadsPage() {
           </Section>
           {orderedGroups.map(([title, members]) => (
             <Section
+              plain
               key={title}
               title={title}
               count={members.length}
@@ -419,7 +420,7 @@ function TodayPanel(props: {
             : gt`No check-in yet today. Last one ${{ date: props.last.date }}: ${{ done: lastDone }} of ${{ total: props.last.items.length }} done.`}
         </div>
       ) : (
-        <div className="flex flex-col divide-y divide-border rounded-lg border">
+        <div className="flex flex-col gap-1 rounded-xl bg-muted/30 p-1">
           {items.map((item, index) => (
             <PriorityBlock
               // oxlint-disable-next-line react/no-array-index-key -- priorities have no id; order is the list's identity
@@ -480,9 +481,7 @@ function PriorityBlock(props: {
         </div>
       </div>
       {linked.length === 0 ? null : (
-        <div className="ml-9 flex flex-col divide-y divide-border border-l">
-          {linked.map(props.row)}
-        </div>
+        <div className="ml-6 flex flex-col gap-px">{linked.map(props.row)}</div>
       )}
     </div>
   );
@@ -522,7 +521,7 @@ function ThreadRow(props: {
             onRename === undefined ? undefined : () => setDraftTitle(thread.title),
           )
         : {})}
-      className={cn("group/row flex items-start gap-3 py-2.5 pr-3 pl-4", ROW_LINK_CLASS)}
+      className={cn("group/row flex items-start gap-3 rounded-lg py-2 pr-2 pl-3", ROW_LINK_CLASS)}
     >
       <span
         className={cn(
@@ -581,9 +580,6 @@ function ThreadRow(props: {
         ) : null}
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
-        {isWorking(thread) ? null : (
-          <GoButton risk={risk} onGo={() => props.onAnswer({ go: true })} />
-        )}
         <IconAction
           label={gt`Reply`}
           tooltip={gt`Reply: send this thread a message`}
@@ -661,11 +657,7 @@ function SettledSection(props: {
           <Chevron className="-ms-1 size-3.5" />
         </button>
       </h2>
-      {props.open ? (
-        <div className="flex flex-col divide-y divide-border rounded-lg border opacity-60">
-          {props.children}
-        </div>
-      ) : null}
+      {props.open ? <div className="flex flex-col gap-px opacity-60">{props.children}</div> : null}
     </section>
   );
 }

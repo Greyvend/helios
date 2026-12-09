@@ -148,3 +148,13 @@
     line-height: 1.125rem;
   }
 }
+
+/* Fixed controls below the top bar also clear the thread tab row while it shows. */
+:has(> [data-helios-tabs]) {
+  --helios-tabs-height: 2.25rem;
+}
+
+/* The tab row continues the top bar: one surface, one line under both. */
+header:has(+ [data-helios-tabs]) {
+  border-bottom-color: transparent;
+}

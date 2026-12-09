@@ -8174,6 +8174,32 @@
   "c662b3cfe97094fa": "Close pane",
   "4cfe7195af3e0489": "이 스레드를 더 이상 사용할 수 없습니다.",
   "da538f16f19de0d3": "불러오는 중…",
+  "381187fd70fbd0d9": "Unpin tab",
+  "902839a3573d25fe": "Pin tab",
+  "3240113fceec3154": "Open beside",
+  "fde4e843d123ffe2": "Close tab",
+  "5cd8bf7293ce509b": "Close other tabs",
+  "61b86e483c0be251": "Open threads",
+  "5d951bbad16901a1": "고정됨",
+  "9a0f7cbbe207d779": [
+    "Press",
+    " ",
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    },
+    " ",
+    {
+      "t": "Kbd",
+      "i": 3,
+      "c": "W"
+    },
+    " again to close this pinned tab"
+  ],
   "4c540ac958562c80": "Helios rebuilt",
   "2e697cd7cc487d24": "Restart",
   "4abee348e58b2712": "다시 시작하여 업데이트",
@@ -8212,11 +8238,6 @@
   "4a4aa381baae8860": "Safe to go",
   "cdd75c890981a95d": "Skim first",
   "29851a864fcff846": "Review carefully",
-  "1a80833af16ad041": "Risky: click again to go ahead",
-  "43435657608552a3": "Go: do the suggested step. Risky, so it asks twice",
-  "ff977112bb39a345": "Go: do the suggested step",
-  "c4007bb3daeea552": "Confirm Go",
-  "ff98dc7e901bfdc0": "Go",
   "d8fd5d5898971aeb": "Reply, or tell it what to do",
   "3c1b66a2c683daa3": "보내기",
   "126cbf095a74fc95": "Orchestrator",
@@ -8348,7 +8369,6 @@
   "1933e426a651d270": "Resumed",
   "9a726dafca1759f6": "답글",
   "db069db7c150675b": "Reply: send this thread a message",
-  "3240113fceec3154": "Open beside",
   "6d82530add166326": "Open beside: in a pane next to the current view (Cmd-click a row)",
   "ac6c0977de8b4c37": "Unsettle",
   "79172e27facfc403": "Unsettle: back with the active threads",
@@ -13221,7 +13241,6 @@
   "9cafaac53d033b63": "관리자의 편집 허용",
   "d1def024f139f121": "검토 준비 완료",
   "5a5b5cef22274c05": "초안으로 변환",
-  "591d0c71e4717e80": "병합할까요?",
   "4da923a8a4e1a3ee": "지금 병합",
   "d795226536612d09": "자동 병합을 사용할까요?",
   "407cf5c07f44ac11": "자동 병합 켜기",
@@ -13528,6 +13547,7 @@
   "ea920c951eb5d3d8": "충돌 해결",
   "d5c847f276c0b2f0": [["label"], ": 요구 사항이 충족되면 호스트가 자동으로 병합합니다"],
   "4e4c2216dece760d": "켜는 중...",
+  "591d0c71e4717e80": "병합할까요?",
   "5bfd2fec5d870931": "승인하는 중...",
   "b581e95321046024": "승인할까요?",
   "4126e9ffcc03ecca": "워크플로 실행 승인",
@@ -20774,7 +20794,6 @@
     ]
   ],
   "b57c98da94af259e": "스레드 고정 해제",
-  "5d951bbad16901a1": "고정됨",
   "c44f94c59e5d5430": [
     [
       "count",

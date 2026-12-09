@@ -1,0 +1,323 @@
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import { T, useGT, Var } from "gt-react";
+import { PinIcon, XIcon } from "lucide-react";
+import {
+  type DragEvent,
+  type MouseEvent,
+  useEffect,
+  useEffectEvent,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
+import { Kbd } from "~/components/ui/kbd";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { contextMenuSourceOf } from "~/contextMenuSource";
+import { isElectron } from "~/env";
+import { readLocalApi } from "~/localApi";
+import { cn } from "~/lib/utils";
+import { useQuietThreadShells } from "~/state/entities";
+import { buildThreadRouteParams } from "~/threadRoutes";
+import { openPane } from "./panes";
+import { pickOrchestrator } from "./state";
+import {
+  closeOtherTabs,
+  closeTab,
+  moveTab,
+  neighborOf,
+  openTab,
+  type Tab,
+  tabKey,
+  tabStore,
+  togglePinTab,
+} from "./tabs";
+
+const isMac = () => navigator.platform.startsWith("Mac");
+const PINNED_NOTICE_MS = 3000;
+// ⌘W there closes that surface's own tab or terminal, as in T3 Code.
+const OWN_CLOSE_AREAS =
+  '[data-workspace-area="terminal"], [data-workspace-area="panel"], [data-right-panel-tabbar], [data-right-panel-surface-content], [data-helios-pane]';
+
+/**
+ * Threads open as tabs above the main view, like Linear's: opening a thread adds its tab, ⌘W closes
+ * it, and ⌃⇧P pins it. A pinned tab asks for a second ⌘W. Home is a nav tab, never a thread tab.
+ */
+export function HeliosTabs(props: {
+  readonly mainThreadRef: ScopedThreadRef | null;
+  readonly hidden: boolean;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const tabs = useSyncExternalStore(tabStore.subscribe, tabStore.snapshot);
+  const threads = useQuietThreadShells();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<string | null>(null);
+  const orchestrator = pickOrchestrator(threads);
+  const mainKey = props.mainThreadRef === null ? null : tabKey(props.mainThreadRef);
+  const homeKey =
+    orchestrator === null
+      ? null
+      : tabKey({ environmentId: orchestrator.environmentId, threadId: orchestrator.id });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the route opens threads from anywhere (links, palette, Threads); each one it shows gets a tab
+  useEffect(() => {
+    if (props.mainThreadRef !== null && mainKey !== homeKey) openTab(props.mainThreadRef);
+  }, [props.mainThreadRef, mainKey, homeKey]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the pinned-tab notice is a timed hint
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = window.setTimeout(() => setNotice(null), PINNED_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const byKey = new Map(
+    threads.map((thread) => [
+      tabKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      thread,
+    ]),
+  );
+  const shown = tabs.flatMap((tab) => {
+    const thread = byKey.get(tabKey(tab));
+    return thread === undefined || tabKey(tab) === homeKey ? [] : [{ tab, thread }];
+  });
+
+  const show = (tab: Tab) =>
+    void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(tab) });
+
+  const close = (key: string) => {
+    setNotice(null);
+    if (key === mainKey) {
+      const next = neighborOf(
+        shown.map(({ tab }) => tab),
+        key,
+      );
+      if (next === null) void navigate({ to: "/threads" });
+      else show(next);
+    }
+    closeTab(key);
+  };
+
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.repeat) return;
+    const active = shown.find(({ tab }) => tabKey(tab) === mainKey)?.tab;
+    const mod = isMac() ? event.metaKey : event.ctrlKey;
+    if (event.code === "KeyW" && mod && !event.shiftKey && !event.altKey) {
+      if (active === undefined) return;
+      if (document.activeElement?.closest(OWN_CLOSE_AREAS)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const key = tabKey(active);
+      if (active.pinned && notice !== key) setNotice(key);
+      else close(key);
+      return;
+    }
+    const pin = isMac()
+      ? event.ctrlKey && event.shiftKey && !event.metaKey && !event.altKey
+      : event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey;
+    if (event.code === "KeyP" && pin && active !== undefined) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      togglePinTab(tabKey(active));
+      return;
+    }
+    if (event.key === "Tab" && event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (shown.length < 2) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const at = shown.findIndex(({ tab }) => tabKey(tab) === mainKey);
+      const step = event.shiftKey ? -1 : 1;
+      const next = shown[(at + step + shown.length) % shown.length];
+      if (next !== undefined) show(next.tab);
+    }
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tab shortcuts listen on the window, before T3 Code's own ⌘W
+  useEffect(() => {
+    if (props.hidden) return;
+    const keydown = (event: KeyboardEvent) => onKeyDown(event);
+    window.addEventListener("keydown", keydown, true);
+    return () => window.removeEventListener("keydown", keydown, true);
+  }, [props.hidden]);
+
+  const openMenu = async (event: MouseEvent, tab: Tab) => {
+    event.preventDefault();
+    const api = readLocalApi();
+    if (api === undefined) return;
+    const key = tabKey(tab);
+    const pinShortcut = isMac() ? "⌃⇧P" : "Alt+Shift+P";
+    const closeShortcut = isMac() ? "⌘W" : "Ctrl+W";
+    const picked = await api.contextMenu.show(
+      [
+        {
+          id: "pin",
+          label: tab.pinned ? gt`Unpin tab` : gt`Pin tab`,
+          detail: pinShortcut,
+        },
+        { id: "beside", label: gt`Open beside` },
+        { id: "close", label: gt`Close tab`, detail: closeShortcut },
+        { id: "others", label: gt`Close other tabs`, disabled: shown.length < 2 },
+      ],
+      { x: event.clientX, y: event.clientY },
+      contextMenuSourceOf(event),
+    );
+    if (picked === "pin") togglePinTab(key);
+    else if (picked === "beside") openPane(tab);
+    else if (picked === "close") close(key);
+    else if (picked === "others") {
+      if (mainKey !== null && mainKey !== key && !tab.pinned) show(tab);
+      closeOtherTabs(key);
+    }
+  };
+
+  const onDrop = (event: DragEvent, index: number) => {
+    event.preventDefault();
+    const target = shown[index];
+    if (dragging !== null && target !== undefined) {
+      moveTab(
+        dragging,
+        tabs.findIndex((tab) => tabKey(tab) === tabKey(target.tab)),
+      );
+    }
+    setDragging(null);
+  };
+
+  const noticeTab = shown.find(({ tab }) => tabKey(tab) === notice);
+
+  return (
+    <>
+      {shown.length === 0 || props.hidden ? null : (
+        <div
+          role="tablist"
+          aria-label={gt`Open threads`}
+          data-helios-tabs
+          className={cn(
+            "flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b bg-muted/40 px-2 pb-0.5 [scrollbar-width:none] max-sm:hidden",
+            isElectron && "drag-region",
+          )}
+        >
+          {shown.map(({ tab, thread }, index) => (
+            <TabButton
+              key={tabKey(tab)}
+              tab={tab}
+              thread={thread}
+              active={tabKey(tab) === mainKey}
+              dragging={dragging === tabKey(tab)}
+              onSelect={() => show(tab)}
+              onClose={() => close(tabKey(tab))}
+              onMenu={(event) => void openMenu(event, tab)}
+              onDragStart={() => setDragging(tabKey(tab))}
+              onDragEnd={() => setDragging(null)}
+              onDrop={(event) => onDrop(event, index)}
+            />
+          ))}
+        </div>
+      )}
+      {noticeTab === undefined ? null : (
+        <div
+          role="status"
+          className="fixed right-4 bottom-4 z-100 flex items-center gap-2.5 rounded-xl border bg-popover py-2 pr-2 pl-3 text-popover-foreground text-sm shadow-xl shadow-black/25 transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0"
+        >
+          <PinIcon aria-hidden className="size-4 text-muted-foreground" />
+          <span className="flex items-center gap-1">
+            <T>
+              Press{" "}
+              <Kbd>
+                <Var>{isMac() ? "⌘" : "Ctrl"}</Var>
+              </Kbd>{" "}
+              <Kbd>W</Kbd> again to close this pinned tab
+            </T>
+          </span>
+          <button
+            type="button"
+            aria-label={gt`Dismiss`}
+            onClick={() => setNotice(null)}
+            className="ml-2 flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          >
+            <XIcon className="size-3.5" />
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function TabButton(props: {
+  readonly tab: Tab;
+  readonly thread: EnvironmentThreadShell;
+  readonly active: boolean;
+  readonly dragging: boolean;
+  readonly onSelect: () => void;
+  readonly onClose: () => void;
+  readonly onMenu: (event: MouseEvent) => void;
+  readonly onDragStart: () => void;
+  readonly onDragEnd: () => void;
+  readonly onDrop: (event: DragEvent) => void;
+}) {
+  const gt = useGT();
+  const { tab, thread, active } = props;
+  const pill = resolveThreadStatusPill({ thread });
+  return (
+    <SharedTooltipTrigger
+      label={thread.title}
+      side="bottom"
+      render={
+        <div
+          role="tab"
+          tabIndex={active ? 0 : -1}
+          aria-selected={active}
+          draggable
+          onDragStart={(event) => {
+            event.dataTransfer.effectAllowed = "move";
+            props.onDragStart();
+          }}
+          onDragEnd={props.onDragEnd}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={props.onDrop}
+          onClick={props.onSelect}
+          onAuxClick={(event) => {
+            if (event.button === 1 && !tab.pinned) props.onClose();
+          }}
+          onContextMenu={props.onMenu}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") props.onSelect();
+          }}
+          className={cn(
+            "group/tab relative flex h-7 min-w-0 shrink cursor-default select-none items-center gap-2 rounded-lg pr-1.5 pl-2.5 text-xs outline-none transition-colors [-webkit-app-region:no-drag] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            tab.pinned ? "w-40 min-w-24" : "w-52 min-w-28",
+            active
+              ? "bg-foreground/[0.07] text-foreground shadow-xs ring-1 ring-foreground/10 ring-inset"
+              : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+            props.dragging && "opacity-50",
+          )}
+        />
+      }
+    >
+      <span
+        aria-hidden
+        className={cn("size-2 shrink-0 rounded-full", pill?.dotClass ?? "bg-muted-foreground/30")}
+      />
+      <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+      {tab.pinned ? (
+        <PinIcon aria-label={gt`Pinned`} className="mr-1 size-3 shrink-0 opacity-60" />
+      ) : (
+        <button
+          type="button"
+          aria-label={gt`Close tab`}
+          onClick={(event) => {
+            event.stopPropagation();
+            props.onClose();
+          }}
+          className={cn(
+            "flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-0 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/tab:opacity-100",
+            active && "opacity-100",
+          )}
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      )}
+    </SharedTooltipTrigger>
+  );
+}

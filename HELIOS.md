@@ -21,7 +21,7 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 | Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                      |
 | Inbox     | A to-do queue for pending Helios questions and approvals, source items, and manually added tasks. Open an item for its details and actions. Use **Add to Inbox** or ask an agent to add a to-do.                                                  |
 | Threads   | Work already underway in Helios. Linked daily priorities appear above starred chats, chats waiting for your input, and the rest grouped by status, project or custom group. Settled chats are folded at the bottom. Open a row to enter its chat. |
-| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless Go could hurt. Go on a red one takes a second click.                                                                                                   |
+| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless yes could hurt.                                                                                                                                        |
 | Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                       |
 | PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                           |
 | Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                             |
@@ -91,6 +91,14 @@ archive mark beside its title and an **Unarchive** bar where the composer was (`
 The orchestrator's thread tools still find archived threads: `t3_thread_list` and
 `t3_thread_search` list title matches last with `archived: true`, and `t3_thread_send` or
 `t3_thread_organize` on one unarchives it first (`apps/server/src/helios/archivedThreads.ts`).
+
+Every thread the main view shows gets a tab in a row under the top bar, like Linear's
+(`helios/HeliosTabs.tsx`, `helios/tabs.ts`; Home stays a nav tab). ⌘W closes the current tab and
+shows the next one; on a pinned tab it first shows a notice at the bottom right, and a second ⌘W
+within 3 seconds closes it. ⌃⇧P (Alt+Shift+P off macOS) pins or unpins the tab; pinned tabs sit
+first. Ctrl+Tab and Ctrl+Shift+Tab move between tabs; a tab drags to a new place, and its context
+menu pins, opens it beside, or closes it or the others. ⌘W in the terminal, the right panel or a
+pane still closes that surface's own tab. The tabs stay across restarts (local storage).
 
 Threads open side by side in one window (`helios/HeliosPanes.tsx`): Cmd-click a row on Threads, or
 its **Open beside** button, or Cmd-click a thread link in chat, and the thread opens in a pane to the
@@ -200,7 +208,7 @@ Expect conflicts only in the hook points: `__root.tsx` (mounts the workspace wit
 `clientRpcPermissions.ts`, `client.ts` (subscription tag list), `routeTree.gen.ts` (regenerate),
 `DesktopStatePaths.ts` (`~/.helios2` home), `DesktopClerk.ts` (`helios://ticket` links, scheme registration), `build-desktop-artifact.ts` (`helios` scheme), `DesktopWebLinkCoordinator.tsx` (`heliosLinkAppPath`), `package.json` (`helios:rebuild`), `ThreadNotificationCoordinator.tsx` (`heliosNotificationSettings`,
 `recordThreadActivity`, `heliosToastTimeout`, toasts while unfocused without desktop notifications),
-`SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view, one-row `--helios-nav-height`),
+`SettingsPanels.tsx` (in-app notifications switch fixed on), `_chat.tsx` (`<HeliosPanes>` after the main view, `<HeliosTabs>` under the top bar, one-row `--helios-nav-height`, `--helios-tabs-height`),
 `ThreadContextChip.tsx` (Cmd-click opens a pane), `ThreadNotificationCoordinator.tsx` also
 (`isPaneOpen` counts a pane as on screen), `toast.tsx` (`<ToastStackCorner>` around the top card's close
 button, `<ToastStackCount>`, `<StackViewport>` as the viewport's `render`), `server.ts`
