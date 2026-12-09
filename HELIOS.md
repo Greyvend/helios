@@ -51,6 +51,8 @@ to file one (`HELIOS_THREAD_INSTRUCTIONS`); Home files them for the workers that
 thread keeps one ask, a newer one replaces it, and Serge's next message in that thread closes it
 (a message another thread sends does not). An item opens with a reply box that answers the thread.
 The tab's count is this section. **Inbox** below holds items from the sources and manual to-dos.
+**Scan now** sends the inbox scan job's own prompt to its thread, marked as a manual run, so each
+machine reads its sources (say, email by an MCP connector or by Himalaya) the way its job says.
 Dragging an item keeps its place on that device. **Start a thread** sends the selected item to Home
 to route it to a project. Opening a Claude item imports its transcript and shows the chat in Threads.
 The chat follows the transcript until someone continues it in Helios. Imported sessions match the
@@ -118,7 +120,7 @@ within 3 seconds closes it. ⌃⇧P (Alt+Shift+P off macOS) pins or unpins the t
 first. Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and on desktop Cmd+1…8 pick that tab and
 Cmd+9 the last (T3 Code's `thread.jump.N` keys, which picked the removed sidebar's rows). ⌘T, or the
 **+** at the row's end, shows a **New tab** while Cmd-K picks what it opens. A tab drags to a new
-place, and its context menu pins it, splits it into a pane, renames its thread in place, copies a link to it (it pastes into a chat as a thread link the agent can read), archives its thread, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
+place, and its context menu pins it, splits it into a pane, forks its thread from the latest response, renames its thread in place, copies a link to it (it pastes into a chat as a thread link the agent can read), archives its thread, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
 pane still closes that surface's own tab. The tabs stay across restarts (local storage).
 
 Threads open side by side in one window (`helios/HeliosPanes.tsx`): Cmd-click a row on Threads, or

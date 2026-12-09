@@ -38,6 +38,7 @@ import { cn } from "~/lib/utils";
 import { useQuietThreadShells } from "~/state/entities";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { openPane } from "./panes";
+import { canForkThread, useForkThread } from "./useForkThread";
 import { useRenameThread } from "./useRenameThread";
 import { pickOrchestrator } from "./state";
 import {
@@ -73,6 +74,7 @@ export function HeliosTabs(props: {
   const navigate = useNavigate();
   const threadActions = useThreadActions();
   const renameThread = useRenameThread();
+  const forkThread = useForkThread();
   const [renaming, setRenaming] = useState<string | null>(null);
   const tabs = useSyncExternalStore(tabStore.subscribe, tabStore.snapshot);
   const threads = useQuietThreadShells();
@@ -231,6 +233,7 @@ export function HeliosTabs(props: {
           detail: pinShortcut,
         },
         { id: "beside", label: gt`Split`, icon: "columns-2" },
+        { id: "fork", label: gt`Fork`, icon: "git-branch", disabled: !canForkThread(thread) },
         { id: "rename", label: gt`Rename…`, icon: "pencil", separatorBefore: true },
         { id: "copy", label: gt`Copy link`, icon: "copy" },
         {
@@ -262,6 +265,7 @@ export function HeliosTabs(props: {
     else if (picked === "beside") openPane(tab);
     else if (picked === "archive") void archive(tab);
     else if (picked === "rename") setRenaming(key);
+    else if (picked === "fork" && thread !== undefined) void forkThread(thread);
     else if (picked === "copy" && thread !== undefined) {
       void copyThreadReference(
         threadChipCopyTarget(tab, thread.title, configuredHostedAppUrl(), m),

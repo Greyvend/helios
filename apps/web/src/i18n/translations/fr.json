@@ -8795,6 +8795,7 @@
   "381187fd70fbd0d9": "Unpin tab",
   "902839a3573d25fe": "Pin tab",
   "5600ce2fd1864bc8": "Split",
+  "ae995bf13359c919": "Fork",
   "73d28359cd450c43": "Rename…",
   "3e8600bbd366d3b6": "Copier le lien",
   "fde4e843d123ffe2": "Close tab",
@@ -9056,6 +9057,8 @@
       }
     ]
   ],
+  "423d1aea486cfe9a": [["_gt_1"], " fork"],
+  "b388c1fe0bfa018e": "Failed to fork the thread",
   "00b55633353328e4": "Start the orchestrator first: it carries inbox replies to where they belong.",
   "002817a102fdcd14": "Couldn't reach the orchestrator. Try again.",
   "8ff909af546833a0": "Couldn't reach that thread. Try again.",

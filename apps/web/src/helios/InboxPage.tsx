@@ -9,11 +9,7 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-  HELIOS_INBOX_SCAN_TITLE,
-  HELIOS_SCAN_PROMPT,
-  type HeliosInboxItem,
-} from "@t3tools/contracts";
+import { HELIOS_INBOX_SCAN_TITLE, type HeliosInboxItem } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { GripVerticalIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
@@ -150,9 +146,10 @@ export function InboxPage() {
   const scanNow = async () => {
     if (environmentId === null || scanTask === null) return;
     setScanning(true);
-    // A manual scan goes to the scan's own thread so it can skip the off-hours rule.
-    if (scanThread !== null) await actions.sendTo(scanThread, HELIOS_SCAN_PROMPT);
-    else await runNow({ environmentId, input: { id: scanTask.id } });
+    // A manual scan runs the job's own prompt in its thread, marked so it can skip the off-hours rule.
+    if (scanThread !== null) {
+      await actions.sendTo(scanThread, `Manual run: Serge pressed Scan now.\n\n${scanTask.prompt}`);
+    } else await runNow({ environmentId, input: { id: scanTask.id } });
     setScanning(false);
   };
 
