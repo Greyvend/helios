@@ -1,6 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { describe, expect, it } from "vite-plus/test";
 
+import { topicTicket } from "./state";
 import { startTicketThreadBrief, ticketThreads, ticketThreadState } from "./ticketThreads";
 
 const thread = (id: string, fields: Record<string, unknown> = {}) =>
@@ -74,5 +75,35 @@ describe("ticketThreads", () => {
   it("asks for nothing to be posted without Serge's words", () => {
     expect(startTicketThreadBrief("NN-12")).toContain("linear.app/revdotcom/issue/NN-12");
     expect(startTicketThreadBrief("NN-12")).toContain("without my words");
+  });
+});
+
+describe("topicTicket", () => {
+  const link = (key: string, source: string, linkedAt: string) => ({
+    tracker: "linear",
+    displayKey: key,
+    url: `https://linear.app/issue/${key}`,
+    source,
+    linkedAt,
+  });
+  const agentLinks = [
+    link("NN-9", "agent", "2026-12-02T00:00:00.000Z"),
+    link("NN-7", "agent", "2026-12-01T00:00:00.000Z"),
+  ];
+
+  it("picks one ticket: Serge's link, the branch, the title, the brief, then the first agent link", () => {
+    const pick = (fields: Record<string, unknown>, firstMessage?: ReadonlyArray<string>) =>
+      topicTicket(thread("t", fields), firstMessage)?.id ?? null;
+    expect(
+      pick({
+        branch: "feature/nn-1",
+        issues: [...agentLinks, link("NN-5", "manual", "2026-12-03T00:00:00.000Z")],
+      }),
+    ).toBe("NN-5");
+    expect(pick({ branch: "feature/nn-1", title: "NN-2 fix", issues: agentLinks })).toBe("NN-1");
+    expect(pick({ title: "NN-2 fix", issues: agentLinks }, ["NN-3", "NN-4"])).toBe("NN-2");
+    expect(pick({ issues: agentLinks }, ["NN-3", "NN-4"])).toBe("NN-3");
+    expect(pick({ issues: agentLinks })).toBe("NN-7");
+    expect(pick({})).toBeNull();
   });
 });

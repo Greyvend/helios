@@ -11,5 +11,5 @@ export const HELIOS_HOME_INSTRUCTIONS = [
 /** Every thread: write references the chat can link and preview, and file decisions on the To-do. */
 export const HELIOS_THREAD_INSTRUCTIONS = [
   "When you mention a pull request, write its full GitHub URL (https://github.com/<owner>/<repo>/pull/<number>) or <owner>/<repo>#<number>, never a bare #<number>. Write a Linear issue by its identifier, for example ENG-123.",
-  "When your work stops on a decision or review only the user can give, call helios_todo_ask before you end the turn, so it shows on their To-do. Put the question in its title and your options in suggestions.",
+  "When your work stops on a decision or review only the user can give, call helios_todo_ask before you end the turn, so it shows on their To-do. Put the question in its title, the context in its summary, and your options in suggestions, a few words each.",
 ].join("\n\n");

@@ -1,9 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
-  isAtomCommandInterrupted,
-  squashAtomCommandFailure,
-} from "@t3tools/client-runtime/state/runtime";
-import {
   AuthOrchestrationOperateScope,
   type HeliosPriorities,
   type HeliosPriority,
@@ -35,7 +31,6 @@ import { Input } from "~/components/ui/input";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { ThreadRenameInput } from "~/components/sidebar/SidebarThreadRow";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { toastManager } from "~/components/ui/toast";
 import { Toggle as ToggleButton } from "~/components/ui/toggle";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
@@ -46,8 +41,6 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useProjects, useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { readEnvironmentScope } from "~/state/session";
-import { threadEnvironment } from "~/state/threads";
-import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { useEnvironmentQuery } from "~/state/query";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import {
@@ -68,6 +61,7 @@ import {
   type ThreadTicket,
   threadGroup,
   threadTickets,
+  topicTicket,
   threadRisk,
   timeAgo,
   workspaceThreads,
@@ -75,7 +69,8 @@ import {
 import { families, type GraphRow, graphRows } from "./families";
 import { openPane } from "./panes";
 import { PullRequestBadge } from "./PullRequestBadge";
-import { TicketLinks } from "./TicketLinks";
+import { TicketLink } from "./TicketLinks";
+import { useRenameThread } from "./useRenameThread";
 import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
 
 type GroupBy = "project" | "group" | "status";
@@ -119,9 +114,7 @@ export function ThreadsPage() {
   const threads = useQuietThreadShells();
   const projects = useProjects();
   const threadActions = useThreadActions();
-  const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
-    reportFailure: false,
-  });
+  const rename = useRenameThread();
   const actions = useInboxActions();
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState(readGroupBy);
@@ -266,29 +259,6 @@ export function ThreadsPage() {
     return sent._tag === "Success";
   };
 
-  // The same checks as renaming from the thread's header: no empty title, no-op when unchanged.
-  const rename = (thread: EnvironmentThreadShell, title: string) => {
-    const trimmed = title.trim();
-    if (trimmed.length === 0) {
-      toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
-      return;
-    }
-    if (trimmed === thread.title) return;
-    void updateThreadMetadata({
-      environmentId: thread.environmentId,
-      input: { threadId: thread.id, title: trimmed },
-    }).then((result) => {
-      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-        const error = squashAtomCommandFailure(result);
-        toastManager.add({
-          type: "error",
-          title: gt`Failed to rename thread`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
-        });
-      }
-    });
-  };
-
   const row = (
     thread: EnvironmentThreadShell,
     graph?: { readonly row: GraphRow<EnvironmentThreadShell>; readonly deepest: number },
@@ -298,7 +268,7 @@ export function ThreadsPage() {
       thread={thread}
       graph={graph}
       project={projectTitle.get(thread.projectId) ?? null}
-      tickets={ticketsOf(thread)}
+      ticket={topicTicket(thread, firstMessageTickets[thread.id])}
       resumedAt={resumedAt[thread.id] ?? null}
       onOpen={(beside) => open(thread, beside)}
       onRename={
@@ -551,7 +521,7 @@ function PriorityBlock(props: {
 function ThreadRow(props: {
   readonly thread: EnvironmentThreadShell;
   readonly project: string | null;
-  readonly tickets: ReadonlyArray<ThreadTicket>;
+  readonly ticket: ThreadTicket | null;
   /** Set while the thread's latest turn is the one Helios resumed after a restart. */
   readonly resumedAt: string | null;
   /** Set in Tree: the row's place in the graph, drawn in place of its status dot. */
@@ -641,7 +611,7 @@ function ThreadRow(props: {
           {pr === null ? null : (
             <PullRequestBadge environmentId={thread.environmentId} pullRequest={pr} />
           )}
-          <TicketLinks tickets={props.tickets} />
+          {props.ticket === null ? null : <TicketLink ticket={props.ticket} />}
         </div>
         {latest === null || latest.text.trim() === "" ? null : (
           <p className="mt-1 line-clamp-2 text-muted-foreground text-xs">{latest.text}</p>
@@ -672,8 +642,8 @@ function ThreadRow(props: {
         </IconAction>
         <div className="flex gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
           <IconAction
-            label={gt`Open beside`}
-            tooltip={gt`Open beside: in a pane next to the current view (Cmd-click a row)`}
+            label={gt`Split`}
+            tooltip={gt`Split: open in a pane next to the current view (Cmd-click a row)`}
             onClick={() => props.onOpen(true)}
           >
             <Columns2Icon />

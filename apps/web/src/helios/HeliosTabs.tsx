@@ -1,4 +1,9 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  type EnvironmentThreadShell,
+  threadRuntimeCanArchive,
+} from "@t3tools/client-runtime/state/models";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
@@ -24,10 +29,16 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { isElectron } from "~/env";
 import { readLocalApi } from "~/localApi";
+import { useThreadActions } from "~/hooks/useThreadActions";
+import { ThreadRenameInput } from "~/components/sidebar/SidebarThreadRow";
+import { configuredHostedAppUrl } from "~/hostedPairing";
+import { m } from "~/i18n/messages";
+import { copyThreadReference } from "~/lib/copyThreadReference";
 import { cn } from "~/lib/utils";
 import { useQuietThreadShells } from "~/state/entities";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { openPane } from "./panes";
+import { useRenameThread } from "./useRenameThread";
 import { pickOrchestrator } from "./state";
 import {
   closeOtherTabs,
@@ -60,6 +71,9 @@ export function HeliosTabs(props: {
 }) {
   const gt = useGT();
   const navigate = useNavigate();
+  const threadActions = useThreadActions();
+  const renameThread = useRenameThread();
+  const [renaming, setRenaming] = useState<string | null>(null);
   const tabs = useSyncExternalStore(tabStore.subscribe, tabStore.snapshot);
   const threads = useQuietThreadShells();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -102,17 +116,31 @@ export function HeliosTabs(props: {
   const show = (tab: Tab) =>
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(tab) });
 
+  const leave = (key: string) => {
+    if (key !== mainKey) return Promise.resolve();
+    const next = neighborOf(
+      shown.map(({ tab }) => tab),
+      key,
+    );
+    return next === null
+      ? navigate({ to: "/threads" })
+      : navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(next) });
+  };
+
   const close = (key: string) => {
     setNotice(null);
-    if (key === mainKey) {
-      const next = neighborOf(
-        shown.map(({ tab }) => tab),
-        key,
-      );
-      if (next === null) void navigate({ to: "/threads" });
-      else show(next);
-    }
+    void leave(key);
     closeTab(key);
+  };
+
+  // Leaves the tab first, so archiving the open thread shows its neighbour, not a new draft.
+  const archive = async (tab: Tab) => {
+    const key = tabKey(tab);
+    await leave(key);
+    const result = await threadActions.archiveThread(
+      scopeThreadRef(tab.environmentId, tab.threadId),
+    );
+    if (result._tag === "Success") closeTab(key);
   };
 
   const openNewTab = () => {
@@ -193,6 +221,7 @@ export function HeliosTabs(props: {
     const pinShortcut = isMac() ? "⌃⇧P" : "Alt+Shift+P";
     const closeShortcut = isMac() ? "⌘W" : "Ctrl+W";
     const at = shown.findIndex((item) => tabKey(item.tab) === key);
+    const thread = shown[at]?.thread;
     const picked = await api.contextMenu.show(
       [
         {
@@ -201,7 +230,9 @@ export function HeliosTabs(props: {
           icon: tab.pinned ? "pin-off" : "pin",
           detail: pinShortcut,
         },
-        { id: "beside", label: gt`Open beside`, icon: "columns-2" },
+        { id: "beside", label: gt`Split`, icon: "columns-2" },
+        { id: "rename", label: gt`Rename…`, icon: "pencil", separatorBefore: true },
+        { id: "copy", label: gt`Copy link`, icon: "copy" },
         {
           id: "close",
           label: gt`Close tab`,
@@ -216,13 +247,26 @@ export function HeliosTabs(props: {
           icon: "arrow-right-to-line",
           disabled: shown.slice(at + 1).every((item) => item.tab.pinned),
         },
+        {
+          id: "archive",
+          label: gt`Archive thread`,
+          icon: "archive",
+          disabled: !threadRuntimeCanArchive(thread?.runtime),
+          separatorBefore: true,
+        },
       ],
       { x: event.clientX, y: event.clientY },
       contextMenuSourceOf(event),
     );
     if (picked === "pin") togglePinTab(key);
     else if (picked === "beside") openPane(tab);
-    else if (picked === "close") close(key);
+    else if (picked === "archive") void archive(tab);
+    else if (picked === "rename") setRenaming(key);
+    else if (picked === "copy" && thread !== undefined) {
+      void copyThreadReference(
+        threadChipCopyTarget(tab, thread.title, configuredHostedAppUrl(), m),
+      );
+    } else if (picked === "close") close(key);
     else if (picked === "others") {
       if (mainKey !== null && mainKey !== key && !tab.pinned) show(tab);
       closeOtherTabs(key);
@@ -269,6 +313,11 @@ export function HeliosTabs(props: {
               onSelect={() => show(tab)}
               onClose={() => close(tabKey(tab))}
               onMenu={(event) => void openMenu(event, tab)}
+              renaming={renaming === tabKey(tab)}
+              onRename={(title) => {
+                setRenaming(null);
+                if (title !== null) renameThread(thread, title);
+              }}
               onDragStart={() => setDragging(tabKey(tab))}
               onDragEnd={() => setDragging(null)}
               onDrop={(event) => onDrop(event, index)}
@@ -338,6 +387,9 @@ function TabButton(props: {
   readonly onSelect: () => void;
   readonly onClose: () => void;
   readonly onMenu: (event: MouseEvent) => void;
+  readonly renaming: boolean;
+  /** Ends a rename: the new title, or null when cancelled. */
+  readonly onRename: (title: string | null) => void;
   readonly onDragStart: () => void;
   readonly onDragEnd: () => void;
   readonly onDrop: (event: DragEvent) => void;
@@ -354,7 +406,7 @@ function TabButton(props: {
           role="tab"
           tabIndex={active ? 0 : -1}
           aria-selected={active}
-          draggable
+          draggable={!props.renaming}
           onDragStart={(event) => {
             event.dataTransfer.effectAllowed = "move";
             props.onDragStart();
@@ -385,7 +437,11 @@ function TabButton(props: {
         aria-hidden
         className={cn("size-2 shrink-0 rounded-full", pill?.dotClass ?? "bg-muted-foreground/30")}
       />
-      <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+      {props.renaming ? (
+        <TabRename title={thread.title} onDone={props.onRename} />
+      ) : (
+        <span className="min-w-0 flex-1 truncate">{thread.title}</span>
+      )}
       {tab.pinned ? (
         <PinIcon aria-label={gt`Pinned`} className="mr-1 size-3 shrink-0 opacity-60" />
       ) : (
@@ -405,5 +461,21 @@ function TabButton(props: {
         </button>
       )}
     </SharedTooltipTrigger>
+  );
+}
+
+function TabRename(props: {
+  readonly title: string;
+  readonly onDone: (title: string | null) => void;
+}) {
+  const [draft, setDraft] = useState(props.title);
+  return (
+    <ThreadRenameInput
+      title={draft}
+      onTitleChange={setDraft}
+      onCommit={() => props.onDone(draft)}
+      onCancel={() => props.onDone(null)}
+      className="h-5 font-normal text-xs"
+    />
   );
 }

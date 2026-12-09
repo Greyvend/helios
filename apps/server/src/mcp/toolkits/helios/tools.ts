@@ -64,7 +64,7 @@ const InboxCreateTool = Tool.make("helios_inbox_create", {
 const TodoAskTool = Tool.make("helios_todo_ask", {
   ...shared,
   description:
-    "When a thread's work stops on a decision or review only the user can give, put it on their To-do under Waiting on you, linked to the thread. Ask the decision in `title`; give the options in `suggestions`. One open ask per thread: a new one replaces it, and the user's next message in the thread closes it.",
+    "When a thread's work stops on a decision or review only the user can give, put it on their To-do under Waiting on you, linked to the thread. Ask the decision in `title`, give the context in `summary` (Markdown), and give the options in `suggestions`, a few words each. One open ask per thread: a new one replaces it, and the user's next message in the thread closes it.",
   parameters: HeliosTodoAskInput,
   success: HeliosInboxItem,
 }).annotate(Tool.Destructive, false);

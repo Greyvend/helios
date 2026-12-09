@@ -5,9 +5,18 @@ import {
   type HeliosInboxState,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { ArrowRightIcon, ArrowUpIcon, ArrowUpRightIcon, CheckIcon, MailIcon } from "lucide-react";
-import { useState } from "react";
+import {
+  ArrowRightIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
+  CheckIcon,
+  CornerDownLeftIcon,
+  MailIcon,
+  PencilIcon,
+} from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
+import ChatMarkdown from "~/components/ChatMarkdown";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -18,10 +27,11 @@ import {
   DialogTitle,
 } from "~/components/ui/dialog";
 import { Input } from "~/components/ui/input";
+import { Kbd } from "~/components/ui/kbd";
 import { Textarea } from "~/components/ui/textarea";
 import { readLocalApi } from "~/localApi";
 import { itemMeta, RiskBadge } from "./ListParts";
-import { SourceIcon, sourceLabel } from "./SourceIcon";
+import { SourceIcon } from "./SourceIcon";
 import { isThreadWork, timeAgo } from "./state";
 
 const httpsLink = (raw: string | null) => {
@@ -35,12 +45,12 @@ const httpsLink = (raw: string | null) => {
 };
 
 /**
- * One To-do item as a short conversation: the thread's (or source's) report is its message, and the
- * reply composer below answers it, with the suggested answers as one-click replies.
+ * One To-do item as a peek: the report first, then the answers. Only the report scrolls, so the
+ * answers and the actions stay on screen at any length.
  */
 export function InboxDetailsDialog(props: {
   readonly item: HeliosInboxItem;
-  /** The title of the item's thread, which signs its message. */
+  /** The title of the item's thread, shown above the item's title. */
   readonly threadTitle?: string | undefined;
   readonly onClose: () => void;
   readonly onOpenThread: () => void;
@@ -53,6 +63,8 @@ export function InboxDetailsDialog(props: {
   const { item } = props;
   const [notice, setNotice] = useState(false);
   const [starting, setStarting] = useState(false);
+  // The window itself takes focus, so a link in the report does not open its card on arrival.
+  const top = useRef<HTMLDivElement>(null);
   const url = httpsLink(item.url);
   const shell = readLocalApi()?.shell;
   const mail =
@@ -66,9 +78,16 @@ export function InboxDetailsDialog(props: {
   const action = item.action === item.title ? undefined : item.action;
   const suggestions = [...new Set(item.suggestions)];
   const canOpenMail = mail !== null && shell !== undefined;
-  const author = props.threadTitle ?? item.who ?? sourceLabel(item.source);
-  const meta = isThreadWork(item) ? gt`Waiting on you` : itemMeta(item, gt`Urgent`);
-  const hasMessage = summary !== null || action !== undefined || item.decision !== undefined;
+  const origin =
+    isThreadWork(item) && props.threadTitle !== undefined
+      ? `${props.threadTitle} · ${timeAgo(item.at)}`
+      : itemMeta(item, gt`Urgent`);
+  const replies = props.onReply !== undefined;
+  const hasBody =
+    summary !== null ||
+    action !== undefined ||
+    (!replies && (item.decision !== undefined || suggestions.length > 0)) ||
+    notice;
   return (
     <Dialog
       open
@@ -76,87 +95,43 @@ export function InboxDetailsDialog(props: {
         if (!open) props.onClose();
       }}
     >
-      <DialogContent bottomStickOnMobile={false}>
-        <div className="shrink-0 px-5 pt-4 pb-3.5">
+      <DialogContent bottomStickOnMobile={false} className="max-w-2xl" initialFocus={top}>
+        <div ref={top} tabIndex={-1} className="shrink-0 px-6 pt-5 pb-3 outline-none">
           <DialogDescription render={<div />}>
-            <span className="me-8 flex flex-wrap items-center gap-2 text-xs">
+            <span className="me-8 flex min-w-0 items-center gap-2 text-xs">
+              <SourceIcon source={item.source} className="size-3.5 shrink-0" />
+              <span className="truncate">{origin}</span>
               {item.risk == null ? null : <RiskBadge risk={item.risk} />}
-              <span className="wrap-anywhere">{meta}</span>
             </span>
           </DialogDescription>
           <DialogTitle>
-            <span className="mt-1.5 block font-semibold text-base leading-snug tracking-tight">
+            <span className="mt-2 block text-pretty font-semibold text-lg leading-snug tracking-tight">
               {item.title}
             </span>
           </DialogTitle>
         </div>
-        {hasMessage || props.onReply !== undefined || suggestions.length > 0 ? (
-          <div className="min-h-0 overflow-y-auto border-t border-border/60 px-5 pt-4 pb-5">
-            {hasMessage ? (
-              <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5">
-                <span
-                  aria-hidden="true"
-                  className="flex size-6 items-center justify-center rounded-full bg-info/16 font-semibold text-info text-xs"
-                >
-                  {props.threadTitle === undefined ? (
-                    <SourceIcon source={item.source} className="size-3.5" />
-                  ) : (
-                    props.threadTitle.trim().charAt(0).toUpperCase()
-                  )}
-                </span>
-                <div className="min-w-0">
-                  <p className="flex items-baseline gap-1.5 text-xs leading-6">
-                    <span className="truncate font-semibold">{author}</span>
-                    <span className="shrink-0 text-muted-foreground text-xs">
-                      {timeAgo(item.at)}
-                    </span>
-                  </p>
-                  {summary === null ? null : (
-                    <div className="wrap-anywhere text-sm text-foreground/85 leading-relaxed">
-                      <p className="whitespace-pre-wrap">{summary}</p>
-                    </div>
-                  )}
-                  {action === undefined ? null : (
-                    <MessageField label={gt`What you need to do`} text={action} />
-                  )}
-                  {item.decision === undefined ? null : (
-                    <MessageField label={gt`Decision`} text={item.decision} />
-                  )}
-                </div>
+        {hasBody ? (
+          <div className="min-h-16 flex-1 overflow-y-auto px-6 pb-5">
+            {summary === null ? null : (
+              <ChatMarkdown text={summary} cwd={undefined} className="text-foreground/90" />
+            )}
+            {action === undefined ? null : (
+              <Callout label={gt`What you need to do`} text={action} />
+            )}
+            {replies || item.decision === undefined ? null : (
+              <Callout label={gt`Decision`} text={item.decision} />
+            )}
+            {replies || suggestions.length === 0 ? null : (
+              <div className="mt-4 text-sm">
+                <h3 className="mb-1 font-medium text-muted-foreground text-xs">
+                  {gt`Suggested actions`}
+                </h3>
+                <ul className="list-disc space-y-0.5 ps-5 marker:text-muted-foreground">
+                  {suggestions.map((suggestion) => (
+                    <li key={suggestion}>{suggestion}</li>
+                  ))}
+                </ul>
               </div>
-            ) : null}
-            {props.onReply === undefined ? (
-              suggestions.length > 0 ? (
-                <div className="mt-4 space-y-1 text-sm">
-                  <h3 className="font-medium text-muted-foreground text-xs">
-                    {gt`Suggested actions`}
-                  </h3>
-                  <ul className="list-disc space-y-1 pl-5 marker:text-primary">
-                    {suggestions.map((suggestion) => (
-                      <li key={suggestion}>{suggestion}</li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null
-            ) : (
-              <>
-                {hasMessage ? (
-                  <div aria-hidden="true" className="ms-3 h-4 border-s border-border/70" />
-                ) : null}
-                <div className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="mt-1 flex size-6 items-center justify-center rounded-full bg-success/16 font-semibold text-success text-xs"
-                  >
-                    {gt({ context: "avatar letter for the user, from You" })`Y`}
-                  </span>
-                  <ThreadReply
-                    suggestions={suggestions}
-                    onSend={props.onReply}
-                    onClose={props.onClose}
-                  />
-                </div>
-              </>
             )}
             {notice ? (
               <p role="status" className="mt-3 text-sm">
@@ -165,6 +140,14 @@ export function InboxDetailsDialog(props: {
             ) : null}
           </div>
         ) : null}
+        {props.onReply === undefined ? null : (
+          <Answers
+            question={item.decision}
+            answers={suggestions}
+            onSend={props.onReply}
+            onClose={props.onClose}
+          />
+        )}
         <div className="flex shrink-0 flex-wrap items-center gap-1 border-t border-border/60 px-3 py-2">
           {hasThread ? (
             <Button
@@ -240,18 +223,23 @@ export function InboxDetailsDialog(props: {
   );
 }
 
-function MessageField(props: { readonly label: string; readonly text: string }) {
+function Callout(props: { readonly label: string; readonly text: string }) {
   return (
-    <div className="mt-2.5 text-sm leading-relaxed">
-      <p className="font-medium text-muted-foreground text-xs">{props.label}</p>
-      <p className="wrap-anywhere whitespace-pre-wrap">{props.text}</p>
+    <div className="mt-4 rounded-lg border border-border/60 bg-muted/40 px-3.5 py-2.5 text-sm">
+      <p className="mb-0.5 font-medium text-muted-foreground text-xs">{props.label}</p>
+      <ChatMarkdown text={props.text} cwd={undefined} />
     </div>
   );
 }
 
-/** The reply composer: suggested answers sit above the field and each sends itself. */
-function ThreadReply(props: {
-  readonly suggestions: ReadonlyArray<string>;
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.closest("input, textarea, select") !== null);
+
+/** The thread's question, its suggested answers (1–9 send one) and a one-line answer of Serge's own. */
+function Answers(props: {
+  readonly question: string | undefined;
+  readonly answers: ReadonlyArray<string>;
   readonly onSend: (text: string) => Promise<boolean>;
   readonly onClose: () => void;
 }) {
@@ -264,50 +252,73 @@ function ThreadReply(props: {
     if (await props.onSend(value.trim())) props.onClose();
     else setSending(false);
   };
+  const onDigit = useEffectEvent((event: KeyboardEvent) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+    const answer = /^[1-9]$/.test(event.key) ? props.answers[Number(event.key) - 1] : undefined;
+    if (answer === undefined) return;
+    event.preventDefault();
+    void send(answer);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- number keys answer from anywhere in the window
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => onDigit(event);
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, []);
   return (
-    <div className="rounded-lg border border-border/70 bg-foreground/3 focus-within:border-ring/60">
-      {props.suggestions.length === 0 ? null : (
-        <div className="flex flex-wrap gap-1.5 px-2.5 pt-2.5">
-          {props.suggestions.map((suggestion) => (
-            <Button
-              key={suggestion}
-              size="xs"
-              variant="outline"
-              disabled={sending}
-              onClick={() => void send(suggestion)}
-            >
-              {suggestion}
-            </Button>
-          ))}
-        </div>
+    <section
+      aria-label={gt`Answer`}
+      className="max-h-96 shrink-0 overflow-y-auto border-t border-border/60 bg-muted/30 px-4 py-3"
+    >
+      {props.question === undefined ? null : (
+        <p className="wrap-anywhere px-2 pb-2 font-medium text-sm leading-snug">{props.question}</p>
       )}
-      <textarea
-        autoFocus
-        rows={2}
-        value={text}
-        disabled={sending}
-        aria-label={gt`Reply to the thread`}
-        placeholder={gt`Reply to the thread…`}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            void send(text);
-          }
-        }}
-        className="block w-full resize-none bg-transparent px-3 pt-2 text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
-      />
-      <div className="flex justify-end px-1.5 pb-1.5">
-        <Button
-          size="icon-xs"
-          aria-label={gt`Send`}
-          disabled={sending || text.trim() === ""}
-          onClick={() => void send(text)}
+      {props.answers.map((answer, index) => (
+        <button
+          key={answer}
+          type="button"
+          disabled={sending}
+          onClick={() => void send(answer)}
+          className="group flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-start text-sm outline-none hover:bg-accent focus-visible:bg-accent disabled:opacity-60"
         >
-          <ArrowUpIcon aria-hidden="true" />
-        </Button>
+          {index < 9 ? <Kbd>{index + 1}</Kbd> : <span className="w-5 shrink-0" />}
+          <span className="line-clamp-2 min-w-0 flex-1 leading-snug">{answer}</span>
+          <CornerDownLeftIcon
+            aria-hidden="true"
+            className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+          />
+        </button>
+      ))}
+      <div className="flex h-8 items-center gap-2.5 rounded-md px-2 focus-within:bg-accent/60">
+        <PencilIcon aria-hidden="true" className="mx-0.5 size-4 shrink-0 text-muted-foreground" />
+        <input
+          value={text}
+          disabled={sending}
+          aria-label={gt`Your own answer`}
+          placeholder={
+            props.answers.length === 0 ? gt`Reply to the thread…` : gt`Write your own answer…`
+          }
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              void send(text);
+            }
+          }}
+          className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        />
+        {text.trim() === "" ? null : (
+          <Button
+            size="icon-xs"
+            aria-label={gt`Send`}
+            disabled={sending}
+            onClick={() => void send(text)}
+          >
+            <ArrowUpIcon aria-hidden="true" />
+          </Button>
+        )}
       </div>
-    </div>
+    </section>
   );
 }
 

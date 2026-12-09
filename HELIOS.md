@@ -63,6 +63,11 @@ details window) shows Helios's card: title, status, assignee and last update, re
 (`HeliosLinear.ts`) with the Linear key saved under Settings → Source control → Issue trackers. A
 click still opens Linear. Without a key the card says so and links to that setting.
 
+A thread's row and details window show one ticket, the one it is about (`topicTicket` in
+`helios/state.ts`): an issue Serge linked, else the branch's, the title's, the first one its first
+message names, then the first an agent linked. Search and `helios://ticket` links still match every
+ticket the thread names.
+
 A `helios://ticket/NN-1234` link opens that ticket's thread (`helios/TicketPage.tsx`): the newest
 thread whose title, branch, linked issue or first message names it, live, settled or archived
 (brought back first), with a toast and **Show all** when others exist. With none, **Start a thread
@@ -113,11 +118,11 @@ within 3 seconds closes it. ⌃⇧P (Alt+Shift+P off macOS) pins or unpins the t
 first. Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and on desktop Cmd+1…8 pick that tab and
 Cmd+9 the last (T3 Code's `thread.jump.N` keys, which picked the removed sidebar's rows). ⌘T, or the
 **+** at the row's end, shows a **New tab** while Cmd-K picks what it opens. A tab drags to a new
-place, and its context menu pins, opens it beside, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
+place, and its context menu pins it, splits it into a pane, renames its thread in place, copies a link to it (it pastes into a chat as a thread link the agent can read), archives its thread, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
 pane still closes that surface's own tab. The tabs stay across restarts (local storage).
 
 Threads open side by side in one window (`helios/HeliosPanes.tsx`): Cmd-click a row on Threads, or
-its **Open beside** button, or Cmd-click a thread link in chat, and the thread opens in a pane to the
+its **Split** button, or Cmd-click a thread link in chat, and the thread opens in a pane to the
 right of the main view, which can be any page. Each pane is a full chat (T3 Code's embedded
 `ChatView`, the one side chats use) with its own composer; its diffs and **Run** open the thread in
 the main view, where its panel and terminal live. Plain navigation still replaces the main view, and
@@ -263,8 +268,9 @@ standalone commands and resume),
 `MessagesTimeline.logic.ts` (`rewindAfter` on response rows), `TimelineAssistantRows.tsx` (the
 button), `timelineRowContext.ts` and `MessagesTimeline.tsx` (`keepComposer` option),
 `useTimelineRewind.ts`, `chatViewSend.ts` and `ChatOverlayHosts.tsx` (`keepComposer` skips the
-composer restore and words the dialog), `localApi.ts` (the styled menu on desktop) and
-`contextMenuFallback.ts` (the `x`, `columns-2` and `arrow-right-to-line` icons).
+composer restore and words the dialog), `localApi.ts` (the styled menu on desktop),
+`contextMenuFallback.ts` (the `x`, `columns-2` and `arrow-right-to-line` icons; rows highlight without a fade) and
+`ClaudeAdapterV2.ts` (a pinned resume point that compaction dropped resumes at the end).
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,
 `useThreadActions.ts`, `useThreadActionMenu.ts`, `useThreadLifecycle.tsx` and the settings files.

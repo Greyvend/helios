@@ -104,7 +104,7 @@ export interface ThreadTicket {
   readonly url: string;
 }
 
-/** Linked Linear issues first, then ids named in the title, the first message and the branch. */
+/** Every ticket a thread names, for search and ticket links: linked issues, then title, first message, branch. */
 export const threadTickets = (
   thread: EnvironmentThreadShell,
   firstMessage: ReadonlyArray<string> = [],
@@ -120,6 +120,29 @@ export const threadTickets = (
   ];
   for (const id of named) if (!tickets.has(id)) tickets.set(id, linearIssueUrl(id));
   return [...tickets].map(([id, url]) => ({ id, url }));
+};
+
+/**
+ * The one ticket a thread is about. Agents link and briefs name related tickets too, so this takes
+ * Serge's own link, then the branch, the title, the first message's first id, then the first agent link.
+ */
+export const topicTicket = (
+  thread: EnvironmentThreadShell,
+  firstMessage: ReadonlyArray<string> = [],
+): ThreadTicket | null => {
+  const linked = (thread.issues ?? [])
+    .filter((issue) => issue.tracker === "linear")
+    .toSorted((a, b) => a.linkedAt.localeCompare(b.linkedAt));
+  const byHand = linked.find((issue) => issue.source === "manual");
+  if (byHand !== undefined) return { id: byHand.displayKey.toUpperCase(), url: byHand.url };
+  const named =
+    ticketIds(thread.branch, { anyCase: true })[0] ?? ticketIds(thread.title)[0] ?? firstMessage[0];
+  if (named !== undefined) {
+    const issue = linked.find((link) => link.displayKey.toUpperCase() === named);
+    return { id: named, url: issue?.url ?? linearIssueUrl(named) };
+  }
+  const first = linked[0];
+  return first === undefined ? null : { id: first.displayKey.toUpperCase(), url: first.url };
 };
 
 const isLiveThread = (thread: EnvironmentThreadShell) =>
