@@ -12,9 +12,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { HELIOS_INBOX_SCAN_TITLE, type HeliosInboxItem } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { GripVerticalIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
+import { toastManager } from "~/components/ui/toast";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
@@ -73,8 +74,20 @@ export function InboxPage() {
   const create = useAtomCommand(heliosInboxCreate, { label: "helios inbox create" });
   const [creating, setCreating] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // The item whose new thread Home is starting; its thread opens once Home links it.
+  const [awaitingId, setAwaitingId] = useState<string | null>(null);
   const items = inbox.data?.items ?? [];
   const selected = items.find((item) => item.id === selectedId);
+  const linked = items.find((item) => item.id === awaitingId && item.threadId !== null);
+  const linkedThreadId = linked?.threadId ?? null;
+  // Opening the thread leaves this page, which drops awaitingId with it.
+  const openLinked = useEffectEvent(() => {
+    if (linked !== undefined) void actions.openItem(linked);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Home links the new thread later, through the live inbox
+  useEffect(() => {
+    if (linkedThreadId !== null) openLinked();
+  }, [linkedThreadId]);
   const selectedThread =
     selected?.threadId == null
       ? undefined
@@ -302,7 +315,20 @@ export function InboxPage() {
           selected.source === "claude" ||
           actions.orchestrator === null
             ? {}
-            : { onStartThread: () => actions.answerItem(selected, { thread: true }) })}
+            : {
+                onStartThread: async () => {
+                  const sent = await actions.answerItem(selected, { thread: true });
+                  if (sent) {
+                    setAwaitingId(selected.id);
+                    toastManager.add({
+                      type: "info",
+                      title: gt`Home is starting a thread`,
+                      description: gt`It opens here when it is ready.`,
+                    });
+                  }
+                  return sent;
+                },
+              })}
           {...(selectedThread === undefined
             ? {}
             : {

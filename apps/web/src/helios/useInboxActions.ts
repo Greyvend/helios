@@ -35,7 +35,9 @@ function inboxReply(item: HeliosInboxItem, answer: InboxAnswer) {
       decision: item.decision,
       suggestions: item.suggestions,
     }),
-    "thread" in answer ? "Serge: Start a thread for this." : `Serge: "${answer.text}"`,
+    "thread" in answer
+      ? `Serge: Start a thread for this. Then link the new thread to this item: helios_inbox_update with ids ["${item.id}"], state "open" and its threadId, so his To-do opens it.`
+      : `Serge: "${answer.text}"`,
   ].join("\n");
 }
 

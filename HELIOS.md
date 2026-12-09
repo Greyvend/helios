@@ -54,7 +54,7 @@ The tab's count is this section. **Inbox** below holds items from the sources an
 **Scan now** sends the inbox scan job's own prompt to its thread, marked as a manual run, so each
 machine reads its sources (say, email by an MCP connector or by Himalaya) the way its job says.
 Dragging an item keeps its place on that device. **Start a thread** sends the selected item to Home
-to route it to a project. Opening a Claude item imports its transcript and shows the chat in Threads.
+to route it to a project; Home links the new thread to the item, and To-do then opens it. Opening a Claude item imports its transcript and shows the chat in Threads.
 The chat follows the transcript until someone continues it in Helios. Imported sessions match the
 closest project folder and otherwise appear under No project. Archiving a linked thread marks its
 Inbox item done.
