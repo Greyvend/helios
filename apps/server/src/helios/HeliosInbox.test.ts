@@ -264,29 +264,40 @@ it.layer(layer)("HeliosInbox", (it) => {
       }),
   );
 
-  it.effect("identifies first-message tickets and threads created by a scheduled job", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const message = (id: string, threadId: string, role: string, at: string, text: string) =>
-        sql`INSERT INTO orchestration_v2_projection_messages
+  it.effect(
+    "identifies first-message tickets and senders, and threads created by a scheduled job",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        const message = (
+          id: string,
+          threadId: string,
+          role: string,
+          at: string,
+          text: string,
+          senderThreadId?: string,
+        ) =>
+          sql`INSERT INTO orchestration_v2_projection_messages
               (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
-            VALUES (${id}, ${threadId}, ${role}, 0, ${at}, ${at}, ${JSON.stringify({ text })})`;
-      yield* message("m1", "t1", "user", "2026-12-01T10:00:00Z", "Implement NN-2704 please");
-      yield* message("m2", "t1", "user", "2026-12-01T11:00:00Z", "Also AI-1");
-      yield* message("m3", "t2", "user", "2026-12-01T10:00:00Z", "No ticket here");
-      yield* sql`INSERT INTO orchestration_v2_command_receipts
+            VALUES (${id}, ${threadId}, ${role}, 0, ${at}, ${at}, ${JSON.stringify({ text, senderThreadId })})`;
+        yield* message("m1", "t1", "user", "2026-12-01T10:00:00Z", "Implement NN-2704 please");
+        yield* message("m2", "t1", "user", "2026-12-01T11:00:00Z", "Also AI-1");
+        yield* message("m3", "t2", "user", "2026-12-01T10:00:00Z", "No ticket here", "t1");
+        yield* message("m4", "t1", "user", "2026-12-01T12:00:00Z", "Later word", "t2");
+        yield* sql`INSERT INTO orchestration_v2_command_receipts
         (command_id, thread_id, command_type, accepted_at, result_sequence, status)
         VALUES ('scheduled-task:new', 't2', 'thread.create', '2026-12-01T10:00:00Z', 1, 'accepted'),
                ('scheduled-task:existing', 't1', 'turn.start', '2026-12-01T12:00:00Z', 2, 'accepted')`;
-      yield* sql`INSERT INTO helios_thread_sources (session_id, thread_id, fingerprint)
+        yield* sql`INSERT INTO helios_thread_sources (session_id, thread_id, fingerprint)
         VALUES ('session-1', 't3', 'fingerprint')`;
-      const inbox = yield* HeliosInbox.HeliosInbox;
-      const [first] = yield* inbox.subscribe({}).pipe(Stream.take(1), Stream.runCollect);
-      expect(first?.threadTickets).toEqual({ t1: ["NN-2704"] });
-      expect(first?.scheduledThreadIds).toEqual(["t2"]);
-      expect(first?.importedThreadIds).toEqual(["t3"]);
-      expect((yield* inbox.snapshot({})).threadTickets).toBeUndefined();
-    }),
+        const inbox = yield* HeliosInbox.HeliosInbox;
+        const [first] = yield* inbox.subscribe({}).pipe(Stream.take(1), Stream.runCollect);
+        expect(first?.threadTickets).toEqual({ t1: ["NN-2704"] });
+        expect(first?.threadParents).toEqual({ t2: "t1" });
+        expect(first?.scheduledThreadIds).toEqual(["t2"]);
+        expect(first?.importedThreadIds).toEqual(["t3"]);
+        expect((yield* inbox.snapshot({})).threadTickets).toBeUndefined();
+      }),
   );
 
   it.effect(

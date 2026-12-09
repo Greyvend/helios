@@ -21,6 +21,7 @@ import {
   CircleSlashIcon,
   Columns2Icon,
   ExternalLinkIcon,
+  ListTreeIcon,
   MessageSquareReplyIcon,
   RotateCcwIcon,
   StarIcon,
@@ -35,6 +36,7 @@ import { SidebarInset } from "~/components/ui/sidebar";
 import { ThreadRenameInput } from "~/components/sidebar/SidebarThreadRow";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { toastManager } from "~/components/ui/toast";
+import { Toggle as ToggleButton } from "~/components/ui/toggle";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
@@ -70,6 +72,7 @@ import {
   timeAgo,
   workspaceThreads,
 } from "./state";
+import { families } from "./families";
 import { openPane } from "./panes";
 import { PullRequestBadge } from "./PullRequestBadge";
 import { TicketLinks } from "./TicketLinks";
@@ -77,6 +80,7 @@ import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
 
 type GroupBy = "project" | "group" | "status";
 const GROUP_BY_KEY = "helios:threads-group-by";
+const TREE_KEY = "helios:threads-tree";
 const CHECK_IN_PROMPT =
   "Check active threads across all projects and the Helios inbox. Summarize what needs attention today and use helios_priorities_set to record the priorities.";
 
@@ -86,6 +90,14 @@ function readGroupBy(): GroupBy {
     return value === "project" || value === "group" ? value : "status";
   } catch {
     return "status";
+  }
+}
+
+function readTree(): boolean {
+  try {
+    return localStorage.getItem(TREE_KEY) === "1";
+  } catch {
+    return false;
   }
 }
 
@@ -113,6 +125,9 @@ export function ThreadsPage() {
   const actions = useInboxActions();
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState(readGroupBy);
+  const [tree, setTree] = useState(readTree);
+  // A family's fold, by its root's id, when Serge changed it; otherwise it opens while its threads work.
+  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   // Folded whenever the view opens or its grouping changes; never remembered.
   const [settledOpen, setSettledOpen] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
@@ -121,6 +136,11 @@ export function ThreadsPage() {
   const projectTitle = new Map(projects.map((project) => [project.id, project.title]));
   const firstMessageTickets = inbox.data?.threadTickets ?? {};
   const resumedAt = inbox.data?.resumedThreads ?? {};
+  const startedBy = inbox.data?.threadParents ?? {};
+  const parentOf = (thread: EnvironmentThreadShell) =>
+    (thread.lineage.relationshipToParent === "fork" ? thread.lineage.parentThreadId : null) ??
+    startedBy[thread.id] ??
+    null;
   const ticketsOf = (thread: EnvironmentThreadShell) =>
     threadTickets(thread, firstMessageTickets[thread.id]);
   const work = workspaceThreads(threads, environmentId, inbox.data);
@@ -173,6 +193,12 @@ export function ThreadsPage() {
     .filter((thread) => thread.pinnedAt === null && !needsUser(thread))
     .toSorted(newestFirst);
 
+  const tied = tree ? families([...starred, ...waitingThreads, ...rest], parentOf) : null;
+  const top = (list: ReadonlyArray<EnvironmentThreadShell>) =>
+    tied === null ? list : list.filter((thread) => !tied.nested.has(thread.id));
+  const topStarred = top(starred);
+  const topWaiting = top(waitingThreads);
+
   const statusOrder = [gt`Working`, gt`Idle`] as const;
   const statusGroup = (thread: EnvironmentThreadShell) =>
     isWorking(thread) ? statusOrder[0] : statusOrder[1];
@@ -186,13 +212,22 @@ export function ThreadsPage() {
   const groups = new Map<string, EnvironmentThreadShell[]>(
     groupBy === "status" && needle !== "" ? statusOrder.map((title) => [title, []]) : [],
   );
-  for (const thread of rest) {
+  for (const thread of top(rest)) {
     const key = keyOf(thread);
     groups.set(key, [...(groups.get(key) ?? []), thread]);
   }
   const orderedGroups = [...groups.entries()].toSorted(([a, x], [b, y]) =>
     groupBy === "status" ? statusRank(a) - statusRank(b) : y.length - x.length,
   );
+
+  const changeTree = (next: boolean) => {
+    setTree(next);
+    try {
+      localStorage.setItem(TREE_KEY, next ? "1" : "0");
+    } catch {
+      // Storage can be off in private windows; the view still changes now.
+    }
+  };
 
   const changeGroupBy = (next: GroupBy) => {
     setGroupBy(next);
@@ -281,6 +316,38 @@ export function ThreadsPage() {
     />
   );
 
+  /** A thread with the threads it started under it, on one shared surface. */
+  const node = (thread: EnvironmentThreadShell): ReactNode => {
+    const children = tied?.childrenOf.get(thread.id) ?? [];
+    if (children.length === 0) return row(thread);
+    const descendants = (item: EnvironmentThreadShell): EnvironmentThreadShell[] =>
+      (tied?.childrenOf.get(item.id) ?? []).flatMap((child) => [child, ...descendants(child)]);
+    const all = descendants(thread);
+    const open = folds.get(thread.id) ?? all.some((item) => isWorking(item) || needsUser(item));
+    const toggle = () => setFolds((current) => new Map(current).set(thread.id, !open));
+    const branch = (item: EnvironmentThreadShell): ReactNode => {
+      const kids = tied?.childrenOf.get(item.id) ?? [];
+      return (
+        <div key={`${item.environmentId}:${item.id}`} className="flex flex-col gap-px">
+          {row(item)}
+          {kids.length === 0 ? null : (
+            <div className="flex flex-col gap-px pl-5">{kids.map(branch)}</div>
+          )}
+        </div>
+      );
+    };
+    return (
+      <div
+        key={`${thread.environmentId}:${thread.id}`}
+        data-thread-family
+        className="flex flex-col gap-px rounded-xl bg-muted/40 p-0.5"
+      >
+        {row(thread)}
+        {open ? <div className="flex flex-col gap-px pl-5">{children.map(branch)}</div> : null}
+        <FamilyFold threads={all} open={open} onToggle={toggle} />
+      </div>
+    );
+  };
   return (
     <SidebarInset {...workspaceAreaProps("threads", 1)} className="h-dvh min-h-0 overflow-hidden">
       <WorkspacePageHeader electron={isElectron} className="border-b">
@@ -295,6 +362,22 @@ export function ThreadsPage() {
           />
         </div>
         <div className="ml-auto flex items-center gap-2">
+          <SharedTooltipTrigger
+            label={gt`Tree: show the threads a thread started under it`}
+            side="bottom"
+            render={
+              <ToggleButton
+                aria-label={gt`Tree`}
+                variant="segmented"
+                size="sm"
+                pressed={tree}
+                onPressedChange={changeTree}
+              />
+            }
+          >
+            <ListTreeIcon />
+            {gt`Tree`}
+          </SharedTooltipTrigger>
           <ToggleGroup
             aria-label={gt`Group threads by`}
             variant="segmented"
@@ -323,16 +406,16 @@ export function ThreadsPage() {
             onCheckIn={checkIn}
             row={row}
           />
-          <Section plain title={gt`Starred`} count={starred.length}>
-            {starred.map(row)}
+          <Section plain title={gt`Starred`} count={topStarred.length}>
+            {topStarred.map(node)}
           </Section>
           <Section
             plain
             title={gt`Waiting on you`}
-            count={waitingThreads.length}
+            count={topWaiting.length}
             {...(needle === "" ? {} : { empty: gt`No matches.` })}
           >
-            {waitingThreads.map(row)}
+            {topWaiting.map(node)}
           </Section>
           {orderedGroups.map(([title, members]) => (
             <Section
@@ -342,7 +425,7 @@ export function ThreadsPage() {
               count={members.length}
               {...(needle === "" ? {} : { empty: gt`No matches.` })}
             >
-              {members.map(row)}
+              {members.map(node)}
             </Section>
           ))}
           <SettledSection
@@ -521,7 +604,11 @@ function ThreadRow(props: {
             onRename === undefined ? undefined : () => setDraftTitle(thread.title),
           )
         : {})}
-      className={cn("group/row flex items-start gap-3 rounded-lg py-2 pr-2 pl-3", ROW_LINK_CLASS)}
+      className={cn(
+        "group/row flex items-start gap-3 rounded-lg py-2 pr-2 pl-3",
+        ROW_LINK_CLASS,
+        "bg-transparent",
+      )}
     >
       <span
         className={cn(
@@ -630,6 +717,47 @@ function ThreadRow(props: {
         </div>
       </div>
     </div>
+  );
+}
+
+/** A family's fold: its threads' status dots and count while folded, a small Fold once open. */
+function FamilyFold(props: {
+  readonly threads: ReadonlyArray<EnvironmentThreadShell>;
+  readonly open: boolean;
+  readonly onToggle: () => void;
+}) {
+  const gt = useGT();
+  const count = props.threads.length;
+  return (
+    <button
+      type="button"
+      aria-expanded={props.open}
+      onClick={props.onToggle}
+      className="mb-1 ml-8 flex w-fit cursor-pointer items-center gap-1.5 rounded-full px-2 py-0.5 text-muted-foreground text-xs outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+    >
+      {props.open ? (
+        <>
+          <ChevronDownIcon className="size-3" />
+          {gt`Fold`}
+        </>
+      ) : (
+        <>
+          <span className="flex gap-0.5">
+            {props.threads.slice(0, 8).map((thread) => (
+              <span
+                key={thread.id}
+                className={cn(
+                  "size-1.5 rounded-full",
+                  resolveThreadStatusPill({ thread })?.dotClass ?? "bg-muted-foreground/40",
+                )}
+              />
+            ))}
+          </span>
+          {count === 1 ? gt`1 derived thread` : gt`${{ count }} derived threads`}
+          <ChevronRightIcon className="size-3" />
+        </>
+      )}
+    </button>
   );
 }
 

@@ -82,6 +82,13 @@ still expands it; the top card shows the count and has **Clear all** in its clos
 all closes every toast, the Restart one too (the top bar's **Restart to update** button stays), and
 marks the Activity Center read.
 
+**Tree** on Threads (remembered per device) shows each thread under the thread that started it:
+a fork's parent, or the thread whose agent launched it (`t3_thread_launch`, `create_threads`), read
+from its first message's sender (`threadParents` from `HeliosInbox.ts`; `helios/families.ts`). A
+parent and its children share one soft surface; a family folds to a row of its threads' status
+dots, and opens on its own while one of them works or waits on Serge. Home's threads stay at the
+top, since Home is not in the list.
+
 Settle is the everyday "not now"; Archive is the rare, permanent one (`helios/settled.ts`). A
 thread settles by hand (Settle on its Threads row), after days without activity, or when its PR
 merges, and any new activity brings it back. Settled threads sit under **Settled**, below Idle on

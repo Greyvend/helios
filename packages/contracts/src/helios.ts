@@ -188,6 +188,8 @@ export const HeliosInboxSnapshot = Schema.Struct({
   appUpdate: Schema.optional(Schema.NullOr(HeliosAppUpdate)),
   /** Ticket ids each thread's first message names, by thread id; live subscriptions only. */
   threadTickets: Schema.optional(Schema.Record(Schema.String, Schema.Array(Schema.String))),
+  /** The thread whose agent started each thread, by thread id; live subscriptions only. */
+  threadParents: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   /** When Helios resumed each thread whose latest turn is a resume after a restart; live only. */
   resumedThreads: Schema.optional(Schema.Record(Schema.String, Schema.String)),
 });

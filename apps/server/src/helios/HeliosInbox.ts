@@ -280,26 +280,42 @@ const make = Effect.gen(function* () {
     Effect.mapError(inboxError("Could not read the Helios inbox.")),
   );
 
-  // A thread's first message never changes, so its tickets are read once.
-  const firstMessageTickets = new Map<string, ReadonlyArray<string>>();
-  const threadTickets = Effect.gen(function* () {
-    const rows = yield* sql<{ readonly threadId: string; readonly text: string | null }>`
+  // A thread's first message never changes, so its tickets and sender are read once.
+  const firstMessages = new Map<
+    string,
+    { readonly tickets: ReadonlyArray<string>; readonly sender: string | null }
+  >();
+  const threadFirstMessages = Effect.gen(function* () {
+    const rows = yield* sql<{
+      readonly threadId: string;
+      readonly text: string | null;
+      readonly sender: string | null;
+    }>`
       SELECT thread_id AS "threadId", json_extract(payload_json, '$.text') AS text,
-        min(created_at)
+        json_extract(payload_json, '$.senderThreadId') AS sender, min(created_at)
       FROM orchestration_v2_projection_messages
       WHERE role = 'user'
       GROUP BY thread_id`;
     const tickets: Record<string, ReadonlyArray<string>> = {};
+    // The thread whose agent started this one (t3_thread_launch, create_threads) sent its first message.
+    const parents: Record<string, string> = {};
     for (const row of rows) {
-      let ids = firstMessageTickets.get(row.threadId);
-      if (ids === undefined) {
-        ids = ticketIds(row.text);
-        firstMessageTickets.set(row.threadId, ids);
+      let first = firstMessages.get(row.threadId);
+      if (first === undefined) {
+        first = { tickets: ticketIds(row.text), sender: row.sender };
+        firstMessages.set(row.threadId, first);
       }
-      if (ids.length > 0) tickets[row.threadId] = ids;
+      if (first.tickets.length > 0) tickets[row.threadId] = first.tickets;
+      if (first.sender !== null && first.sender !== row.threadId)
+        parents[row.threadId] = first.sender;
     }
-    return tickets;
-  }).pipe(Effect.orElseSucceed(() => ({})));
+    return { tickets, parents };
+  }).pipe(
+    Effect.orElseSucceed(() => ({
+      tickets: {} as Record<string, ReadonlyArray<string>>,
+      parents: {} as Record<string, string>,
+    })),
+  );
   const resumedThreads = Effect.gen(function* () {
     const rows = yield* sql<{ readonly threadId: string; readonly requestedAt: string }>`
       SELECT run.thread_id AS "threadId", run.requested_at AS "requestedAt"
@@ -341,10 +357,11 @@ const make = Effect.gen(function* () {
   );
 
   const liveSnapshot = (input: HeliosInboxListInput) =>
-    Effect.all([snapshot(input), threadTickets, resumedThreads, backgroundThreads]).pipe(
-      Effect.map(([inbox, tickets, resumed, background]) => ({
+    Effect.all([snapshot(input), threadFirstMessages, resumedThreads, backgroundThreads]).pipe(
+      Effect.map(([inbox, first, resumed, background]) => ({
         ...inbox,
-        threadTickets: tickets,
+        threadTickets: first.tickets,
+        threadParents: first.parents,
         resumedThreads: resumed,
         ...background,
       })),
