@@ -158,3 +158,56 @@
 header:has(+ [data-helios-tabs]) {
   border-bottom-color: transparent;
 }
+
+/* Home or a project's main chat finished a turn Serge has not seen: its icon wakes, then glows
+   until he opens the chat. The motion runs three times and stops; a loop would repaint all day. */
+[data-helios-lit] {
+  display: inline-block;
+  color: var(--warning);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--warning) 75%, transparent));
+  animation: helios-wake 1.6s ease-in-out 3;
+}
+
+/* The sun's eight rays repeat every 45 degrees, so each turn ends where the next one starts. */
+svg[data-helios-lit] {
+  animation-name: helios-wake-spin;
+}
+
+@keyframes helios-wake {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--warning) 60%, transparent));
+  }
+  25% {
+    transform: rotate(-12deg) scale(1.15);
+  }
+  50% {
+    transform: rotate(0deg) scale(1.25);
+    filter: drop-shadow(0 0 7px var(--warning)) brightness(1.2);
+  }
+  75% {
+    transform: rotate(12deg) scale(1.15);
+  }
+}
+
+@keyframes helios-wake-spin {
+  0% {
+    transform: rotate(0deg) scale(1);
+    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--warning) 60%, transparent));
+  }
+  50% {
+    transform: rotate(22.5deg) scale(1.25);
+    filter: drop-shadow(0 0 7px var(--warning)) brightness(1.25);
+  }
+  100% {
+    transform: rotate(45deg) scale(1);
+    filter: drop-shadow(0 0 2px color-mix(in srgb, var(--warning) 60%, transparent));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-helios-lit] {
+    animation: none;
+  }
+}

@@ -10,7 +10,13 @@ import {
   SettingsIcon,
   SunIcon,
 } from "lucide-react";
-import { cloneElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+} from "react";
 
 import { openCommandPalette } from "~/commandPaletteBus";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
@@ -28,6 +34,7 @@ import { primaryServerKeybindingsAtom } from "~/state/server";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { TitlebarSlots } from "./titlebarSlots";
 import { ActivityCenter } from "./ActivityCenter";
+import { markThreadActivityRead, useUnreadActivity } from "./activity";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import { HeliosBrandMark } from "./HeliosBrandMark";
 import { HeliosUpdateButton } from "./HeliosUpdate";
@@ -114,6 +121,13 @@ export function HeliosNav(props: {
     (orchestrator !== null &&
       props.threadRef?.environmentId === orchestrator.environmentId &&
       props.threadRef.threadId === orchestrator.id);
+  const homeLit = useUnreadActivity(orchestrator?.id ?? null) && !homeActive;
+  const viewedId = props.threadRef?.threadId ?? null;
+  const viewedUnread = useUnreadActivity(viewedId);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the activity list is a local-storage store outside React; opening a thread marks its news seen
+  useEffect(() => {
+    if (viewedUnread && viewedId !== null) markThreadActivityRead(viewedId);
+  }, [viewedUnread, viewedId]);
 
   return (
     <header
@@ -142,7 +156,7 @@ export function HeliosNav(props: {
         <NavLink
           compact={compact}
           active={homeActive}
-          icon={<SunIcon />}
+          icon={<SunIcon data-helios-lit={homeLit ? "" : undefined} />}
           iconClass={
             orchestrator !== null && needsUser(orchestrator)
               ? "text-warning-foreground"

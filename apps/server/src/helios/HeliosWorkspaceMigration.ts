@@ -66,6 +66,15 @@ export const migrate = Effect.gen(function* () {
   const { threads: candidates } = yield* threads.getShellSnapshot();
   for (const shell of candidates) {
     if (!shell.tags?.includes(HELIOS_ORCHESTRATOR_TAG)) continue;
+    // Home was first created under the title "Orchestrator".
+    if (shell.title === "Orchestrator") {
+      yield* threads.dispatch({
+        type: "thread.metadata.update",
+        commandId: CommandId.make(`helios:home-title:${shell.id}`),
+        threadId: shell.id,
+        title: "Home",
+      });
+    }
     const { projectId } = yield* folders.ensureScratchProject;
     yield* relocate({
       threadId: shell.id,

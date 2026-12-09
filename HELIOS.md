@@ -16,16 +16,16 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 
 ## What Helios adds
 
-| Area      | What it does                                                                                                                                                                                                                                      |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                      |
-| To-do     | **Waiting on you**: the decisions Helios threads wait on (questions, approvals, asks), answered right there. **Inbox** below: Slack, Linear and Gmail items and manual to-dos. Use **Add to Inbox** or ask an agent to add a to-do.               |
-| Threads   | Work already underway in Helios. Linked daily priorities appear above starred chats, chats waiting for your input, and the rest grouped by status, project or custom group. Settled chats are folded at the bottom. Open a row to enter its chat. |
-| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless yes could hurt.                                                                                                                                        |
-| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                       |
-| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                           |
-| Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                             |
-| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                |
+| Area      | What it does                                                                                                                                                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home      | The environment-wide chat. See the [server’s Home instructions](apps/server/src/helios/homeInstructions.ts).                                                                                                                                                                                |
+| To-do     | **Waiting on you**: the decisions Helios threads wait on (questions, approvals, asks), answered right there. **Inbox** below: Slack, Linear and Gmail items and manual to-dos. Use **Add to Inbox** or ask an agent to add a to-do.                                                         |
+| Threads   | Work already underway in Helios. Linked daily priorities appear above starred chats, chats waiting for your input, and the rest grouped by status or project. By project, each project's heading opens its main chat. Settled chats are folded at the bottom. Open a row to enter its chat. |
+| Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless yes could hurt.                                                                                                                                                                                  |
+| Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                 |
+| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue.                                                                                                                                                                     |
+| Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                                                                       |
+| Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                          |
 
 ## Where it lives
 
@@ -42,7 +42,7 @@ Agents get extra MCP tools: `helios_inbox_read`, `helios_inbox_sync`, `helios_in
 `helios_inbox_create`, `helios_todo_ask` (a thread's decision for Serge, under Waiting on you),
 `helios_job_report` (a scheduled job's one-line result, shown on Schedules),
 `helios_priorities_set` (the day's priorities, stored beside the inbox) and `helios_thread_tag`
-(`group:<name>`, `risk:<low|medium|high>`, `helios:system`, `helios:orchestrator`).
+(`risk:<low|medium|high>`, `helios:system`, `helios:orchestrator`, `helios:project-home`).
 
 The **To-do** page (the Inbox tab before; its route and tools keep the inbox name) has two
 sections. **Waiting on you** holds thread work: each thread's pending question or approval, and the
@@ -86,8 +86,17 @@ repository, and stays text when the thread's project has none. Every Claude and 
 tells the agent to write PRs as full GitHub links or `owner/repo#12`
 (`HELIOS_THREAD_INSTRUCTIONS` in the Home instructions file).
 
+Every project has a main chat, its own Home under Helios Home (`helios/ProjectHeading.tsx`). On
+Threads grouped by project, the project's icon and name open it; the first click starts it, tagged
+`helios:project-home`, and the server gives it standing instructions (`homeInstructions.ts`): it
+starts larger work as chats in the project that report back to it. The heading's menu renames the
+project or picks its emoji icon (T3 Code's project title and icon).
+
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast,
-whatever the notification settings say (scheduled jobs' threads only on failure). A question or an
+whatever the notification settings say (scheduled jobs' threads only on failure). Home and a
+project's main chat show no toast for a finished turn: the Home sun in the top bar, or the
+project's icon on Threads, spins and brightens three times and then glows until the chat is opened
+(`useUnreadActivity`, `helios.css`). The motion stops by design; a loop would repaint all day. A question or an
 approval stays until closed; the rest close after 5 seconds (`heliosToastTimeout`), the **Helios
 rebuilt** one too. Toasts are small cards just under the top bar at the right (`helios.css`). Closed toasts and **Helios rebuilt** notices stay in the Activity Center. Open it with
 the bell at the top right of the workspace. The list lives in each device's local storage. Two or more toasts stack (Base UI's stack). A click on the stack

@@ -1,4 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { HELIOS_ORCHESTRATOR_TAG, HELIOS_PROJECT_HOME_TAG } from "@t3tools/contracts";
+import { useSyncExternalStore } from "react";
 
 export type ActivityKind = "completed" | "input" | "approval" | "failed" | "limited" | "rebuilt";
 
@@ -88,6 +90,7 @@ export function recordThreadActivity(input: {
   const { environmentId, thread, kind, status } = input;
   const tags = thread.source?.tags ?? [];
   if (tags.includes("helios:system") && status !== "failed") return false;
+  const mainChat = tags.includes(HELIOS_ORCHESTRATOR_TAG) || tags.includes(HELIOS_PROJECT_HOME_TAG);
   const activityKind: ActivityKind =
     kind === "completion"
       ? "completed"
@@ -105,7 +108,25 @@ export function recordThreadActivity(input: {
     },
     input.viewing,
   );
-  return true;
+  // Home and a project's main chat light their icon when a turn ends, instead of a toast.
+  return !(mainChat && kind === "completion");
+}
+
+/** A thread's notifications Serge has not seen yet: its main-chat icon glows while any remain. */
+const hasUnreadActivity = (entries: ReadonlyArray<Activity>, threadId: string) =>
+  entries.some((entry) => !entry.read && entry.threadId === threadId);
+
+export function useUnreadActivity(threadId: string | null) {
+  const list = useSyncExternalStore(activityStore.subscribe, activityStore.snapshot);
+  return threadId !== null && hasUnreadActivity(list, threadId);
+}
+
+export function markThreadActivityRead(threadId: string) {
+  if (!hasUnreadActivity(entries, threadId)) return;
+  entries = entries.map((entry) =>
+    entry.read || entry.threadId !== threadId ? entry : { ...entry, read: true },
+  );
+  changed(true);
 }
 
 /** Helios always shows in-app notifications; the Activity Center keeps them after they close. */

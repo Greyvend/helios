@@ -5,6 +5,7 @@ import {
   type HeliosInboxItem,
   type HeliosInboxSnapshot,
   type HeliosRisk,
+  HELIOS_PROJECT_HOME_TAG,
   linearIssueUrl,
   ORCHESTRATION_V2_WS_METHODS,
   ticketIds,
@@ -56,8 +57,6 @@ export const heliosAppUpdateApply = createEnvironmentRpcCommand(connectionAtomRu
 
 /** Scanner, autopilot and other scheduled plumbing: shown under Schedules, not in Chats. */
 const SYSTEM_TAG = "helios:system";
-/** `group:<name>` puts a thread in a custom group on the Chats board. */
-const GROUP_TAG_PREFIX = "group:";
 
 const threadTags = (thread: EnvironmentThreadShell): ReadonlyArray<string> =>
   thread.source.tags ?? [];
@@ -94,10 +93,8 @@ export const isWorking = (thread: EnvironmentThreadShell) =>
 export const localDay = (at = new Date()) =>
   `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
 
-export const threadGroup = (thread: EnvironmentThreadShell): string | null => {
-  const tag = threadTags(thread).find((value) => value.startsWith(GROUP_TAG_PREFIX));
-  return tag === undefined ? null : tag.slice(GROUP_TAG_PREFIX.length).trim() || null;
-};
+export const isProjectHome = (thread: EnvironmentThreadShell) =>
+  threadTags(thread).includes(HELIOS_PROJECT_HOME_TAG);
 
 export interface ThreadTicket {
   readonly id: string;
@@ -178,6 +175,17 @@ export const workspaceThreads = (
     );
   });
 };
+
+/** A project's main chat: the oldest live thread in it tagged as such. */
+export const pickProjectHome = (
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  projectId: string,
+) =>
+  threads
+    .filter(
+      (thread) => thread.projectId === projectId && isLiveThread(thread) && isProjectHome(thread),
+    )
+    .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))[0] ?? null;
 
 export const pickOrchestrator = (threads: ReadonlyArray<EnvironmentThreadShell>) =>
   threads

@@ -1,6 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { type ModelSelection } from "@t3tools/contracts";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { SunIcon } from "lucide-react";
@@ -15,12 +13,12 @@ import { workspaceAreaProps } from "~/lib/workspaceFocus";
 import { useQuietThreadShells } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { projectEnvironment } from "~/state/projects";
-import { primaryServerProvidersAtom } from "~/state/server";
 import { threadEnvironment } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { useOrchestrationCommand } from "~/state/use-orchestration-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { heliosDispatch, newCommandId, ORCHESTRATOR_TAG, pickOrchestrator } from "./state";
+import { useStartModelSelection } from "./startModel";
 
 const KICKOFF = "Check in: what’s in flight, what’s blocked, and what needs my decision?";
 
@@ -29,11 +27,11 @@ export function OrchestratorPage() {
   const navigate = useNavigate();
   const environmentId = usePrimaryEnvironmentId();
   const threads = useQuietThreadShells();
-  const providers = useAtomValue(primaryServerProvidersAtom);
+  const modelSelection = useStartModelSelection();
   const openScratch = useAtomCommand(projectEnvironment.openScratch, { reportFailure: false });
   const createThread = useOrchestrationCommand(threadEnvironment.create, { reportFailure: false });
   const startTurn = useOrchestrationCommand(threadEnvironment.startTurn, { reportFailure: true });
-  const dispatch = useAtomCommand(heliosDispatch, { label: "helios orchestrator setup" });
+  const dispatch = useAtomCommand(heliosDispatch, { label: "helios home setup" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,23 +51,6 @@ export function OrchestratorPage() {
     );
   }
 
-  const available = providers.filter(
-    (provider) =>
-      provider.enabled &&
-      provider.status === "ready" &&
-      provider.auth.status !== "unauthenticated" &&
-      provider.models.length > 0,
-  );
-  const provider =
-    available.find((candidate) => candidate.driver.toLowerCase().includes("claude")) ??
-    available[0];
-  const model =
-    provider?.models.find((candidate) => candidate.isDefault === true) ?? provider?.models[0];
-  const modelSelection: ModelSelection | null =
-    provider === undefined || model === undefined
-      ? null
-      : { instanceId: provider.instanceId, model: model.slug };
-
   const start = async () => {
     if (environmentId === null || modelSelection === null) return;
     setBusy(true);
@@ -87,7 +68,7 @@ export function OrchestratorPage() {
       input: {
         threadId,
         projectId,
-        title: gt`Orchestrator`,
+        title: gt`Home`,
         modelSelection,
         runtimeMode: "full-access",
         interactionMode: "default",
@@ -139,13 +120,13 @@ export function OrchestratorPage() {
       className="h-dvh min-h-0 overflow-hidden"
     >
       <WorkspacePageHeader electron={isElectron} className="border-b">
-        <h1 className="truncate font-medium text-sm">{gt`Orchestrator`}</h1>
+        <h1 className="truncate font-medium text-sm">{gt`Home`}</h1>
       </WorkspacePageHeader>
       <div className="flex flex-1 items-center justify-center p-6">
         <div className="flex w-full max-w-md flex-col gap-4 rounded-xl border bg-card p-6">
           <SunIcon className="size-8 text-info-foreground" />
           <div>
-            <h2 className="font-medium text-lg">{gt`Start the orchestrator`}</h2>
+            <h2 className="font-medium text-lg">{gt`Start Home`}</h2>
             <p className="mt-1 text-muted-foreground text-sm">
               {gt`One chat for all your projects. It reads your inbox, coordinates work in project threads, and tells you what needs your attention.`}
             </p>
@@ -160,7 +141,7 @@ export function OrchestratorPage() {
             disabled={busy || environmentId === null || modelSelection === null}
             onClick={() => void start()}
           >
-            {busy ? gt`Starting…` : gt`Start orchestrator`}
+            {busy ? gt`Starting…` : gt`Start Home`}
           </Button>
         </div>
       </div>

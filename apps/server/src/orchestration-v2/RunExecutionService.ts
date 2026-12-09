@@ -1,8 +1,4 @@
-import { HELIOS_ORCHESTRATOR_TAG } from "@t3tools/contracts";
-import {
-  HELIOS_HOME_INSTRUCTIONS,
-  HELIOS_THREAD_INSTRUCTIONS,
-} from "../helios/homeInstructions.ts";
+import { HELIOS_THREAD_INSTRUCTIONS, heliosRoleInstructions } from "../helios/homeInstructions.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -2310,13 +2306,8 @@ export const layer: Layer.Layer<
           text: HELIOS_THREAD_INSTRUCTIONS,
           instruction: true,
         });
-        if (input.appThread.tags?.includes(HELIOS_ORCHESTRATOR_TAG)) {
-          appContext.unshift({
-            key: "helios_home",
-            text: HELIOS_HOME_INSTRUCTIONS,
-            instruction: true,
-          });
-        }
+        const heliosRole = heliosRoleInstructions(input.appThread.tags);
+        if (heliosRole !== null) appContext.unshift({ ...heliosRole, instruction: true });
         const turnInput = {
           appThread: input.appThread,
           threadId: input.run.threadId,

@@ -3,6 +3,8 @@ import * as Schema from "effect/Schema";
 import { IsoDateTime, NonNegativeInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 export const HELIOS_ORCHESTRATOR_TAG = "helios:orchestrator";
+/** A project's main chat: its heading on Threads opens it. */
+export const HELIOS_PROJECT_HOME_TAG = "helios:project-home";
 export const HELIOS_INBOX_SCAN_TITLE = "Helios inbox scan";
 
 /** `claude`: a Claude Desktop thread whose newest turn waits on the user. */

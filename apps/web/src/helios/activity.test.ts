@@ -1,7 +1,12 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { beforeEach, expect, it } from "vite-plus/test";
 
-import { activityStore, clearActivity, recordThreadActivity } from "./activity";
+import {
+  activityStore,
+  clearActivity,
+  markThreadActivityRead,
+  recordThreadActivity,
+} from "./activity";
 
 const thread = (tags: ReadonlyArray<string> = []) =>
   ({
@@ -44,4 +49,13 @@ it("scheduled jobs' threads notify only when they fail", () => {
   expect(record(job, "input", "input")).toBe(false);
   expect(record(job, "input", "failed")).toBe(true);
   expect(activityStore.snapshot().map(({ kind }) => kind)).toEqual(["failed"]);
+});
+
+it("a main chat that finishes lights its icon instead of a toast, until it is opened", () => {
+  const home = thread(["helios:orchestrator"]);
+  expect(record(home, "completion", "ready")).toBe(false);
+  expect(record(thread(["helios:project-home"]), "input", "input")).toBe(true);
+  expect(activityStore.snapshot().map(({ read }) => read)).toEqual([false, false]);
+  markThreadActivityRead("thread-1");
+  expect(activityStore.snapshot().map(({ read }) => read)).toEqual([true, true]);
 });

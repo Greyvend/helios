@@ -125,7 +125,7 @@ export function Section(props: {
   if (props.count === 0 && props.empty === undefined) return null;
   return (
     <section className={cn("flex flex-col gap-1", props.muted && "opacity-70")}>
-      <h2 className="flex items-center gap-2 px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
+      <h2 className="group/heading flex items-center gap-2 px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
         {props.title}
         <span className="tabular-nums">{props.count}</span>
       </h2>

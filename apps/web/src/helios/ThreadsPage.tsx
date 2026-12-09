@@ -59,7 +59,8 @@ import {
   localDay,
   needsUser,
   type ThreadTicket,
-  threadGroup,
+  isProjectHome,
+  pickProjectHome,
   threadTickets,
   topicTicket,
   threadRisk,
@@ -68,12 +69,13 @@ import {
 } from "./state";
 import { families, type GraphRow, graphRows } from "./families";
 import { openPane } from "./panes";
+import { ProjectHeading } from "./ProjectHeading";
 import { PullRequestBadge } from "./PullRequestBadge";
 import { TicketLink } from "./TicketLinks";
 import { useRenameThread } from "./useRenameThread";
 import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
 
-type GroupBy = "project" | "group" | "status";
+type GroupBy = "project" | "status";
 const GROUP_BY_KEY = "helios:threads-group-by";
 const TREE_KEY = "helios:threads-tree";
 const CHECK_IN_PROMPT =
@@ -82,7 +84,8 @@ const CHECK_IN_PROMPT =
 function readGroupBy(): GroupBy {
   try {
     const value = localStorage.getItem(GROUP_BY_KEY);
-    return value === "project" || value === "group" ? value : "status";
+    // "group" was the custom grouping that projects replaced.
+    return value === "project" || value === "group" ? "project" : "status";
   } catch {
     return "status";
   }
@@ -157,7 +160,6 @@ export function ThreadsPage() {
       matches(
         thread.title,
         thread.branch,
-        threadGroup(thread),
         projectTitle.get(thread.projectId),
         ...ticketsOf(thread).map((ticket) => ticket.id),
       ),
@@ -169,19 +171,20 @@ export function ThreadsPage() {
         isSettled(thread) &&
         !needsUser(thread) &&
         !onPriorities.has(thread.id) &&
-        matches(
-          thread.title,
-          thread.branch,
-          threadGroup(thread),
-          projectTitle.get(thread.projectId),
-        ),
+        matches(thread.title, thread.branch, projectTitle.get(thread.projectId)),
     )
     .toSorted(newestFirst);
   const starred = visible
     .filter((thread) => thread.pinnedAt !== null && !needsUser(thread))
     .toSorted(newestFirst);
+  // By project, a project's main chat is its heading, not a row.
   const rest = visible
-    .filter((thread) => thread.pinnedAt === null && !needsUser(thread))
+    .filter(
+      (thread) =>
+        thread.pinnedAt === null &&
+        !needsUser(thread) &&
+        !(groupBy === "project" && isProjectHome(thread)),
+    )
     .toSorted(newestFirst);
 
   const tied = tree ? families([...starred, ...waitingThreads, ...rest], parentOf) : null;
@@ -194,12 +197,8 @@ export function ThreadsPage() {
   const statusGroup = (thread: EnvironmentThreadShell) =>
     isWorking(thread) ? statusOrder[0] : statusOrder[1];
   const statusRank = (title: string) => (statusOrder as ReadonlyArray<string>).indexOf(title);
-  const keyOf = (thread: EnvironmentThreadShell) =>
-    groupBy === "project"
-      ? (projectTitle.get(thread.projectId) ?? gt`No project`)
-      : groupBy === "group"
-        ? (threadGroup(thread) ?? gt`Ungrouped`)
-        : statusGroup(thread);
+  const keyOf = (thread: EnvironmentThreadShell): string =>
+    groupBy === "project" ? thread.projectId : statusGroup(thread);
   const groups = new Map<string, EnvironmentThreadShell[]>(
     groupBy === "status" && needle !== "" ? statusOrder.map((title) => [title, []]) : [],
   );
@@ -207,9 +206,28 @@ export function ThreadsPage() {
     const key = keyOf(thread);
     groups.set(key, [...(groups.get(key) ?? []), thread]);
   }
+  // A project whose only chat is its main chat still shows its heading.
+  if (groupBy === "project") {
+    for (const thread of visible) {
+      if (isProjectHome(thread) && !groups.has(thread.projectId)) groups.set(thread.projectId, []);
+    }
+  }
   const orderedGroups = [...groups.entries()].toSorted(([a, x], [b, y]) =>
     groupBy === "status" ? statusRank(a) - statusRank(b) : y.length - x.length,
   );
+
+  const projectsById = new Map<string, (typeof projects)[number]>(
+    projects.map((project) => [project.id, project]),
+  );
+  const heading = (key: string): ReactNode => {
+    if (groupBy === "status") return key;
+    const project = projectsById.get(key);
+    return project === undefined ? (
+      gt`No project`
+    ) : (
+      <ProjectHeading project={project} home={pickProjectHome(work, project.id)} />
+    );
+  };
 
   const changeTree = (next: boolean) => {
     setTree(next);
@@ -332,13 +350,11 @@ export function ThreadsPage() {
             value={[groupBy]}
             onValueChange={(next) => {
               const value = next[0];
-              if (value === "project" || value === "group" || value === "status")
-                changeGroupBy(value);
+              if (value === "project" || value === "status") changeGroupBy(value);
             }}
           >
             <Toggle value="status">{gt`Status`}</Toggle>
             <Toggle value="project">{gt`Project`}</Toggle>
-            <Toggle value="group">{gt({ context: "custom thread group" })`Group`}</Toggle>
           </ToggleGroup>
         </div>
       </WorkspacePageHeader>
@@ -365,13 +381,15 @@ export function ThreadsPage() {
           >
             {list(topWaiting)}
           </Section>
-          {orderedGroups.map(([title, members]) => (
+          {orderedGroups.map(([key, members]) => (
             <Section
               plain
-              key={title}
-              title={title}
+              key={key}
+              title={heading(key)}
               count={members.length}
-              {...(needle === "" ? {} : { empty: gt`No matches.` })}
+              {...(members.length > 0
+                ? {}
+                : { empty: needle === "" ? gt`No other chats yet.` : gt`No matches.` })}
             >
               {list(members)}
             </Section>
@@ -447,7 +465,7 @@ function TodayPanel(props: {
       {props.today === null ? (
         <div className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
           {props.last === null
-            ? gt`No priorities yet. Check in with the orchestrator: it gathers what changed and proposes today's list.`
+            ? gt`No priorities yet. Check in with Home: it gathers what changed and proposes today's list.`
             : gt`No check-in yet today. Last one ${{ date: props.last.date }}: ${{ done: lastDone }} of ${{ total: props.last.items.length }} done.`}
         </div>
       ) : (
@@ -545,7 +563,6 @@ function ThreadRow(props: {
   const pill = resolveThreadStatusPill({ thread });
   const starred = thread.pinnedAt !== null;
   const pr = thread.linkedPullRequest ?? thread.branchPullRequest ?? null;
-  const group = threadGroup(thread);
   const latest = thread.source.latestVisibleMessage;
   return (
     <div
@@ -606,7 +623,7 @@ function ThreadRow(props: {
             </SharedTooltipTrigger>
           )}
           <span className="truncate">
-            {[props.project, group, timeAgo(thread.updatedAt)].filter(Boolean).join(" · ")}
+            {[props.project, timeAgo(thread.updatedAt)].filter(Boolean).join(" · ")}
           </span>
           {pr === null ? null : (
             <PullRequestBadge environmentId={thread.environmentId} pullRequest={pr} />
