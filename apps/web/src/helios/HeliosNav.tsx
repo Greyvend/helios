@@ -199,39 +199,39 @@ export function HeliosNav(props: {
           }
         />
       </nav>
-      <div
-        data-helios-nav-right
-        className="flex items-center justify-end gap-0.5 pr-(--workspace-controls-right) [-webkit-app-region:no-drag]"
-      >
-        {props.paneControl}
-        {environmentId === null || appUpdate === null ? null : (
-          <HeliosUpdateButton environmentId={environmentId} update={appUpdate} />
-        )}
-        <SharedTooltipTrigger
-          label={shortcut ? gt`Jump to (${{ shortcut }})` : gt`Jump to`}
-          side="bottom"
-          render={
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={gt`Jump to`}
-              onClick={() => openCommandPalette()}
-            />
-          }
-        >
-          <SearchIcon />
-        </SharedTooltipTrigger>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          render={<Link to="/settings" />}
-          aria-label={gt`Settings`}
-          title={gt`Settings`}
-        >
-          <SettingsIcon />
-        </Button>
-        <ActivityCenter />
-        <TitlebarSlots />
+      {/* The column is wide and stays draggable; only the buttons' own strip is not. */}
+      <div data-helios-nav-right className="flex justify-end pr-(--workspace-controls-right)">
+        <div className="flex items-center gap-0.5 [-webkit-app-region:no-drag]">
+          {props.paneControl}
+          {environmentId === null || appUpdate === null ? null : (
+            <HeliosUpdateButton environmentId={environmentId} update={appUpdate} />
+          )}
+          <SharedTooltipTrigger
+            label={shortcut ? gt`Jump to (${{ shortcut }})` : gt`Jump to`}
+            side="bottom"
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={gt`Jump to`}
+                onClick={() => openCommandPalette()}
+              />
+            }
+          >
+            <SearchIcon />
+          </SharedTooltipTrigger>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            render={<Link to="/settings" />}
+            aria-label={gt`Settings`}
+            title={gt`Settings`}
+          >
+            <SettingsIcon />
+          </Button>
+          <ActivityCenter />
+          <TitlebarSlots />
+        </div>
       </div>
     </header>
   );
