@@ -1872,10 +1872,11 @@ export const layerQueryRunner: Layer.Layer<
           Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
           Effect.provideService(Path.Path, path),
         );
-        const boundary =
-          resumeSessionAt === undefined
-            ? messages.length
-            : messages.findIndex((message) => message.uuid === resumeSessionAt) + 1;
+        const pinned = messages.findIndex((message) => message.uuid === resumeSessionAt);
+        // A rewind can pin a message that a later compaction dropped from the loaded history;
+        // Claude rejects that pin on every turn, so resume at the end instead.
+        if (pinned === -1) resumeSessionAt = undefined;
+        const boundary = resumeSessionAt === undefined ? messages.length : pinned + 1;
         const history = messages.slice(0, boundary);
         endsOnFailedRequest = claudeHistoryEndsOnFailedRequest(history);
         resumeSessionAt = claudeResumeSessionAt(history) ?? resumeSessionAt;
