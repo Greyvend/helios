@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { PinIcon, PlusIcon, XIcon } from "lucide-react";
@@ -12,9 +13,12 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { openCommandPalette } from "~/commandPaletteBus";
+import { openCommandPalette, isCommandPaletteOpen } from "~/commandPaletteBus";
 import { useCommandPaletteStore } from "~/commandPaletteStore";
-import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
+import { resolveThreadStatusPill, threadShortcutContext } from "~/components/Sidebar.logic";
+import { resolveShortcutCommand, threadJumpIndexFromCommand } from "~/keybindings";
+import { isModelPickerOpen } from "~/modelPickerVisibility";
+import { primaryServerKeybindingsAtom } from "~/state/server";
 import { Kbd } from "~/components/ui/kbd";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { contextMenuSourceOf } from "~/contextMenuSource";
@@ -28,10 +32,12 @@ import { pickOrchestrator } from "./state";
 import {
   closeOtherTabs,
   closeTab,
+  closeTabsToRight,
   moveTab,
   neighborOf,
   openTab,
   type Tab,
+  tabAtJump,
   tabKey,
   tabStore,
   togglePinTab,
@@ -56,6 +62,7 @@ export function HeliosTabs(props: {
   const navigate = useNavigate();
   const tabs = useSyncExternalStore(tabStore.subscribe, tabStore.snapshot);
   const threads = useQuietThreadShells();
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [notice, setNotice] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [newTabSession, setNewTabSession] = useState<number | null>(null);
@@ -117,6 +124,23 @@ export function HeliosTabs(props: {
     if (event.repeat) return;
     const active = shown.find(({ tab }) => tabKey(tab) === mainKey)?.tab;
     const mod = isMac() ? event.metaKey : event.ctrlKey;
+    // T3 Code's thread.jump.N (Cmd+1…9 on desktop) picked sidebar rows; Helios has tabs instead.
+    if (mod && !isCommandPaletteOpen() && !isModelPickerOpen()) {
+      const jump = threadJumpIndexFromCommand(
+        resolveShortcutCommand(event, keybindings, {
+          platform: navigator.platform,
+          matchCommand: (candidate) => threadJumpIndexFromCommand(candidate) !== null,
+          readContext: () => threadShortcutContext(props.mainThreadRef),
+        }) ?? "",
+      );
+      const target = jump === null ? undefined : tabAtJump(shown, jump);
+      if (target !== undefined) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        show(target.tab);
+        return;
+      }
+    }
     if (event.code === "KeyT" && mod && !event.shiftKey && !event.altKey) {
       if (document.activeElement?.closest(OWN_CLOSE_AREAS)) return;
       event.preventDefault();
@@ -168,16 +192,30 @@ export function HeliosTabs(props: {
     const key = tabKey(tab);
     const pinShortcut = isMac() ? "⌃⇧P" : "Alt+Shift+P";
     const closeShortcut = isMac() ? "⌘W" : "Ctrl+W";
+    const at = shown.findIndex((item) => tabKey(item.tab) === key);
     const picked = await api.contextMenu.show(
       [
         {
           id: "pin",
           label: tab.pinned ? gt`Unpin tab` : gt`Pin tab`,
+          icon: tab.pinned ? "pin-off" : "pin",
           detail: pinShortcut,
         },
-        { id: "beside", label: gt`Open beside` },
-        { id: "close", label: gt`Close tab`, detail: closeShortcut },
-        { id: "others", label: gt`Close other tabs`, disabled: shown.length < 2 },
+        { id: "beside", label: gt`Open beside`, icon: "columns-2" },
+        {
+          id: "close",
+          label: gt`Close tab`,
+          icon: "x",
+          detail: closeShortcut,
+          separatorBefore: true,
+        },
+        { id: "others", label: gt`Close other tabs`, icon: "x", disabled: shown.length < 2 },
+        {
+          id: "right",
+          label: gt`Close tabs to the right`,
+          icon: "arrow-right-to-line",
+          disabled: shown.slice(at + 1).every((item) => item.tab.pinned),
+        },
       ],
       { x: event.clientX, y: event.clientY },
       contextMenuSourceOf(event),
@@ -188,6 +226,10 @@ export function HeliosTabs(props: {
     else if (picked === "others") {
       if (mainKey !== null && mainKey !== key && !tab.pinned) show(tab);
       closeOtherTabs(key);
+    } else if (picked === "right") {
+      const main = shown.findIndex((item) => tabKey(item.tab) === mainKey);
+      if (main > at && !shown[main]!.tab.pinned) show(tab);
+      closeTabsToRight(key);
     }
   };
 

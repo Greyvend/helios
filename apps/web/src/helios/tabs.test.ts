@@ -1,7 +1,16 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
 
-import { neighborOf, type Tab, tabKey, withMoved, withPinToggled, withTab } from "./tabs";
+import {
+  neighborOf,
+  type Tab,
+  tabAtJump,
+  tabKey,
+  withMoved,
+  withPinToggled,
+  withRightClosed,
+  withTab,
+} from "./tabs";
 
 const tab = (id: string, pinned = false): Tab => ({
   environmentId: EnvironmentId.make("env"),
@@ -27,4 +36,13 @@ it("shows the next tab after a close, else the one before", () => {
   expect(neighborOf(list, tabKey(tab("b")))?.threadId).toBe("c");
   expect(neighborOf(list, tabKey(tab("c")))?.threadId).toBe("b");
   expect(neighborOf([tab("a")], tabKey(tab("a")))).toBeNull();
+});
+
+it("closes the unpinned tabs to the right, and Cmd+9 picks the last tab", () => {
+  const list = [tab("a"), tab("b"), tab("c", true), tab("d")];
+  expect(ids(withRightClosed(list, tabKey(tab("b"))))).toEqual(["a", "b", "c*"]);
+  expect(withRightClosed(list, tabKey(tab("d")))).toBe(list);
+  expect(tabAtJump(list, 1)?.threadId).toBe("b");
+  expect(tabAtJump(list, 8)?.threadId).toBe("d");
+  expect(tabAtJump(list, 6)).toBeUndefined();
 });

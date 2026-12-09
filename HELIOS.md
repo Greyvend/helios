@@ -110,8 +110,10 @@ Every thread the main view shows gets a tab in a row under the top bar, like Lin
 (`helios/HeliosTabs.tsx`, `helios/tabs.ts`; Home stays a nav tab). ⌘W closes the current tab and
 shows the next one; on a pinned tab it first shows a notice at the bottom right, and a second ⌘W
 within 3 seconds closes it. ⌃⇧P (Alt+Shift+P off macOS) pins or unpins the tab; pinned tabs sit
-first. Ctrl+Tab and Ctrl+Shift+Tab move between tabs; a tab drags to a new place, and its context
-menu pins, opens it beside, or closes it or the others. ⌘W in the terminal, the right panel or a
+first. Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and on desktop Cmd+1…8 pick that tab and
+Cmd+9 the last (T3 Code's `thread.jump.N` keys, which picked the removed sidebar's rows). ⌘T, or the
+**+** at the row's end, shows a **New tab** while Cmd-K picks what it opens. A tab drags to a new
+place, and its context menu pins, opens it beside, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
 pane still closes that surface's own tab. The tabs stay across restarts (local storage).
 
 Threads open side by side in one window (`helios/HeliosPanes.tsx`): Cmd-click a row on Threads, or
@@ -141,6 +143,9 @@ that response, so a thread drops a wrong turn without the noise. It reverts the 
 message Serge sent (T3 Code's **Edit from here**, which needs that provider's rollback) but puts
 nothing back in the composer; the dialog still offers to revert files too
 (`helios/rewindAfterResponse.ts`). The last response has no button: nothing follows it.
+
+Right-click menus use T3 Code's styled DOM menu (icons, shortcut keys, submenus) on desktop too, not
+the native macOS one: `localApi.ts` always calls `showContextMenuFallback`.
 
 Sending a message never scrolls a chat that is scrolled up: the view stays where Serge reads, and
 only **Scroll to end** goes to the end (`helios/sendKeepsPlace.ts`). A chat already at its end
@@ -258,7 +263,8 @@ standalone commands and resume),
 `MessagesTimeline.logic.ts` (`rewindAfter` on response rows), `TimelineAssistantRows.tsx` (the
 button), `timelineRowContext.ts` and `MessagesTimeline.tsx` (`keepComposer` option),
 `useTimelineRewind.ts`, `chatViewSend.ts` and `ChatOverlayHosts.tsx` (`keepComposer` skips the
-composer restore and words the dialog).
+composer restore and words the dialog), `localApi.ts` (the styled menu on desktop) and
+`contextMenuFallback.ts` (the `x`, `columns-2` and `arrow-right-to-line` icons).
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,
 `useThreadActions.ts`, `useThreadActionMenu.ts`, `useThreadLifecycle.tsx` and the settings files.

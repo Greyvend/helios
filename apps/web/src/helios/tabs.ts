@@ -81,9 +81,22 @@ export function neighborOf(list: ReadonlyArray<Tab>, key: string): Tab | null {
   return list[at + 1] ?? list[at - 1] ?? null;
 }
 
+/** Closes the unpinned tabs after `key`. */
+export function withRightClosed(list: ReadonlyArray<Tab>, key: string): ReadonlyArray<Tab> {
+  const at = list.findIndex((tab) => tabKey(tab) === key);
+  if (at === -1) return list;
+  const next = list.filter((tab, index) => index <= at || tab.pinned);
+  return next.length === list.length ? list : next;
+}
+
+/** Cmd+1…8 pick that tab; Cmd+9 picks the last, as in browsers. */
+export const tabAtJump = <T>(list: ReadonlyArray<T>, index: number): T | undefined =>
+  index >= 8 ? list.at(-1) : list[index];
+
 export const openTab = (ref: ScopedThreadRef) => set(withTab(tabs, ref));
 export const closeTab = (key: string) => set(tabs.filter((tab) => tabKey(tab) !== key));
 export const closeOtherTabs = (key: string) =>
   set(tabs.filter((tab) => tabKey(tab) === key || tab.pinned));
 export const togglePinTab = (key: string) => set(withPinToggled(tabs, key));
 export const moveTab = (key: string, index: number) => set(withMoved(tabs, key, index));
+export const closeTabsToRight = (key: string) => set(withRightClosed(tabs, key));
