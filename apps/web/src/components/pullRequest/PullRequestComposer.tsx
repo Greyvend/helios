@@ -29,6 +29,7 @@ export function PullRequestComposer({
   onCommented,
   onReviewSubmitted,
   openReviewRequest,
+  openCommentRequest,
 }: {
   environmentId: EnvironmentId;
   reference: PullRequestRef;
@@ -43,6 +44,7 @@ export function PullRequestComposer({
   onCommented: () => void;
   onReviewSubmitted: () => void;
   openReviewRequest?: number | undefined;
+  openCommentRequest?: number | undefined;
 }) {
   const gt = useGT();
   const term = changeRequestTermKind(sourceControlClients.get(detail.provider).changeRequest);
@@ -63,6 +65,12 @@ export function PullRequestComposer({
   if (openReviewRequest !== answeredOpenRequest) {
     setAnsweredOpenRequest(openReviewRequest);
     setRequestedMode("review");
+    setOpen(true);
+  }
+  const [answeredCommentRequest, setAnsweredCommentRequest] = useState(openCommentRequest);
+  if (openCommentRequest !== answeredCommentRequest) {
+    setAnsweredCommentRequest(openCommentRequest);
+    setRequestedMode("comment");
     setOpen(true);
   }
 

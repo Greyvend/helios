@@ -127,6 +127,7 @@ import { openOnHostLabel } from "./pullRequestLinkContextMenu";
 import { PullRequestMarkdownContext } from "./PullRequestMarkdown";
 import { pullRequestMarkdownExtensions } from "./pullRequestMarkdown.logic";
 import { PullRequestComposer } from "./PullRequestComposer";
+import { PullRequestReviewButtons } from "~/helios/PullRequestReviewButtons";
 import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 import { PullRequestTimelineTab } from "./PullRequestTimelineTab";
 import {
@@ -476,6 +477,7 @@ export function PullRequestDetailPanel({
   useEnvironmentQuery(pullRequestEnvironment.changeBreakdown({ environmentId, input: reference }));
   const [threadPickerOpen, setThreadPickerOpen] = useState(false);
   const [openReviewRequest, setOpenReviewRequest] = useState(0);
+  const [openCommentRequest, setOpenCommentRequest] = useState(0);
   const backgroundThread = use(BackgroundThreadContext);
   const revealAnchor = parsePullRequestAnchor(revealUrl);
   const [selectedTab, setTab] = useState<PullRequestDetailTab>(
@@ -1816,6 +1818,15 @@ export function PullRequestDetailPanel({
                   }}
                 />
               ) : null}
+              <PullRequestReviewButtons
+                environmentId={environmentId}
+                reference={reference}
+                detail={detail}
+                shownHeadSha={shownHeadSha}
+                onComment={() => setOpenCommentRequest((count) => count + 1)}
+                onReview={() => setOpenReviewRequest((count) => count + 1)}
+                onApproved={refreshDetail}
+              />
               <PullRequestPrimaryAction
                 mergeBlockedReason={mergeBlockedReason}
                 pullRequestKey={pullRequestKey}
@@ -2495,6 +2506,7 @@ export function PullRequestDetailPanel({
             onCommented={refreshDetail}
             onReviewSubmitted={refreshDetail}
             openReviewRequest={openReviewRequest}
+            openCommentRequest={openCommentRequest}
           />
         </div>
       ) : null}

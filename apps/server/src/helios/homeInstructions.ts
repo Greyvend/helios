@@ -29,5 +29,6 @@ export const heliosRoleInstructions = (tags: ReadonlyArray<string> | undefined) 
 /** Every thread: write references the chat can link and preview, and file decisions on the To-do. */
 export const HELIOS_THREAD_INSTRUCTIONS = [
   "When you mention a pull request, write its full GitHub URL (https://github.com/<owner>/<repo>/pull/<number>) or <owner>/<repo>#<number>, never a bare #<number>. Write a Linear issue by its identifier, for example ENG-123.",
+  "When you name a file outside your working folder, such as one you read from a pull request on GitHub, link its full GitHub URL at the commit you read, with lines (https://github.com/<owner>/<repo>/blob/<sha>/<path>#L10-L20), or its absolute local path. A bare file name or a path from another repository opens nothing in this chat.",
   "When your work stops on a decision or review only the user can give, call helios_todo_ask before you end the turn, so it shows on their To-do. Put the question in its title, the context in its summary, and your options in suggestions, a few words each.",
 ].join("\n\n");
