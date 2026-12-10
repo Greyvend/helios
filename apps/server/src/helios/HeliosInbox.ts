@@ -33,6 +33,8 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+
 import * as HeliosAppUpdate from "./HeliosAppUpdate.ts";
 
 const OPEN_STATES: ReadonlySet<HeliosInboxState> = new Set(["open", "later"]);
@@ -97,6 +99,16 @@ const sameSuggestions = (a: readonly string[] | undefined, b: readonly string[] 
     b !== undefined &&
     a.length === b.length &&
     a.every((value, i) => value === b[i]));
+
+// "Start a thread from here" opens the new thread with `From [title](t3-thread://…):`.
+const STARTED_FROM = /^From \[(?:\\.|[^\]\\])*\]\((?:<([^>]+)>|([^)\s]+))\):/;
+
+/** The thread a message's opening `From [title](link):` names, or null. */
+const startedFromThread = (text: string | null): string | null => {
+  const match = text === null ? null : STARTED_FROM.exec(text);
+  const href = match?.[1] ?? match?.[2];
+  return href === undefined ? null : (parseThreadLinkHref(href)?.threadId ?? null);
+};
 
 const sortItems = (items: ReadonlyArray<HeliosInboxItem>) =>
   [...items].sort(
@@ -358,7 +370,10 @@ const make = Effect.gen(function* () {
       let first = firstMessages.get(row.threadId);
       if (first === undefined) {
         const brief = row.text !== null && row.text.length >= 200 ? row.text : null;
-        const sender = brief !== null && briefs.has(brief) ? briefs.get(brief)! : row.sender;
+        const sender =
+          brief !== null && briefs.has(brief)
+            ? briefs.get(brief)!
+            : (row.sender ?? startedFromThread(row.text));
         first = { tickets: ticketIds(row.text), sender };
         firstMessages.set(row.threadId, first);
       }

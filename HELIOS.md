@@ -109,8 +109,9 @@ all closes every toast, the Restart one too (the top bar's **Restart to update**
 marks the Activity Center read.
 
 **Tree** on Threads (remembered per device) shows each thread under the thread that started it:
-a fork's parent, or the thread whose agent launched it (`t3_thread_launch`, `create_threads`), read
-from its first message's sender (`threadParents` from `HeliosInbox.ts`; `helios/families.ts`).
+a fork's parent, the thread whose agent launched it (`t3_thread_launch`, `create_threads`), read
+from its first message's sender, or the thread its **Start a thread from here** button came from,
+read from the opening `From [title](link):` (`threadParents` from `HeliosInbox.ts`; `helios/families.ts`).
 A thread that relaunches another with the same brief takes that thread's parent. The rows draw a
 graph like a git history: each family has one line colour, the status dot is the node, and a child
 curves off its parent's line. Home's threads stay at the top, since Home is not in the list.
