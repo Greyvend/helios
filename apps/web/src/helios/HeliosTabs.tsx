@@ -8,7 +8,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
-import { PinIcon, PlusIcon, XIcon } from "lucide-react";
+import { PinIcon, PinOffIcon, PlusIcon, XIcon } from "lucide-react";
 import {
   type DragEvent,
   type MouseEvent,
@@ -366,6 +366,7 @@ export function HeliosTabs(props: {
               dragging={dragging === tabKey(tab)}
               onSelect={() => show(tab)}
               onClose={() => close(tabKey(tab))}
+              onUnpin={() => togglePinTab(tabKey(tab))}
               onMenu={(event) => void openMenu(event, tab)}
               renaming={renaming === tabKey(tab)}
               onRename={(title) => {
@@ -440,6 +441,7 @@ function TabButton(props: {
   readonly dragging: boolean;
   readonly onSelect: () => void;
   readonly onClose: () => void;
+  readonly onUnpin: () => void;
   readonly onMenu: (event: MouseEvent) => void;
   readonly renaming: boolean;
   /** Ends a rename: the new title, or null when cancelled. */
@@ -497,7 +499,18 @@ function TabButton(props: {
         <span className="min-w-0 flex-1 truncate">{thread.title}</span>
       )}
       {tab.pinned ? (
-        <PinIcon aria-label={gt`Pinned`} className="mr-1 size-3 shrink-0 opacity-60" />
+        <button
+          type="button"
+          aria-label={gt`Unpin tab`}
+          onClick={(event) => {
+            event.stopPropagation();
+            props.onUnpin();
+          }}
+          className="group/pin flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
+        >
+          <PinIcon className="size-3 group-hover/pin:hidden" />
+          <PinOffIcon className="hidden size-3 group-hover/pin:block" />
+        </button>
       ) : (
         <button
           type="button"

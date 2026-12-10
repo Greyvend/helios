@@ -129,7 +129,7 @@ Every thread the main view shows gets a tab in a row under the top bar, like Lin
 (`helios/HeliosTabs.tsx`, `helios/tabs.ts`; Home stays a nav tab). ⌘W closes the current tab and
 shows the next one; on a pinned tab it first shows a notice at the bottom right, and a second ⌘W
 within 3 seconds closes it. ⌃⇧P (Alt+Shift+P off macOS) pins or unpins the tab; pinned tabs sit
-first. Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and on desktop Cmd+1…8 pick that tab and
+first, and a click on a pinned tab's pin unpins it. Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and on desktop Cmd+1…8 pick that tab and
 Cmd+9 the last (T3 Code's `thread.jump.N` keys, which picked the removed sidebar's rows). ⌘T, or the
 **+** at the row's end, shows a **New tab** while Cmd-K picks what it opens. A tab drags to a new
 place, and its context menu pins it, splits it into a pane, forks its thread from the latest response, renames its thread in place, copies a link to it (it pastes into a chat as a thread link the agent can read), marks its thread unread (⌘⇧U, Alt+Shift+U off macOS) so it waits on Threads as Completed, moves its thread to another project, archives its thread, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
