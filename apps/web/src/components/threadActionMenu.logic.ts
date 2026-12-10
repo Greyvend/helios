@@ -350,6 +350,7 @@ export function buildThreadActionMenuItems(
       id: "archive",
       label: resolve(msg("Archive thread")),
       icon: "archive",
+      destructive: true,
       disabled: state.isRunning,
       separatorBefore: true,
     },

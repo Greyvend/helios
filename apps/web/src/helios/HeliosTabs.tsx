@@ -41,6 +41,7 @@ import { openPane } from "./panes";
 import { canForkThread, useForkThread } from "./useForkThread";
 import { useMoveThread } from "./useMoveThread";
 import { useRenameThread } from "./useRenameThread";
+import { isSettled } from "./settled";
 import { pickOrchestrator } from "./state";
 import {
   closeOtherTabs,
@@ -296,12 +297,26 @@ export function HeliosTabs(props: {
           icon: "arrow-right-to-line",
           disabled: shown.slice(at + 1).every((item) => item.tab.pinned),
         },
+        thread !== undefined && isSettled(thread)
+          ? {
+              id: "unsettle",
+              label: gt`Un-settle thread`,
+              icon: "circle-check",
+              separatorBefore: true,
+            }
+          : {
+              id: "settle",
+              label: gt`Settle thread`,
+              icon: "circle-check",
+              disabled: thread === undefined,
+              separatorBefore: true,
+            },
         {
           id: "archive",
           label: gt`Archive thread`,
           icon: "archive",
+          destructive: true,
           disabled: !threadRuntimeCanArchive(thread?.runtime),
-          separatorBefore: true,
         },
       ],
       { x: event.clientX, y: event.clientY },
@@ -310,7 +325,11 @@ export function HeliosTabs(props: {
     if (picked === "pin") togglePinTab(key);
     else if (picked === "beside") openPane(tab);
     else if (picked === "archive") void archive(tab);
-    else if (picked === "rename") setRenaming(key);
+    else if (picked === "settle") {
+      void threadActions.settleThread(scopeThreadRef(tab.environmentId, tab.threadId));
+    } else if (picked === "unsettle") {
+      void threadActions.unsettleThread(scopeThreadRef(tab.environmentId, tab.threadId));
+    } else if (picked === "rename") setRenaming(key);
     else if (picked === "unread") markUnread(tab);
     else if (picked?.startsWith("move:") && thread !== undefined) {
       const project = destinations.find((candidate) => `move:${candidate.id}` === picked);

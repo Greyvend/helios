@@ -133,7 +133,7 @@ within 3 seconds closes it. ⌃⇧P (Alt+Shift+P off macOS) pins or unpins the t
 first, and a click on a pinned tab's pin unpins it. Ctrl+Tab and Ctrl+Shift+Tab move between tabs, and on desktop Cmd+1…8 pick that tab and
 Cmd+9 the last (T3 Code's `thread.jump.N` keys, which picked the removed sidebar's rows). ⌘T, or the
 **+** at the row's end, shows a **New tab** while Cmd-K picks what it opens. A tab drags to a new
-place, and its context menu pins it, splits it into a pane, forks its thread from the latest response, renames its thread in place, copies a link to it (it pastes into a chat as a thread link the agent can read), marks its thread unread (⌘⇧U, Alt+Shift+U off macOS) so it waits on Threads as Completed, moves its thread to another project, archives its thread, or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
+place, and its context menu pins it, splits it into a pane, forks its thread from the latest response, renames its thread in place, copies a link to it (it pastes into a chat as a thread link the agent can read), marks its thread unread (⌘⇧U, Alt+Shift+U off macOS) so it waits on Threads as Completed, moves its thread to another project, settles or un-settles its thread, archives its thread (in red, as on the title's menu), or closes it, the others or those to its right. ⌘W in the terminal, the right panel or a
 pane still closes that surface's own tab. The tabs stay across restarts (local storage).
 
 Threads open side by side in one window (`helios/HeliosPanes.tsx`): Cmd-click a row on Threads, or
@@ -294,6 +294,7 @@ composer restore and words the dialog), `localApi.ts` (the styled menu on deskto
 `ClaudeAdapterV2.ts` (a pinned resume point that compaction dropped resumes at the end; the resume
 prompt skips sessions under `heliosCompactionMinTokens`), and for the compaction floor
 `contextWindow.ts` (`minTokens`), `ChatView.tsx`, `IdleCompaction.ts` and `IdleCompactionService.ts`.
+`threadActionMenu.logic.ts` also marks Archive thread destructive, so it shows in red.
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,
 `useThreadActions.ts`, `useThreadActionMenu.ts`, `useThreadLifecycle.tsx` and the settings files.
