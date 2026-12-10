@@ -186,6 +186,15 @@ describe("compactBeforeSendTokens", () => {
     { name: "a stale Claude thread over 200K", expected: true },
     { name: "within the fallback TTL", now: "2026-10-30T15:23:02.000Z", expected: false },
     { name: "under 200K", usedTokens: 150_000, expected: false },
+    {
+      name: "under the instance's Auto-compact after",
+      settings: {
+        providerInstances: {
+          [claude]: { driver: "claudeAgent", config: { autoCompactWindow: "500000" } },
+        },
+      },
+      expected: false,
+    },
     { name: "with idle compaction off", settings: { idleCompaction: "off" }, expected: false },
     { name: "on a Codex thread", source: codex, selected: codex, expected: false },
     {

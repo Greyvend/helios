@@ -145,6 +145,7 @@ import {
   type ResolvedMcpServer,
   type ThreadId,
   resolveIdleCompaction,
+  heliosCompactionMinTokens,
   isDelegatedAppThread,
 } from "@t3tools/contracts";
 
@@ -14501,15 +14502,26 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               if (request.dialogKind !== "resume_return") {
                 return { behavior: "cancelled" as const };
               }
-              const idleCompaction = Option.isSome(serverSettings)
+              // Claude Code picks the sessions it asks about; Helios only drops those under the
+              // instance's Auto-compact after.
+              const fallback = {
+                idleCompaction: adapterOptions.settings.idleCompaction,
+                minTokens: Number(adapterOptions.settings.autoCompactWindow) || 0,
+              };
+              const { idleCompaction, minTokens } = Option.isSome(serverSettings)
                 ? yield* serverSettings.value.getSettings.pipe(
-                    Effect.map((settings) =>
-                      resolveIdleCompaction(settings, adapterOptions.instanceId),
-                    ),
-                    Effect.orElseSucceed(() => adapterOptions.settings.idleCompaction),
+                    Effect.map((settings) => ({
+                      idleCompaction: resolveIdleCompaction(settings, adapterOptions.instanceId),
+                      minTokens: heliosCompactionMinTokens(settings, adapterOptions.instanceId, 0),
+                    })),
+                    Effect.orElseSucceed(() => fallback),
                   )
-                : adapterOptions.settings.idleCompaction;
-              if (idleCompaction === "off") {
+                : fallback;
+              if (
+                idleCompaction === "off" ||
+                (typeof request.payload.estimatedTokens === "number" &&
+                  request.payload.estimatedTokens < minTokens)
+              ) {
                 return { behavior: "completed" as const, result: "continue" as const };
               }
               const ageMinutes =

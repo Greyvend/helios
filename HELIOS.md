@@ -163,6 +163,11 @@ message Serge sent (T3 Code's **Edit from here**, which needs that provider's ro
 nothing back in the composer; the dialog still offers to revert files too
 (`helios/rewindAfterResponse.ts`). The last response has no button: nothing follows it.
 
+No Claude compaction is suggested, asked for or run on an idle thread below the provider's
+**Auto-compact after** (Settings → Providers → Claude), when it is set above T3 Code's 200,000-token
+floor: the composer's **Compact** chip, **Compact and send** on mobile, idle compaction and Claude's
+resume prompt all read it (`heliosCompactionMinTokens` in `packages/contracts/src/heliosCompaction.ts`).
+
 Right-click menus use T3 Code's styled DOM menu (icons, shortcut keys, submenus) on desktop too, not
 the native macOS one: `localApi.ts` always calls `showContextMenuFallback`.
 
@@ -285,7 +290,9 @@ button), `timelineRowContext.ts` and `MessagesTimeline.tsx` (`keepComposer` opti
 `useTimelineRewind.ts`, `chatViewSend.ts` and `ChatOverlayHosts.tsx` (`keepComposer` skips the
 composer restore and words the dialog), `localApi.ts` (the styled menu on desktop),
 `contextMenuFallback.ts` (the `x`, `columns-2` and `arrow-right-to-line` icons; rows highlight without a fade) and
-`ClaudeAdapterV2.ts` (a pinned resume point that compaction dropped resumes at the end).
+`ClaudeAdapterV2.ts` (a pinned resume point that compaction dropped resumes at the end; the resume
+prompt skips sessions under `heliosCompactionMinTokens`), and for the compaction floor
+`contextWindow.ts` (`minTokens`), `ChatView.tsx`, `IdleCompaction.ts` and `IdleCompactionService.ts`.
 Thread pin copy says Star (menu, palette icons, confirm, toasts, settings, keybinding label) in
 `threadActionMenu.logic.ts`, `contextMenuFallback.ts`, `CommandPaletteThreadActions.tsx`,
 `useThreadActions.ts`, `useThreadActionMenu.ts`, `useThreadLifecycle.tsx` and the settings files.

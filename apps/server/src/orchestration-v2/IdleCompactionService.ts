@@ -1,5 +1,6 @@
 import {
   CommandId,
+  heliosCompactionMinTokens,
   IDLE_COMPACTION_TEXT,
   MessageId,
   resolveIdleCompaction,
@@ -7,6 +8,7 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
+import { COMPACTION_SUGGESTION_MIN_TOKENS } from "@t3tools/shared/claudeCompaction";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -100,7 +102,15 @@ export const make = Effect.gen(function* () {
           continue;
         }
         const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
-        const window = idleCompactionWindow(records, nowMs);
+        const window = idleCompactionWindow(
+          records,
+          nowMs,
+          heliosCompactionMinTokens(
+            current,
+            records.thread.providerInstanceId,
+            COMPACTION_SUGGESTION_MIN_TOKENS,
+          ),
+        );
         if (window?.runId !== runId) return;
         if (nowMs < window.startMs) {
           yield* Effect.sleep(Duration.millis(window.startMs - nowMs));

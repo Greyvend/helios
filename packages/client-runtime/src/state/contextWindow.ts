@@ -1,4 +1,5 @@
 import {
+  heliosCompactionMinTokens,
   resolveIdleCompaction,
   type ModelSelection,
   type OrchestrationV2ProviderTurn,
@@ -261,11 +262,13 @@ export function shouldOfferResumeCompaction(input: {
   readonly usedTokens: number | null | undefined;
   readonly updatedAt: string | null | undefined;
   readonly promptCacheTtlMs?: number | undefined;
+  /** Helios: the instance's Auto-compact after, via `heliosCompactionMinTokens`. */
+  readonly minTokens?: number | undefined;
   readonly now: string;
 }): boolean {
   if (
     input.provider !== "claudeAgent" ||
-    (input.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS
+    (input.usedTokens ?? 0) < (input.minTokens ?? COMPACTION_SUGGESTION_MIN_TOKENS)
   ) {
     return false;
   }
@@ -359,6 +362,11 @@ export function compactBeforeSendTokens(input: {
       usedTokens: contextWindow.usedTokens,
       updatedAt: contextWindow.updatedAt,
       promptCacheTtlMs: liveUsage?.promptCacheTtlMs,
+      minTokens: heliosCompactionMinTokens(
+        input.settings,
+        provider.instanceId,
+        COMPACTION_SUGGESTION_MIN_TOKENS,
+      ),
       now: input.now,
     })
     ? contextWindow.usedTokens

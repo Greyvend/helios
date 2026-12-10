@@ -99,8 +99,10 @@ import {
   type ThreadId,
   ProviderInteractionMode,
   resolveIdleCompaction,
+  heliosCompactionMinTokens,
   RuntimeMode,
 } from "@t3tools/contracts";
+import { COMPACTION_SUGGESTION_MIN_TOKENS } from "@t3tools/shared/claudeCompaction";
 import {
   canResumeThread,
   deriveProviderSubagentStatus,
@@ -2868,6 +2870,11 @@ export default function ChatView(props: ChatViewProps) {
       usedTokens: activeContextWindow.usedTokens,
       updatedAt: activeContextWindow.updatedAt,
       promptCacheTtlMs: activeThreadLiveTokenUsage?.promptCacheTtlMs,
+      minTokens: heliosCompactionMinTokens(
+        settings,
+        activeProviderInstanceId ?? ProviderInstanceId.make("claudeAgent"),
+        COMPACTION_SUGGESTION_MIN_TOKENS,
+      ),
       now: `${nowMinute}:00.000Z`,
     })
       ? activeContextWindow.usedTokens
