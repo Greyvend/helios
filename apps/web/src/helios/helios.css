@@ -141,6 +141,12 @@
     top: calc(var(--workspace-topbar-height) + 0.5rem);
   }
 
+  /* That spot is over the tab row, an Electron drag region that would swallow the toast's clicks. */
+  [data-slot="toast-viewport"],
+  [data-slot="toast-viewport"] > * {
+    -webkit-app-region: no-drag;
+  }
+
   [data-slot="toast-viewport"] > [data-type] > :has([data-slot="toast-title"]) {
     padding-block: 0.5rem;
     padding-left: 0.75rem;
