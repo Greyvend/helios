@@ -91,7 +91,7 @@ resolves against Home's scratch folder.
 Every project has a main chat, its own Home under Helios Home (`helios/ProjectHeading.tsx`). On
 Threads grouped by project, the project's icon and name open it; the first click starts it, tagged
 `helios:project-home`, and the server gives it standing instructions (`homeInstructions.ts`): it
-starts larger work as chats in the project that report back to it, and moves a chat into the project with `helios_thread_move` when asked. A moved thread keeps its folder and branch; a running thread or one with a linked PR stays where it is (`apps/server/src/helios/moveThread.ts`). The heading's menu renames the
+starts larger work as chats in the project that report back to it, and moves a chat into the project with `helios_thread_move` when asked. A moved thread keeps its folder and branch; its pull requests go with it; a running thread, or one from a linked environment or in a handoff, stays where it is (`apps/server/src/helios/moveThread.ts`). The heading's menu renames the
 project or picks its emoji icon (T3 Code's project title and icon).
 
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast,

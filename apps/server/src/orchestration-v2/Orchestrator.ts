@@ -6437,12 +6437,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       if (thread.projectId !== relocation.fromProjectId) {
         return yield* reject("has already changed projects.");
       }
-      if (
-        thread.linkOrigin !== undefined ||
-        thread.handoff !== undefined ||
-        (thread.pullRequests?.length ?? 0) > 0
-      ) {
-        return yield* reject("has a linked workspace and cannot be relocated.");
+      // Pull request links name their repository, so they stay valid in any project.
+      if (thread.linkOrigin !== undefined) {
+        return yield* reject("came from a linked environment and cannot be relocated.");
+      }
+      if (thread.handoff !== undefined) {
+        return yield* reject("has a pending handoff and cannot be relocated.");
       }
       for (const session of projection.providerSessions) {
         if (session.status === "stopped" || session.status === "error") continue;

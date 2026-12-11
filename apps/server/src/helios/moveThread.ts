@@ -47,7 +47,7 @@ export const moveThreadToProject = Effect.fn("Helios.moveThreadToProject")(funct
       Effect.mapError(
         (error) =>
           new HeliosInboxError({
-            // A refusal names its reason, such as work still running or a linked pull request.
+            // A refusal names its reason, such as work still running or a pending handoff.
             message:
               "cause" in error && typeof error.cause === "string" && error.cause.length > 0
                 ? error.cause
