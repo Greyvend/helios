@@ -27,7 +27,8 @@ import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { itemMeta, Notice, RiskBadge, ROW_LINK_CLASS, Section } from "./ListParts";
-import { RiskIcon } from "./StatusIcon";
+import { playCheer } from "./cheer";
+import { RiskIcon, StatusGlyph } from "./StatusIcon";
 import { InboxCreateDialog, InboxDetailsDialog } from "./InboxDialogs";
 import { SourceIcon, sourceLabel } from "./SourceIcon";
 import {
@@ -77,7 +78,21 @@ export function InboxPage() {
   const create = useAtomCommand(heliosInboxCreate, { label: "helios inbox create" });
   const [creating, setCreating] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const items = inbox.data?.items ?? [];
+  const [leaving, setLeaving] = useState<ReadonlyMap<string, Leaving>>(new Map());
+  // An acted-on item leaves at once and stays hidden until the server's copy changes. While its
+  // row animates out it keeps its place, even once the server has dropped it.
+  const served = inbox.data?.items ?? [];
+  const items = [
+    ...served.flatMap((item) => {
+      const left = leaving.get(item.id);
+      if (left === undefined) return [item];
+      if (!left.gone) return [left.item];
+      return left.item.updatedAt === item.updatedAt ? [] : [item];
+    }),
+    ...[...leaving.values()]
+      .filter((left) => !left.gone && !served.some((item) => item.id === left.item.id))
+      .map((left) => left.item),
+  ];
   const selected = items.find((item) => item.id === selectedId);
   const selectedThread =
     selected?.threadId == null
@@ -105,6 +120,26 @@ export function InboxPage() {
     item.threadId === null
       ? undefined
       : threads.find((thread) => thread.id === item.threadId)?.title;
+
+  const setLeft = (id: string, left: Leaving | null) =>
+    setLeaving((current) => {
+      const next = new Map(current);
+      if (left === null) next.delete(id);
+      else next.set(id, left);
+      return next;
+    });
+
+  /** Takes the item off the list now; the server catches up behind it, and a failure brings it back. */
+  const leave = (item: HeliosInboxItem, cheer: boolean, work: Promise<boolean>) => {
+    setSelectedId(null);
+    if (cheer) playCheer();
+    // Only list rows animate out; a card or a Later row just goes.
+    const animates = item.state === "open" && (view === "list" || !isThreadWork(item));
+    setLeft(item.id, { item, cheer, gone: !animates });
+    void work.then((ok) => {
+      if (!ok) setLeft(item.id, null);
+    });
+  };
 
   const changeView = (next: "list" | "cards") => {
     setView(next);
@@ -141,7 +176,12 @@ export function InboxPage() {
     <SortableList ids={list.map((item) => item.id)} onDragEnd={onDragEnd(list)}>
       {list.map((item) => (
         <SortableRow key={item.id} id={item.id}>
-          <InboxEntry item={item} thread={threadTitle(item)} onOpen={setSelectedId} />
+          <LeavingRow
+            left={leaving.get(item.id)}
+            onGone={(left) => setLeft(item.id, { ...left, gone: true })}
+          >
+            <InboxEntry item={item} thread={threadTitle(item)} onOpen={setSelectedId} />
+          </LeavingRow>
         </SortableRow>
       ))}
     </SortableList>
@@ -320,15 +360,21 @@ export function InboxPage() {
             ? {}
             : {
                 onReply: async (text: string) => {
-                  const done = await actions.answerThread(selectedThread, { text });
-                  if (done === "open") void actions.openItem(selected);
-                  return done !== false;
+                  if (selectedThread.hasPendingUserInput) {
+                    void actions.openItem(selected);
+                    return true;
+                  }
+                  leave(
+                    selected,
+                    true,
+                    actions.answerThread(selectedThread, { text }).then((done) => done !== false),
+                  );
+                  return true;
                 },
               })}
-          onState={(state) => {
-            actions.setItemState(selected, state);
-            setSelectedId(null);
-          }}
+          onState={(state) =>
+            leave(selected, state === "done", actions.setItemState(selected, state))
+          }
         />
       )}
     </SidebarInset>
@@ -353,6 +399,40 @@ function SortableList(props: {
         {props.children}
       </SortableContext>
     </DndContext>
+  );
+}
+
+type Leaving = {
+  /** The item as it was when Serge acted, so the row keeps its place while it animates out. */
+  readonly item: HeliosInboxItem;
+  /** Done or answered: the row cheers on its way out. */
+  readonly cheer: boolean;
+  readonly gone: boolean;
+};
+
+/** A row on its way out: a check bursts over it (when cheered), then it slides off and closes up. */
+function LeavingRow(props: {
+  readonly left: Leaving | undefined;
+  readonly onGone: (left: Leaving) => void;
+  readonly children: ReactNode;
+}) {
+  const { left } = props;
+  if (left === undefined) return props.children;
+  return (
+    <div
+      inert
+      className={left.cheer ? "helios-leave-cheer" : "helios-leave"}
+      onAnimationEnd={(event) => {
+        if (event.target === event.currentTarget) props.onGone(left);
+      }}
+    >
+      {left.cheer ? (
+        <span aria-hidden className="helios-cheer-burst">
+          <StatusGlyph status="done" className="size-4" />
+        </span>
+      ) : null}
+      {props.children}
+    </div>
   );
 }
 

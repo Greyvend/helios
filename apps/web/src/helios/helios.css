@@ -130,6 +130,133 @@
   }
 }
 
+/* A to-do Serge finished: the row glows, a check pops with a ring and sparks over its risk mark,
+   then the row slides off and closes up. One shot each; nothing loops. */
+.helios-leave,
+.helios-leave-cheer {
+  position: relative;
+  overflow: hidden;
+  animation: helios-leave 240ms ease-in forwards;
+}
+.helios-leave-cheer {
+  overflow: visible;
+  animation: helios-leave-cheer 640ms cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+@keyframes helios-leave {
+  0% {
+    height: 2.25rem;
+  }
+  60% {
+    height: 2.25rem;
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+  100% {
+    height: 0;
+    opacity: 0;
+    transform: translateX(1rem);
+  }
+}
+@keyframes helios-leave-cheer {
+  0% {
+    height: 2.25rem;
+  }
+  15%,
+  55% {
+    height: 2.25rem;
+    opacity: 1;
+    transform: none;
+    background-color: color-mix(in oklab, var(--color-helios-done) 14%, transparent);
+  }
+  82% {
+    height: 2.25rem;
+    opacity: 0;
+    transform: translateX(1.5rem);
+    background-color: transparent;
+  }
+  100% {
+    height: 0;
+    opacity: 0;
+    transform: translateX(1.5rem);
+  }
+}
+.helios-cheer-burst {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 0.5rem);
+  left: 0.75rem;
+  display: flex;
+  border-radius: 9999px;
+  background: var(--background);
+  color: var(--color-helios-done);
+  animation: helios-cheer-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.helios-cheer-burst::before,
+.helios-cheer-burst::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+/* A ring that grows out of the check and fades. */
+.helios-cheer-burst::before {
+  border: 2px solid currentColor;
+  animation: helios-cheer-ring 420ms ease-out forwards;
+}
+/* Six sparks, drawn as shadows of a dot, that fly out as the dot scales up. */
+.helios-cheer-burst::after {
+  inset: calc(50% - 1px);
+  box-shadow:
+    0 -11px 0 0 currentColor,
+    9.5px -5.5px 0 0 var(--color-helios-needs),
+    9.5px 5.5px 0 0 currentColor,
+    0 11px 0 0 var(--color-helios-working),
+    -9.5px 5.5px 0 0 currentColor,
+    -9.5px -5.5px 0 0 var(--color-helios-needs);
+  animation: helios-cheer-sparks 460ms ease-out forwards;
+}
+@keyframes helios-cheer-pop {
+  0% {
+    transform: scale(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes helios-cheer-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+@keyframes helios-cheer-sparks {
+  0% {
+    opacity: 1;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .helios-leave,
+  .helios-leave-cheer {
+    animation-duration: 1ms;
+  }
+  .helios-cheer-burst {
+    display: none;
+  }
+}
+
 /* Menus and popovers that open over the top bar or the tab row, both Electron drag regions,
    would lose their clicks and hover there. */
 [data-context-menu],

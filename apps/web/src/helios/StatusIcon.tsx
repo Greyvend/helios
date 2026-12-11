@@ -1,6 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { HeliosRisk } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
+import { useId } from "react";
 
 import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
@@ -48,12 +49,10 @@ export function useThreadStatus(thread: EnvironmentThreadShell): {
   return { status: "idle", label: gt`Idle` };
 }
 
-// A glyph drawn on a filled circle takes the page's colour, so it reads as cut out.
-const CUT = "stroke-background";
-
-/** Linear-style status circles in Helios's colours: rings for quiet, fills for news. */
+/** Linear's status circles in Helios's colours: rings for quiet, fills for news. */
 export function StatusGlyph(props: { readonly status: HeliosStatus; readonly className?: string }) {
   const { status } = props;
+  const maskId = useId();
   const color = {
     working: "text-helios-working",
     approval: "text-helios-needs",
@@ -73,11 +72,28 @@ export function StatusGlyph(props: { readonly status: HeliosStatus; readonly cla
       r="6"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
-      {...(status === "new" ? { strokeDasharray: "1.6 1.9" } : {})}
+      strokeWidth="2"
+      {...(status === "new" ? { strokeDasharray: "1.4 1.74", strokeDashoffset: "0.65" } : {})}
     />
   );
-  const filled = <circle cx="7" cy="7" r="6.5" fill="currentColor" />;
+  // The mark is cut out of the disc, so the row's own background shows through it.
+  const cut = (mark: string, width: number) => (
+    <>
+      <mask id={maskId}>
+        <rect width="14" height="14" className="fill-white" />
+        <path
+          d={mark}
+          fill="none"
+          className="stroke-black"
+          strokeWidth={width}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </mask>
+      <circle cx="7" cy="7" r="7" fill="currentColor" mask={`url(#${maskId})`} />
+    </>
+  );
+  const check = "m4.1 7.3 2 2 3.8-4.1";
   const glyph = {
     working: (
       <>
@@ -94,61 +110,16 @@ export function StatusGlyph(props: { readonly status: HeliosStatus; readonly cla
     waiting: (
       <>
         {ring}
-        <circle cx="7" cy="7" r="1.5" fill="currentColor" />
+        <circle cx="7" cy="7" r="1.75" fill="currentColor" />
       </>
     ),
     idle: ring,
     new: ring,
-    approval: (
-      <>
-        {filled}
-        <path d="M7 4v3.6M7 10.1v.1" className={CUT} strokeWidth="1.7" strokeLinecap="round" />
-      </>
-    ),
-    input: (
-      <>
-        {filled}
-        <path
-          d="M5.4 5.5a1.7 1.7 0 1 1 2.3 1.6c-.5.2-.7.5-.7 1M7 10.2v.1"
-          fill="none"
-          className={CUT}
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-      </>
-    ),
-    done: (
-      <>
-        {filled}
-        <path
-          d="m4.4 7.2 1.8 1.8 3.5-3.7"
-          fill="none"
-          className={CUT}
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </>
-    ),
-    settled: (
-      <>
-        {filled}
-        <path
-          d="m4.4 7.2 1.8 1.8 3.5-3.7"
-          fill="none"
-          className={CUT}
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </>
-    ),
-    failed: (
-      <>
-        {filled}
-        <path d="m5 5 4 4m0-4-4 4" className={CUT} strokeWidth="1.6" strokeLinecap="round" />
-      </>
-    ),
+    approval: cut("M7 3.9v3.7M7 10.1v.05", 1.8),
+    input: cut("M5.3 5.4a1.75 1.75 0 1 1 2.4 1.65c-.5.2-.7.5-.7 1M7 10.15v.05", 1.6),
+    done: cut(check, 1.75),
+    settled: cut(check, 1.75),
+    failed: cut("m4.9 4.9 4.2 4.2m0-4.2-4.2 4.2", 1.75),
   }[status];
   return (
     <svg
@@ -180,6 +151,7 @@ export function ThreadStatusIcon(props: {
 /** Risk in the place of Linear's priority: bars for low and medium, a filled mark for high. */
 export function RiskIcon(props: { readonly risk: HeliosRisk | null }) {
   const gt = useGT();
+  const maskId = useId();
   if (props.risk === null) {
     return (
       <svg aria-hidden viewBox="0 0 16 16" className="size-4 shrink-0 text-helios-quiet/50">
@@ -207,8 +179,24 @@ export function RiskIcon(props: { readonly risk: HeliosRisk | null }) {
     >
       {props.risk === "high" ? (
         <svg aria-hidden viewBox="0 0 16 16" className="size-4 text-helios-failed">
-          <rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="currentColor" />
-          <path d="M8 4.5v4.2M8 11.3v.1" className={CUT} strokeWidth="1.8" strokeLinecap="round" />
+          <mask id={maskId}>
+            <rect width="16" height="16" className="fill-white" />
+            <path
+              d="M8 4.5v4.2M8 11.3v.1"
+              className="stroke-black"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </mask>
+          <rect
+            x="1.5"
+            y="1.5"
+            width="13"
+            height="13"
+            rx="3"
+            fill="currentColor"
+            mask={`url(#${maskId})`}
+          />
         </svg>
       ) : (
         <svg aria-hidden viewBox="0 0 16 16" className="size-4">

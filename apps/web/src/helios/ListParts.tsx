@@ -157,6 +157,9 @@ export function Section(props: {
   );
 }
 
+/** A rename field without a ring: a faint fill, as Linear edits a title in place. */
+export const RENAME_FIELD_CLASS = "bg-foreground/[0.06] text-foreground ring-0 focus:ring-0";
+
 export const SECTION_BAND_CLASS =
   "group/heading flex h-8 min-w-0 items-center gap-2 border-b bg-muted/60 px-3 font-medium text-xs";
 

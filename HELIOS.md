@@ -53,7 +53,9 @@ thread keeps one ask, a newer one replaces it, and Serge's next message in that 
 The tab's count is this section. **Inbox** below holds items from the sources and manual to-dos.
 **Scan now** sends the inbox scan job's own prompt to its thread, marked as a manual run, so each
 machine reads its sources (say, email by an MCP connector or by Himalaya) the way its job says.
-Dragging an item keeps its place on that device. **Start a thread** opens a new thread at once,
+Dragging an item keeps its place on that device. Done, Later, Dismiss or a reply takes the item off
+the list at once while the server catches up; a failure brings it back with a notice. Done and a
+reply also pop a check over the row and play a short chime (`helios/cheer.ts`). **Start a thread** opens a new thread at once,
 in the last used project, with the item's brief in its composer; pick another project in the draft's
 headline, then send. Opening a Claude item imports its transcript and shows the chat in Threads.
 The chat follows the transcript until someone continues it in Helios. Imported sessions match the
@@ -110,8 +112,8 @@ marks the Activity Center read.
 
 Threads, To-do, Schedules, the tabs and the Activity Center share one look, like Linear's issue
 list but in Helios's colours: one-line 36px rows, foldable section bands, and one status icon set
-(`helios/StatusIcon.tsx`: a half pie for working, a filled mark for a question or approval, a check
-for done). Risk sits where Linear puts priority: bars for low and medium, a red mark for high. The
+(`helios/StatusIcon.tsx`, Linear's shapes: a 2px ring, a half pie inside it for working, a filled
+disc with its mark cut out for a question, an approval or done). Risk sits where Linear puts priority: bars for low and medium, a red mark for high. The
 colours are theme roles (`--color-helios-*` in `helios.css`), so every theme recolours them. Threads
 has a filter field (`/` focuses it) and a **Display** menu for grouping and Tree; a waiting row
 shows the first line of what the thread asks.
@@ -290,7 +292,7 @@ confirm; their browser tests follow), `PullRequestDetailPanel.tsx` (`<PullReques
 `toolkits/orchestrator/handlers.ts` (send unarchives), `toolkits/thread/handlers.ts` (search appends
 archived matches, organize unarchives) and `tools.ts` (search `archived` field), `orchestratorMcp.ts`
 (list item `archived`), `McpToolAccess.testkit.ts` (`getShellSnapshot`), `toolkits/core.test.ts` (`archivedThreads` in a snapshot mock), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
-(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width, `<HeaderStar>` and `<StartThreadButton>` beside the title),
+(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width and its faint fill in place of a ring, `<HeaderStar>` and `<StartThreadButton>` beside the title),
 `index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row, `<FieldActions>` around the primary actions and its slot),
 `PanelLayoutControls.tsx` (`useTitlebarPortal` on the panel toggles and maximize),
 `RightPanelTabs.tsx` (`<PanelTabsSlot>` at the end of the tab row),

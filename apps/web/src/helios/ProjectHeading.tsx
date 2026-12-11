@@ -9,11 +9,12 @@ import { lazy, Suspense, useState } from "react";
 
 import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { ThreadRenameInput } from "~/components/sidebar/SidebarThreadRow";
+import { RENAME_FIELD_CLASS } from "./ListParts";
 import { Button } from "~/components/ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "~/components/ui/menu";
 import { toastManager } from "~/components/ui/toast";
 import { useProjectGroupUpdate } from "~/hooks/useProjectGroupUpdate";
-import { newThreadId } from "~/lib/utils";
+import { cn, newThreadId } from "~/lib/utils";
 import { waitForThreadShell } from "~/state/entities";
 import { readEnvironmentScope } from "~/state/session";
 import { threadEnvironment } from "~/state/threads";
@@ -125,7 +126,10 @@ export function ProjectHeading(props: {
           onTitleChange={setDraft}
           onCommit={rename}
           onCancel={() => setDraft(null)}
-          className="h-5 w-48 font-normal text-xs normal-case tracking-normal"
+          className={cn(
+            "h-5 w-48 font-normal text-xs normal-case tracking-normal",
+            RENAME_FIELD_CLASS,
+          )}
         />
       )}
       {canEdit ? (

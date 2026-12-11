@@ -52,6 +52,7 @@ import {
   rowLinkProps,
   Section,
   SECTION_BAND_CLASS,
+  RENAME_FIELD_CLASS,
 } from "./ListParts";
 import {
   heliosInboxLive,
@@ -643,6 +644,7 @@ function ThreadRow(props: {
                 onRename(draftTitle);
               }}
               onCancel={() => setDraftTitle(null)}
+              className={RENAME_FIELD_CLASS}
             />
           </span>
         )}

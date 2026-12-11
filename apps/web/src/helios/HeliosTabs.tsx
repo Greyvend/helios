@@ -35,6 +35,7 @@ import { isElectron } from "~/env";
 import { readLocalApi } from "~/localApi";
 import { useThreadActions } from "~/hooks/useThreadActions";
 import { ThreadRenameInput } from "~/components/sidebar/SidebarThreadRow";
+import { RENAME_FIELD_CLASS } from "./ListParts";
 import { configuredHostedAppUrl } from "~/hostedPairing";
 import { m } from "~/i18n/messages";
 import { copyThreadReference } from "~/lib/copyThreadReference";
@@ -564,7 +565,7 @@ function TabRename(props: {
       onTitleChange={setDraft}
       onCommit={() => props.onDone(draft)}
       onCancel={() => props.onDone(null)}
-      className="h-5 font-normal text-xs"
+      className={cn("h-5 font-normal text-xs", RENAME_FIELD_CLASS)}
     />
   );
 }

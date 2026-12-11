@@ -359,7 +359,7 @@ export const ChatHeader = memo(function ChatHeader({
               autoFocus
               dir="auto"
               aria-label={gt`Thread title`}
-              className="field-sizing-content min-w-16 max-w-full rounded-sm bg-transparent px-1 text-sm font-medium text-foreground outline-none ring-1 ring-inset ring-ring/50 focus:ring-ring"
+              className="field-sizing-content min-w-16 max-w-full rounded-sm bg-foreground/[0.06] px-1 text-sm font-medium text-foreground outline-none"
               defaultValue={renamingTitle}
               onBlur={(event) => {
                 if (renameCommittedRef.current) return;

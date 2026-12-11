@@ -67,9 +67,11 @@ export function useInboxActions() {
       },
     });
 
-  const setItemState = (item: HeliosInboxItem, state: HeliosInboxState) => {
-    if (environmentId === null) return;
-    void update({
+  /** Moves an item to a new state; false, with a notice, when the server refused it. */
+  const setItemState = async (item: HeliosInboxItem, state: HeliosInboxState) => {
+    setNotice(null);
+    if (environmentId === null) return false;
+    const result = await update({
       environmentId,
       input: {
         ids: [item.id],
@@ -77,6 +79,8 @@ export function useInboxActions() {
         ...(state === "later" ? { snoozedUntil: tomorrowMorning() } : {}),
       },
     });
+    if (result._tag !== "Success") setNotice(gt`Couldn't update that item. Try again.`);
+    return result._tag === "Success";
   };
 
   /**
