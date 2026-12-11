@@ -177,6 +177,10 @@ No Claude compaction is suggested, asked for or run on an idle thread below the 
 floor: the composer's **Compact** chip, **Compact and send** on mobile, idle compaction and Claude's
 resume prompt all read it (`heliosCompactionMinTokens` in `packages/contracts/src/heliosCompaction.ts`).
 
+A Claude artifact link (`claude.ai/artifact/…`, `claude.ai/code/artifact/…`) opens in the built-in
+browser whatever **Open links in** says (`helios/artifactLinks.ts`); Cmd-click still opens the default
+browser.
+
 Right-click menus use T3 Code's styled DOM menu (icons, shortcut keys, submenus) on desktop too, not
 the native macOS one: `localApi.ts` always calls `showContextMenuFallback`. Menus and popovers are
 no-drag in `helios.css`: over the top bar and the tab row, Electron's window-drag area would take
@@ -299,7 +303,7 @@ standalone commands and resume),
 `MessagesTimeline.logic.ts` (`rewindAfter` on response rows), `TimelineAssistantRows.tsx` (the
 button), `timelineRowContext.ts` and `MessagesTimeline.tsx` (`keepComposer` option),
 `useTimelineRewind.ts`, `chatViewSend.ts` and `ChatOverlayHosts.tsx` (`keepComposer` skips the
-composer restore and words the dialog), `localApi.ts` (the styled menu on desktop), `copyThreadReference.ts` (a **Thread copied** toast after every thread or PR link copy),
+composer restore and words the dialog), `localApi.ts` (the styled menu on desktop), `copyThreadReference.ts` (a **Thread copied** toast after every thread or PR link copy), `browserLinkTarget.ts` (Claude artifact links open in the built-in browser),
 `contextMenuFallback.ts` (the `x`, `columns-2` and `arrow-right-to-line` icons; rows highlight without a fade) and
 `ClaudeAdapterV2.ts` (a pinned resume point that compaction dropped resumes at the end; the resume
 prompt skips sessions under `heliosCompactionMinTokens`), and for the compaction floor

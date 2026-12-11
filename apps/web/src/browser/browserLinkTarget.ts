@@ -5,6 +5,7 @@ import {
 } from "@t3tools/contracts";
 
 import { ensureClientSettingsHydrated, getClientSettings } from "~/hooks/useSettings";
+import { isClaudeArtifactUrl } from "~/helios/artifactLinks";
 import { readEnvironmentScope } from "~/state/session";
 import { isPreviewAvailableFor } from "./previewRuntime";
 import { isWebUrl } from "./webUrl";
@@ -33,7 +34,7 @@ export function resolveLinkTarget(input: ResolveLinkTargetInput): BrowserLinkTar
     input.event.button === 1
   )
     return "system";
-  if (input.preference !== "app") return "system";
+  if (input.preference !== "app" && !isClaudeArtifactUrl(input.url)) return "system";
   if (!input.canOpenInApp) return "system";
   if (!isWebUrl(input.url)) return "system";
   return "app";
