@@ -6,17 +6,21 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import { restrictToFirstScrollableAncestor, restrictToHorizontalAxis } from "@dnd-kit/modifiers";
+import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { PinIcon, PinOffIcon, PlusIcon, XIcon } from "lucide-react";
-import {
-  type DragEvent,
-  type MouseEvent,
-  useEffect,
-  useEffectEvent,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type MouseEvent, useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 
 import { openCommandPalette, isCommandPaletteOpen } from "~/commandPaletteBus";
 import { useCommandPaletteStore } from "~/commandPaletteStore";
@@ -87,7 +91,7 @@ export function HeliosTabs(props: {
   const threads = useQuietThreadShells();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [notice, setNotice] = useState<string | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const [newTabSession, setNewTabSession] = useState<number | null>(null);
   const newTab = useCommandPaletteStore(
     (palette) => palette.open && palette.session === newTabSession,
@@ -351,16 +355,12 @@ export function HeliosTabs(props: {
     }
   };
 
-  const onDrop = (event: DragEvent, index: number) => {
-    event.preventDefault();
-    const target = shown[index];
-    if (dragging !== null && target !== undefined) {
-      moveTab(
-        dragging,
-        tabs.findIndex((tab) => tabKey(tab) === tabKey(target.tab)),
-      );
-    }
-    setDragging(null);
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (over === null || active.id === over.id) return;
+    moveTab(
+      String(active.id),
+      tabs.findIndex((tab) => tabKey(tab) === over.id),
+    );
   };
 
   const noticeTab = shown.find(({ tab }) => tabKey(tab) === notice);
@@ -377,27 +377,35 @@ export function HeliosTabs(props: {
             isElectron && "drag-region",
           )}
         >
-          {shown.map(({ tab, thread }, index) => (
-            <TabButton
-              key={tabKey(tab)}
-              tab={tab}
-              thread={thread}
-              active={!newTab && tabKey(tab) === mainKey}
-              dragging={dragging === tabKey(tab)}
-              onSelect={() => show(tab)}
-              onClose={() => close(tabKey(tab))}
-              onUnpin={() => togglePinTab(tabKey(tab))}
-              onMenu={(event) => void openMenu(event, tab)}
-              renaming={renaming === tabKey(tab)}
-              onRename={(title) => {
-                setRenaming(null);
-                if (title !== null) renameThread(thread, title);
-              }}
-              onDragStart={() => setDragging(tabKey(tab))}
-              onDragEnd={() => setDragging(null)}
-              onDrop={(event) => onDrop(event, index)}
-            />
-          ))}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            modifiers={TAB_DRAG_MODIFIERS}
+            onDragEnd={onDragEnd}
+          >
+            <SortableContext
+              items={shown.map(({ tab }) => tabKey(tab))}
+              strategy={horizontalListSortingStrategy}
+            >
+              {shown.map(({ tab, thread }) => (
+                <TabButton
+                  key={tabKey(tab)}
+                  tab={tab}
+                  thread={thread}
+                  active={!newTab && tabKey(tab) === mainKey}
+                  onSelect={() => show(tab)}
+                  onClose={() => close(tabKey(tab))}
+                  onUnpin={() => togglePinTab(tabKey(tab))}
+                  onMenu={(event) => void openMenu(event, tab)}
+                  renaming={renaming === tabKey(tab)}
+                  onRename={(title) => {
+                    setRenaming(null);
+                    if (title !== null) renameThread(thread, title);
+                  }}
+                />
+              ))}
+            </SortableContext>
+          </DndContext>
           {newTab ? (
             <div
               role="tab"
@@ -454,11 +462,12 @@ export function HeliosTabs(props: {
   );
 }
 
+const TAB_DRAG_MODIFIERS = [restrictToHorizontalAxis, restrictToFirstScrollableAncestor];
+
 function TabButton(props: {
   readonly tab: Tab;
   readonly thread: EnvironmentThreadShell;
   readonly active: boolean;
-  readonly dragging: boolean;
   readonly onSelect: () => void;
   readonly onClose: () => void;
   readonly onUnpin: () => void;
@@ -466,13 +475,14 @@ function TabButton(props: {
   readonly renaming: boolean;
   /** Ends a rename: the new title, or null when cancelled. */
   readonly onRename: (title: string | null) => void;
-  readonly onDragStart: () => void;
-  readonly onDragEnd: () => void;
-  readonly onDrop: (event: DragEvent) => void;
 }) {
   const gt = useGT();
   const { tab, thread, active } = props;
   const { status } = useThreadStatus(thread);
+  const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: tabKey(tab),
+    disabled: props.renaming,
+  });
   return (
     <SharedTooltipTrigger
       label={thread.title}
@@ -482,14 +492,9 @@ function TabButton(props: {
           role="tab"
           tabIndex={active ? 0 : -1}
           aria-selected={active}
-          draggable={!props.renaming}
-          onDragStart={(event) => {
-            event.dataTransfer.effectAllowed = "move";
-            props.onDragStart();
-          }}
-          onDragEnd={props.onDragEnd}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={props.onDrop}
+          {...listeners}
+          ref={setNodeRef}
+          style={{ transform: CSS.Translate.toString(transform), transition }}
           onClick={props.onSelect}
           onAuxClick={(event) => {
             if (event.button === 1 && !tab.pinned) props.onClose();
@@ -504,7 +509,7 @@ function TabButton(props: {
             active
               ? "bg-foreground/[0.07] text-foreground shadow-xs ring-1 ring-foreground/10 ring-inset"
               : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
-            props.dragging && "opacity-50",
+            isDragging && "z-10 bg-background shadow-md",
           )}
         />
       }
