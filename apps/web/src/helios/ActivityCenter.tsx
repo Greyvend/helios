@@ -1,13 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import {
-  BellIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  MessageCircleQuestionIcon,
-  RefreshCwIcon,
-  ShieldQuestionIcon,
-} from "lucide-react";
+import { BellIcon, RefreshCwIcon } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -22,27 +15,22 @@ import {
   markActivityRead,
 } from "./activity";
 import { timeAgo } from "./state";
+import { StatusGlyph } from "./StatusIcon";
 
+/** The same status circles as Threads rows and tabs. */
 function KindIcon({ kind }: { readonly kind: ActivityKind }) {
-  const className = "mt-0.5 size-4 shrink-0";
-  switch (kind) {
-    case "completed":
-      return <CircleCheckIcon aria-hidden className={cn(className, "text-success-foreground")} />;
-    case "approval":
-      return (
-        <ShieldQuestionIcon aria-hidden className={cn(className, "text-warning-foreground")} />
-      );
-    case "input":
-      return (
-        <MessageCircleQuestionIcon aria-hidden className={cn(className, "text-info-foreground")} />
-      );
-    case "rebuilt":
-      return <RefreshCwIcon aria-hidden className={cn(className, "text-success-foreground")} />;
-    default:
-      return (
-        <CircleAlertIcon aria-hidden className={cn(className, "text-destructive-foreground")} />
-      );
+  if (kind === "rebuilt") {
+    return <RefreshCwIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-helios-done" />;
   }
+  const status =
+    kind === "completed"
+      ? "done"
+      : kind === "approval"
+        ? "approval"
+        : kind === "input"
+          ? "input"
+          : "failed";
+  return <StatusGlyph status={status} className="mt-0.5" />;
 }
 
 export function ActivityCenter() {

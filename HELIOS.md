@@ -108,13 +108,21 @@ still expands it; the top card shows the count and has **Clear all** in its clos
 all closes every toast, the Restart one too (the top bar's **Restart to update** button stays), and
 marks the Activity Center read.
 
-**Tree** on Threads (remembered per device) shows each thread under the thread that started it:
+Threads, To-do, Schedules, the tabs and the Activity Center share one look, like Linear's issue
+list but in Helios's colours: one-line 36px rows, foldable section bands, and one status icon set
+(`helios/StatusIcon.tsx`: a half pie for working, a filled mark for a question or approval, a check
+for done). Risk sits where Linear puts priority: bars for low and medium, a red mark for high. The
+colours are theme roles (`--color-helios-*` in `helios.css`), so every theme recolours them. Threads
+has a filter field (`/` focuses it) and a **Display** menu for grouping and Tree; a waiting row
+shows the first line of what the thread asks.
+
+**Tree** (in **Display** on Threads, remembered per device) shows each thread under the thread that started it:
 a fork's parent, the thread whose agent launched it (`t3_thread_launch`, `create_threads`), read
 from its first message's sender, or the thread its **Start a thread from here** button came from,
 read from the opening `From [title](link):` (`threadParents` from `HeliosInbox.ts`; `helios/families.ts`).
-A thread that relaunches another with the same brief takes that thread's parent. The rows draw a
-graph like a git history: each family has one line colour, the status dot is the node, and a child
-curves off its parent's line. Home's threads stay at the top, since Home is not in the list.
+A thread that relaunches another with the same brief takes that thread's parent. A child row is
+indented, and a thin neutral line leaves its parent and turns into it with a rounded corner, short
+of every icon, as Linear draws sub-issues. Home's threads stay at the top, since Home is not in the list.
 
 Settle is the everyday "not now"; Archive is the rare, permanent one (`helios/settled.ts`). A
 thread settles by hand (Settle on its Threads row), after days without activity, or when its PR

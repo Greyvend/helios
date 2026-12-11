@@ -1,6 +1,6 @@
 import type { HeliosInboxItem, HeliosRisk } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { CornerDownLeftIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronRightIcon, CornerDownLeftIcon } from "lucide-react";
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
@@ -112,46 +112,61 @@ export function Notice({ children, tone }: { children: ReactNode; tone?: "error"
   );
 }
 
+/** A Linear-style group: a thin band with its count that folds its rows away. */
 export function Section(props: {
   readonly title: ReactNode;
   readonly count: number;
+  /** Rows dimmed, as for later or settled work. */
   readonly muted?: boolean;
-  /** A list without a frame or lines between rows; rows mark themselves on hover. */
-  readonly plain?: boolean;
+  /** Folded each time the view opens. */
+  readonly folded?: boolean;
   /** Shown instead of hiding the section when it has nothing. */
   readonly empty?: ReactNode;
+  /** Controls at the band's end. */
+  readonly actions?: ReactNode;
   readonly children: ReactNode;
 }) {
+  const gt = useGT();
+  const [open, setOpen] = useState(props.folded !== true);
   if (props.count === 0 && props.empty === undefined) return null;
+  const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
-    <section className={cn("flex flex-col gap-1", props.muted && "opacity-70")}>
-      <h2 className="group/heading flex items-center gap-2 px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        {props.title}
-        <span className="tabular-nums">{props.count}</span>
-      </h2>
-      {props.count === 0 ? (
-        <p className="px-1 text-muted-foreground text-xs">{props.empty}</p>
-      ) : (
-        <div
-          className={cn(
-            "flex flex-col",
-            props.plain ? "gap-px" : "divide-y divide-border rounded-lg border",
-          )}
+    <section className="flex flex-col">
+      <h2 className={SECTION_BAND_CLASS}>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-label={open ? gt`Fold` : gt`Unfold`}
+          onClick={() => setOpen((value) => !value)}
+          className="-ms-1 grid size-4 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
-          {props.children}
-        </div>
+          <Chevron className="size-3" />
+        </button>
+        {props.title}
+        <span className="font-normal text-muted-foreground tabular-nums">{props.count}</span>
+        {props.actions === undefined ? null : (
+          <span className="ms-auto flex items-center gap-1">{props.actions}</span>
+        )}
+      </h2>
+      {!open ? null : props.count === 0 ? (
+        <p className="px-3 py-2 text-muted-foreground text-xs">{props.empty}</p>
+      ) : (
+        <div className={cn("flex flex-col", props.muted && "opacity-70")}>{props.children}</div>
       )}
     </section>
   );
 }
 
+export const SECTION_BAND_CLASS =
+  "group/heading flex h-8 min-w-0 items-center gap-2 border-b bg-muted/60 px-3 font-medium text-xs";
+
 const RISK_STYLE: Record<HeliosRisk, string> = {
-  low: "bg-success/12 text-success-foreground",
-  medium: "bg-warning/16 text-warning-foreground",
-  high: "bg-destructive/12 text-destructive-foreground",
+  low: "bg-helios-done/12 text-helios-done",
+  medium: "bg-helios-needs/16 text-helios-needs",
+  high: "bg-helios-failed/14 text-helios-failed",
 };
 
-/** Green, yellow or red: how much a careless yes could hurt. */
+/** How much a careless yes could hurt, in the Helios risk colours. */
 export function RiskBadge({ risk }: { readonly risk: HeliosRisk }) {
   const gt = useGT();
   const label =

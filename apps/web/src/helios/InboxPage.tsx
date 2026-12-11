@@ -16,6 +16,8 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
+import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
+import { isElectron } from "~/env";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
 import { workspaceAreaProps } from "~/lib/workspaceFocus";
@@ -24,7 +26,8 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { itemMeta, Notice, RiskBadge, Section } from "./ListParts";
+import { itemMeta, Notice, RiskBadge, ROW_LINK_CLASS, Section } from "./ListParts";
+import { RiskIcon } from "./StatusIcon";
 import { InboxCreateDialog, InboxDetailsDialog } from "./InboxDialogs";
 import { SourceIcon, sourceLabel } from "./SourceIcon";
 import {
@@ -33,6 +36,7 @@ import {
   isThreadWork,
   heliosInboxLive,
   readInboxOrder,
+  shortAge,
   timeAgo,
   urgencyScore,
   writeInboxOrder,
@@ -155,65 +159,73 @@ export function InboxPage() {
 
   return (
     <SidebarInset {...workspaceAreaProps("inbox", 1)} className="h-dvh min-h-0 overflow-hidden">
-      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 sm:px-6">
-          <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{gt`To-do`}</h1>
-            <Button size="sm" disabled={environmentId === null} onClick={() => setCreating(true)}>
-              <PlusIcon />
-              {gt`Add to Inbox`}
-            </Button>
-          </header>
-
-          {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
-
-          <section className="space-y-2" aria-labelledby="helios-todo-waiting">
-            <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-              <h2 id="helios-todo-waiting" className="flex items-center gap-2 text-sm font-medium">
-                {gt`Waiting on you`}
-                <span className="text-xs text-muted-foreground tabular-nums">{waiting.length}</span>
-              </h2>
-              {waiting.length > 1 ? (
-                <ToggleGroup
-                  aria-label={gt`Waiting on you view`}
-                  variant="segmented"
-                  value={[view]}
-                  onValueChange={(next) => {
-                    if (next[0] === "list" || next[0] === "cards") changeView(next[0]);
-                  }}
-                >
-                  <Toggle value="list">{gt({ context: "view mode" })`List`}</Toggle>
-                  <Toggle value="cards">{gt({ context: "view mode" })`Cards`}</Toggle>
-                </ToggleGroup>
-              ) : null}
+      <WorkspacePageHeader electron={isElectron} className="border-b">
+        <h1 className="truncate font-medium text-sm">{gt`To-do`}</h1>
+        <span className="text-muted-foreground text-xs tabular-nums">{waiting.length}</span>
+        <Button
+          size="xs"
+          variant="outline"
+          className="ml-auto"
+          disabled={environmentId === null}
+          onClick={() => setCreating(true)}
+        >
+          <PlusIcon />
+          {gt`Add to Inbox`}
+        </Button>
+      </WorkspacePageHeader>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex w-full flex-col pb-10">
+          {actions.notice === null ? null : (
+            <div className="p-3">
+              <Notice tone="error">{actions.notice}</Notice>
             </div>
-            {waiting.length === 0 ? (
-              <p className="py-3 text-muted-foreground text-sm">{gt`No thread waits on you.`}</p>
-            ) : view === "cards" ? (
-              <CardStack
-                items={waiting}
-                index={Math.min(cardIndex, waiting.length - 1)}
-                onIndex={setCardIndex}
-                onOpen={setSelectedId}
-                threadTitle={threadTitle}
-              />
-            ) : (
-              <div className="flex flex-col gap-px rounded-xl bg-muted/40 p-0.5">
-                {sortable(waiting)}
-              </div>
-            )}
-          </section>
+          )}
 
-          <section className="space-y-2" aria-labelledby="helios-todo-inbox">
-            <div className="flex min-h-7 flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 id="helios-todo-inbox" className="flex items-center gap-2 text-sm font-medium">
-                  {gt`Inbox`}
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {incoming.length}
-                  </span>
-                </h2>
-                <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Section
+            title={gt`Waiting on you`}
+            count={waiting.length}
+            empty={gt`No thread waits on you.`}
+            {...(waiting.length > 1
+              ? {
+                  actions: (
+                    <ToggleGroup
+                      aria-label={gt`Waiting on you view`}
+                      variant="segmented"
+                      size="xs"
+                      value={[view]}
+                      onValueChange={(next) => {
+                        if (next[0] === "list" || next[0] === "cards") changeView(next[0]);
+                      }}
+                    >
+                      <Toggle value="list">{gt({ context: "view mode" })`List`}</Toggle>
+                      <Toggle value="cards">{gt({ context: "view mode" })`Cards`}</Toggle>
+                    </ToggleGroup>
+                  ),
+                }
+              : {})}
+          >
+            {view === "cards" ? (
+              <div className="p-3">
+                <CardStack
+                  items={waiting}
+                  index={Math.min(cardIndex, waiting.length - 1)}
+                  onIndex={setCardIndex}
+                  onOpen={setSelectedId}
+                  threadTitle={threadTitle}
+                />
+              </div>
+            ) : (
+              sortable(waiting)
+            )}
+          </Section>
+
+          <Section
+            title={gt`Inbox`}
+            count={incoming.length}
+            empty={gt`Nothing new from your sources.`}
+            actions={
+              <>
+                <span className="flex items-center gap-2 font-normal text-muted-foreground">
                   <span>
                     {lastScan === null
                       ? gt`Never refreshed`
@@ -233,40 +245,41 @@ export function InboxPage() {
                       </span>
                     ))}
                 </span>
-              </div>
-              {scanTask === null ? null : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={scanning}
-                  onClick={() => void scanNow()}
-                >
-                  <RefreshCwIcon className={cn(scanning && "animate-spin")} />
-                  {gt`Scan now`}
-                </Button>
-              )}
-            </div>
+                {scanTask === null ? null : (
+                  <Button
+                    size="xs"
+                    variant="ghost-muted"
+                    disabled={scanning}
+                    onClick={() => void scanNow()}
+                  >
+                    <RefreshCwIcon className={cn(scanning && "animate-spin")} />
+                    {gt`Scan now`}
+                  </Button>
+                )}
+              </>
+            }
+          >
             {scanTask?.lastRunStatus === "failed" ? (
-              <Notice tone="error">
-                {gt`The last scan failed: ${{ error: scanTask.lastRunError ?? "" }}`}
-              </Notice>
+              <div className="px-3 pt-2">
+                <Notice tone="error">
+                  {gt`The last scan failed: ${{ error: scanTask.lastRunError ?? "" }}`}
+                </Notice>
+              </div>
             ) : null}
             {failedSources.length === 0 ? null : (
-              <Notice tone="error">
-                {failedSources
-                  .map(
-                    (source) =>
-                      gt`${{ source: sourceLabel(source.source) }} was not read: ${{ error: source.error ?? gt`unknown error` }}`,
-                  )
-                  .join(" · ")}
-              </Notice>
+              <div className="px-3 pt-2">
+                <Notice tone="error">
+                  {failedSources
+                    .map(
+                      (source) =>
+                        gt`${{ source: sourceLabel(source.source) }} was not read: ${{ error: source.error ?? gt`unknown error` }}`,
+                    )
+                    .join(" · ")}
+                </Notice>
+              </div>
             )}
-            {incoming.length === 0 ? (
-              <p className="py-3 text-muted-foreground text-sm">{gt`Nothing new from your sources.`}</p>
-            ) : (
-              <div className="flex flex-col gap-px">{sortable(incoming)}</div>
-            )}
-          </section>
+            {sortable(incoming)}
+          </Section>
 
           <Section title={gt`Later`} count={later.length} muted>
             {later.map((item) => (
@@ -352,12 +365,12 @@ function SortableRow(props: { readonly id: string; readonly children: ReactNode 
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("group/row relative rounded-lg", isDragging && "z-10 bg-background shadow-lg")}
+      className={cn("group/row relative", isDragging && "z-10 bg-background shadow-lg")}
     >
       <button
         type="button"
         aria-label={gt`Drag to reorder`}
-        className="absolute top-2.5 left-0.5 z-10 cursor-grab text-muted-foreground opacity-0 group-hover/row:opacity-100 active:cursor-grabbing"
+        className="absolute top-2.5 left-0 z-10 cursor-grab text-muted-foreground opacity-0 group-hover/row:opacity-100 active:cursor-grabbing"
         {...attributes}
         {...listeners}
       >
@@ -382,28 +395,52 @@ function InboxEntry({
 }) {
   const gt = useGT();
   const summary = item.decision ?? item.summary ?? item.quote;
+  const meta =
+    thread === undefined || thread === item.title
+      ? itemMeta(item, gt`Urgent`)
+      : [thread, timeAgo(item.at)].join(" · ");
+  if (card) {
+    return (
+      <button
+        type="button"
+        onClick={() => onOpen(item.id)}
+        className="flex w-full items-start gap-3 rounded-lg border p-6 text-start hover:bg-accent/50 focus-visible:outline-ring"
+      >
+        <SourceIcon source={item.source} className="mt-0.5" />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{item.title}</span>
+          <span className="block truncate text-muted-foreground text-xs">{meta}</span>
+          {summary === null ? null : (
+            <span className="line-clamp-2 text-muted-foreground text-xs">{summary}</span>
+          )}
+        </span>
+        {item.risk == null ? null : <RiskBadge risk={item.risk} />}
+      </button>
+    );
+  }
   return (
     <button
       type="button"
       onClick={() => onOpen(item.id)}
       className={cn(
-        "flex w-full items-start gap-3 rounded-lg text-start hover:bg-accent focus-visible:outline-ring",
-        card ? "border p-6" : "py-2 pr-2 pl-5",
+        "flex h-9 w-full items-center gap-2.5 pr-2 pl-3 text-start text-sm",
+        ROW_LINK_CLASS,
       )}
     >
-      <SourceIcon source={item.source} className="mt-0.5" />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{item.title}</span>
-        <span className="block truncate text-muted-foreground text-xs">
-          {thread === undefined || thread === item.title
-            ? itemMeta(item, gt`Urgent`)
-            : [thread, timeAgo(item.at)].join(" · ")}
-        </span>
-        {summary === null ? null : (
-          <span className="line-clamp-2 text-muted-foreground text-xs">{summary}</span>
-        )}
+      <RiskIcon risk={item.risk ?? null} />
+      <SourceIcon source={item.source} className="size-3.5 shrink-0" />
+      <span className="min-w-0 shrink truncate">{item.title}</span>
+      <span className="min-w-0 flex-1 basis-0 truncate text-muted-foreground">{summary ?? ""}</span>
+      <span className="max-w-56 shrink-0 truncate text-muted-foreground text-xs">
+        {thread === undefined || thread === item.title
+          ? [item.tier === 0 ? gt`Urgent` : null, sourceLabel(item.source), item.who]
+              .filter(Boolean)
+              .join(" · ")
+          : thread}
       </span>
-      {item.risk == null ? null : <RiskBadge risk={item.risk} />}
+      <span className="w-9 shrink-0 text-end text-muted-foreground text-xs tabular-nums">
+        {shortAge(item.at)}
+      </span>
     </button>
   );
 }

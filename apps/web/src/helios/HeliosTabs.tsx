@@ -20,7 +20,7 @@ import {
 
 import { openCommandPalette, isCommandPaletteOpen } from "~/commandPaletteBus";
 import { useCommandPaletteStore } from "~/commandPaletteStore";
-import { resolveThreadStatusPill, threadShortcutContext } from "~/components/Sidebar.logic";
+import { threadShortcutContext } from "~/components/Sidebar.logic";
 import { resolveShortcutCommand, threadJumpIndexFromCommand } from "~/keybindings";
 import { isModelPickerOpen } from "~/modelPickerVisibility";
 import { primaryServerKeybindingsAtom } from "~/state/server";
@@ -43,6 +43,7 @@ import { useMoveThread } from "./useMoveThread";
 import { useRenameThread } from "./useRenameThread";
 import { isSettled } from "./settled";
 import { pickOrchestrator } from "./state";
+import { StatusGlyph, useThreadStatus } from "./StatusIcon";
 import {
   closeOtherTabs,
   closeTab,
@@ -471,7 +472,7 @@ function TabButton(props: {
 }) {
   const gt = useGT();
   const { tab, thread, active } = props;
-  const pill = resolveThreadStatusPill({ thread });
+  const { status } = useThreadStatus(thread);
   return (
     <SharedTooltipTrigger
       label={thread.title}
@@ -508,10 +509,7 @@ function TabButton(props: {
         />
       }
     >
-      <span
-        aria-hidden
-        className={cn("size-2 shrink-0 rounded-full", pill?.dotClass ?? "bg-muted-foreground/30")}
-      />
+      <StatusGlyph status={status} className="size-3" />
       {props.renaming ? (
         <TabRename title={thread.title} onDone={props.onRename} />
       ) : (

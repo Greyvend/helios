@@ -217,3 +217,15 @@ svg[data-helios-lit] {
     animation: none;
   }
 }
+
+/*
+ * Helios status colours (text-helios-working, bg-helios-done/15, …). Each reads a theme role, so
+ * every theme recolours them: working is the theme's accent, done its action colour.
+ */
+@theme inline {
+  --color-helios-working: var(--app-theme-accent, var(--info));
+  --color-helios-needs: var(--warning);
+  --color-helios-done: var(--primary);
+  --color-helios-failed: var(--destructive-foreground);
+  --color-helios-quiet: var(--muted-foreground);
+}

@@ -1,37 +1,38 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import {
   AuthOrchestrationOperateScope,
   type HeliosPriorities,
   type HeliosPriority,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT, useMessages } from "gt-react";
+import { useGT } from "gt-react";
 import {
   ArchiveIcon,
   CheckCheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  CircleCheckIcon,
-  CircleDotIcon,
-  CircleIcon,
-  CircleSlashIcon,
   Columns2Icon,
   ExternalLinkIcon,
   ListTreeIcon,
   MessageSquareReplyIcon,
   RotateCcwIcon,
+  Rows3Icon,
+  SearchIcon,
+  SlidersHorizontalIcon,
   StarIcon,
   SunIcon,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
-import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
+import { ProjectFavicon } from "~/components/ProjectFavicon";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
+import { Kbd } from "~/components/ui/kbd";
+import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { SidebarInset } from "~/components/ui/sidebar";
 import { ThreadRenameInput } from "~/components/sidebar/SidebarThreadRow";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
-import { Toggle as ToggleButton } from "~/components/ui/toggle";
+import { Switch } from "~/components/ui/switch";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
 import { isElectron } from "~/env";
@@ -47,10 +48,10 @@ import {
   IconAction,
   Notice,
   ReplyBox,
-  RiskBadge,
   ROW_LINK_CLASS,
   rowLinkProps,
   Section,
+  SECTION_BAND_CLASS,
 } from "./ListParts";
 import {
   heliosInboxLive,
@@ -63,10 +64,12 @@ import {
   pickProjectHome,
   threadTickets,
   topicTicket,
+  shortAge,
   threadRisk,
   timeAgo,
   workspaceThreads,
 } from "./state";
+import { RiskIcon, StatusGlyph, ThreadStatusIcon } from "./StatusIcon";
 import { families, type GraphRow, graphRows } from "./families";
 import { openPane } from "./panes";
 import { ProjectHeading } from "./ProjectHeading";
@@ -122,8 +125,24 @@ export function ThreadsPage() {
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState(readGroupBy);
   const [tree, setTree] = useState(readTree);
-  // Folded whenever the view opens or its grouping changes; never remembered.
-  const [settledOpen, setSettledOpen] = useState(false);
+  const filterRef = useRef<HTMLInputElement>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- "/" focuses the filter from anywhere on the page, as in Linear
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || target.closest("input, textarea, select") !== null)
+      ) {
+        return;
+      }
+      event.preventDefault();
+      filterRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [checkingIn, setCheckingIn] = useState(false);
 
   const priorities = inbox.data?.priorities ?? null;
@@ -240,7 +259,6 @@ export function ThreadsPage() {
 
   const changeGroupBy = (next: GroupBy) => {
     setGroupBy(next);
-    setSettledOpen(false);
     try {
       localStorage.setItem(GROUP_BY_KEY, next);
     } catch {
@@ -279,13 +297,16 @@ export function ThreadsPage() {
 
   const row = (
     thread: EnvironmentThreadShell,
-    graph?: { readonly row: GraphRow<EnvironmentThreadShell>; readonly deepest: number },
+    options: {
+      readonly graph?: GraphRow<EnvironmentThreadShell>;
+      readonly showProject?: boolean;
+    } = {},
   ) => (
     <ThreadRow
       key={`${thread.environmentId}:${thread.id}`}
       thread={thread}
-      graph={graph}
-      project={projectTitle.get(thread.projectId) ?? null}
+      graph={options.graph}
+      project={options.showProject === false ? null : (projectsById.get(thread.projectId) ?? null)}
       ticket={topicTicket(thread, firstMessageTickets[thread.id])}
       resumedAt={resumedAt[thread.id] ?? null}
       onOpen={(beside) => open(thread, beside)}
@@ -306,75 +327,98 @@ export function ThreadsPage() {
     />
   );
 
-  /** Plain rows, or in Tree the top threads with their children drawn as a graph. */
-  const list = (threads: ReadonlyArray<EnvironmentThreadShell>): ReactNode => {
-    if (tied === null) return threads.map((thread) => row(thread));
-    const rows = graphRows(threads, tied.childrenOf);
-    // Titles line up across the section, right of its deepest lane.
-    const deepest = Math.max(0, ...rows.map((item) => item.depth));
-    return rows.map((graph) => row(graph.thread, { row: graph, deepest }));
+  /** Plain rows, or in Tree the top threads with their children under them. */
+  const list = (threads: ReadonlyArray<EnvironmentThreadShell>, showProject = true): ReactNode =>
+    tied === null
+      ? threads.map((thread) => row(thread, { showProject }))
+      : graphRows(threads, tied.childrenOf).map((graph) =>
+          row(graph.thread, { graph, showProject }),
+        );
+
+  const onFilterKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Escape") return;
+    setQuery("");
+    event.currentTarget.blur();
   };
+
   return (
     <SidebarInset {...workspaceAreaProps("threads", 1)} className="h-dvh min-h-0 overflow-hidden">
       <WorkspacePageHeader electron={isElectron} className="border-b">
         <h1 className="truncate font-medium text-sm">{gt`Threads`}</h1>
         <span className="text-muted-foreground text-xs tabular-nums">{work.length}</span>
-        <div className="ml-2 w-64 max-w-[40vw]">
-          <Input
-            size="sm"
-            value={query}
-            placeholder={gt`Search threads`}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <SharedTooltipTrigger
-            label={gt`Tree: show the threads a thread started under it`}
-            side="bottom"
-            render={
-              <ToggleButton
-                aria-label={gt`Tree`}
-                variant="segmented"
-                size="sm"
-                pressed={tree}
-                onPressedChange={changeTree}
-              />
-            }
-          >
-            <ListTreeIcon />
-            {gt`Tree`}
-          </SharedTooltipTrigger>
-          <ToggleGroup
-            aria-label={gt`Group threads by`}
-            variant="segmented"
-            value={[groupBy]}
-            onValueChange={(next) => {
-              const value = next[0];
-              if (value === "project" || value === "status") changeGroupBy(value);
-            }}
-          >
-            <Toggle value="status">{gt`Status`}</Toggle>
-            <Toggle value="project">{gt`Project`}</Toggle>
-          </ToggleGroup>
+        <div className="ml-auto flex items-center gap-1.5">
+          <label className="relative flex h-7 w-52 max-w-[36vw] items-center rounded-md text-muted-foreground hover:bg-accent/50 focus-within:bg-accent/50">
+            <SearchIcon className="pointer-events-none absolute left-2 size-3.5" />
+            <input
+              ref={filterRef}
+              value={query}
+              aria-label={gt`Filter threads`}
+              placeholder={gt`Filter threads`}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={onFilterKey}
+              className="h-full w-full bg-transparent pr-7 pl-7 text-foreground text-xs outline-none placeholder:text-muted-foreground"
+            />
+            {query === "" ? <Kbd className="pointer-events-none absolute right-1.5">/</Kbd> : null}
+          </label>
+          <Popover>
+            <PopoverTrigger render={<Button size="xs" variant="outline" />}>
+              <SlidersHorizontalIcon />
+              {gt`Display`}
+            </PopoverTrigger>
+            <PopoverPopup side="bottom" align="end" padding="none" aria-label={gt`Display`}>
+              <div className="flex w-72 flex-col p-1.5 text-sm">
+                <div className="flex h-9 items-center gap-2 px-1.5">
+                  <Rows3Icon className="size-4 text-muted-foreground" />
+                  {gt`Grouping`}
+                  <ToggleGroup
+                    aria-label={gt`Group threads by`}
+                    variant="segmented"
+                    className="ml-auto"
+                    value={[groupBy]}
+                    onValueChange={(next) => {
+                      const value = next[0];
+                      if (value === "project" || value === "status") changeGroupBy(value);
+                    }}
+                  >
+                    <Toggle value="status">{gt`Status`}</Toggle>
+                    <Toggle value="project">{gt`Project`}</Toggle>
+                  </ToggleGroup>
+                </div>
+                <label className="flex cursor-pointer items-center gap-2 px-1.5 py-2">
+                  <ListTreeIcon className="size-4 shrink-0 self-start text-muted-foreground mt-0.5" />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    {gt`Tree`}
+                    <span className="text-muted-foreground text-xs">
+                      {gt`Threads under the thread that started them`}
+                    </span>
+                  </span>
+                  <Switch className="ml-auto" checked={tree} onCheckedChange={changeTree} />
+                </label>
+              </div>
+            </PopoverPopup>
+          </Popover>
         </div>
       </WorkspacePageHeader>
 
-      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-5">
-          {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="flex w-full flex-col pb-10">
+          {actions.notice === null ? null : (
+            <div className="p-3">
+              <Notice tone="error">{actions.notice}</Notice>
+            </div>
+          )}
           <TodayPanel
             today={today}
             last={linkedPriorities}
             threads={byId}
             busy={checkingIn}
             onCheckIn={checkIn}
-            row={row}
+            row={(thread) => row(thread)}
           />
-          <Section plain title={gt`Starred`} count={topStarred.length}>
+          <Section title={gt`Starred`} count={topStarred.length}>
             {list(topStarred)}
           </Section>
           <Section
-            plain
             title={gt`Waiting on you`}
             count={topWaiting.length}
             {...(needle === "" ? {} : { empty: gt`No matches.` })}
@@ -383,24 +427,19 @@ export function ThreadsPage() {
           </Section>
           {orderedGroups.map(([key, members]) => (
             <Section
-              plain
-              key={key}
+              key={`${groupBy}:${key}`}
               title={heading(key)}
               count={members.length}
               {...(members.length > 0
                 ? {}
                 : { empty: needle === "" ? gt`No other chats yet.` : gt`No matches.` })}
             >
-              {list(members)}
+              {list(members, groupBy !== "project")}
             </Section>
           ))}
-          <SettledSection
-            count={settled.length}
-            open={settledOpen}
-            onToggle={() => setSettledOpen((value) => !value)}
-          >
+          <Section key={`settled:${groupBy}`} title={gt`Settled`} count={settled.length} folded>
             {settled.map((thread) => row(thread))}
-          </SettledSection>
+          </Section>
           {needle === "" && visible.length === 0 ? (
             <p className="py-10 text-center text-muted-foreground text-sm">
               {gt`No background threads.`}
@@ -412,11 +451,11 @@ export function ThreadsPage() {
   );
 }
 
-const PRIORITY_ICON = {
-  todo: <CircleIcon className="size-4 text-muted-foreground" />,
-  doing: <CircleDotIcon className="size-4 text-info-foreground" />,
-  done: <CircleCheckIcon className="size-4 text-success-foreground" />,
-  dropped: <CircleSlashIcon className="size-4 text-muted-foreground" />,
+const PRIORITY_STATUS = {
+  todo: "idle",
+  doing: "working",
+  done: "done",
+  dropped: "settled",
 } as const;
 
 /** Today's priorities from the daily check-in, each with the threads moving it. */
@@ -434,26 +473,32 @@ function TodayPanel(props: {
   const done = items.filter((item) => item.status === "done").length;
   const counted = items.filter((item) => item.status !== "dropped").length;
   const lastDone = props.last?.items.filter((item) => item.status === "done").length ?? 0;
+  const summary =
+    props.today !== null
+      ? items.length === 0
+        ? gt`Nothing set for today.`
+        : gt`${{ done }} of ${{ total: counted }} done`
+      : props.last === null
+        ? gt`No priorities yet. Home gathers what changed and proposes today's list.`
+        : gt`No check-in yet · last ${{ date: props.last.date }}, ${{ done: lastDone }} of ${{ total: props.last.items.length }} done`;
   return (
-    <section className="flex flex-col gap-1">
-      <h2 className="flex items-center gap-2 px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
+    <section className="flex flex-col">
+      <h2 className={SECTION_BAND_CLASS}>
+        <SunIcon className="size-3.5 shrink-0 text-helios-needs" />
         {gt`Today`}
-        {props.today === null ? null : (
-          <span className="tabular-nums">{gt`${{ done }} of ${{ total: counted }} done`}</span>
-        )}
+        <span className="min-w-0 truncate font-normal text-muted-foreground">{summary}</span>
         <Button
           size="xs"
-          variant={props.today === null ? "default" : "ghost-muted"}
-          className="ml-auto"
+          variant="ghost-muted"
+          className="ms-auto"
           disabled={props.busy}
           onClick={() => setAsking((value) => !value)}
         >
-          <SunIcon />
           {gt`Check in`}
         </Button>
       </h2>
       {asking ? (
-        <div className="rounded-lg border px-3 pt-1 pb-3">
+        <div className="border-b px-3 pb-2">
           <ReplyBox
             allowEmpty
             placeholder={gt`What must happen today? Optional: Enter sends`}
@@ -462,29 +507,16 @@ function TodayPanel(props: {
           />
         </div>
       ) : null}
-      {props.today === null ? (
-        <div className="rounded-lg border border-dashed px-4 py-3 text-muted-foreground text-sm">
-          {props.last === null
-            ? gt`No priorities yet. Check in with Home: it gathers what changed and proposes today's list.`
-            : gt`No check-in yet today. Last one ${{ date: props.last.date }}: ${{ done: lastDone }} of ${{ total: props.last.items.length }} done.`}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-1 rounded-xl bg-muted/30 p-1">
-          {items.map((item, index) => (
-            <PriorityBlock
-              // oxlint-disable-next-line react/no-array-index-key -- priorities have no id; order is the list's identity
-              key={index}
-              rank={index + 1}
-              item={item}
-              threads={props.threads}
-              row={props.row}
-            />
-          ))}
-          {items.length === 0 ? (
-            <p className="px-4 py-3 text-muted-foreground text-sm">{gt`Nothing set for today.`}</p>
-          ) : null}
-        </div>
-      )}
+      {items.map((item, index) => (
+        <PriorityBlock
+          // oxlint-disable-next-line react/no-array-index-key -- priorities have no id; order is the list's identity
+          key={index}
+          rank={index + 1}
+          item={item}
+          threads={props.threads}
+          row={props.row}
+        />
+      ))}
     </section>
   );
 }
@@ -503,49 +535,57 @@ function PriorityBlock(props: {
   const closed = item.status === "done" || item.status === "dropped";
   return (
     <div className={cn("flex flex-col", closed && "opacity-60")}>
-      <div className="flex items-start gap-3 px-3 py-2.5">
-        <span className="mt-0.5 shrink-0">{PRIORITY_ICON[item.status]}</span>
-        <div className="min-w-0 flex-1">
-          <div className={cn("text-sm", item.status === "dropped" && "line-through")}>
-            <span className="mr-1.5 text-muted-foreground tabular-nums">{props.rank}.</span>
-            {item.title}
-          </div>
-          {item.why === null ? null : (
-            <div className="mt-0.5 text-muted-foreground text-xs">{item.why}</div>
-          )}
-        </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-1">
-          {item.links.map((link) => (
-            <a
-              key={link.url}
-              href={link.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-muted-foreground text-xs hover:text-foreground"
-            >
-              {link.label}
-              <ExternalLinkIcon className="size-3" />
-            </a>
-          ))}
-        </div>
+      <div className="flex h-9 items-center gap-2.5 px-3 text-sm">
+        <span className="flex w-4 shrink-0 justify-center">
+          <StatusGlyph status={PRIORITY_STATUS[item.status]} />
+        </span>
+        <span className="w-4 shrink-0 text-muted-foreground text-xs tabular-nums">
+          {props.rank}
+        </span>
+        <span className={cn("min-w-0 truncate", item.status === "dropped" && "line-through")}>
+          {item.title}
+        </span>
+        <span className="min-w-0 flex-1 basis-0 truncate text-muted-foreground">
+          {item.why ?? ""}
+        </span>
+        {item.links.map((link) => (
+          <a
+            key={link.url}
+            href={link.url}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(CHIP_CLASS, "hover:text-foreground")}
+          >
+            {link.label}
+            <ExternalLinkIcon className="size-3" />
+          </a>
+        ))}
       </div>
       {linked.length === 0 ? null : (
-        <div className="ml-6 flex flex-col gap-px">{linked.map((thread) => props.row(thread))}</div>
+        <div className="flex flex-col pl-6">{linked.map((thread) => props.row(thread))}</div>
       )}
     </div>
   );
 }
 
+const CHIP_CLASS =
+  "inline-flex h-5 max-w-40 shrink-0 items-center gap-1 rounded-full border px-2 text-muted-foreground text-xs";
+
+/** "NN-2327: Update PR" reads "Update PR" when the ticket column already shows NN-2327. */
+const withoutTicket = (title: string, ticket: string | undefined) => {
+  if (ticket === undefined || !title.toUpperCase().startsWith(ticket.toUpperCase())) return title;
+  const rest = title.slice(ticket.length).replace(/^\s*[:\-–—]\s*/, "");
+  return rest === "" ? title : rest.charAt(0).toUpperCase() + rest.slice(1);
+};
+
 function ThreadRow(props: {
   readonly thread: EnvironmentThreadShell;
-  readonly project: string | null;
+  readonly project: EnvironmentProject | null;
   readonly ticket: ThreadTicket | null;
   /** Set while the thread's latest turn is the one Helios resumed after a restart. */
   readonly resumedAt: string | null;
-  /** Set in Tree: the row's place in the graph, drawn in place of its status dot. */
-  readonly graph?:
-    | { readonly row: GraphRow<EnvironmentThreadShell>; readonly deepest: number }
-    | undefined;
+  /** Set in Tree: the row's place under the thread that started it. */
+  readonly graph?: GraphRow<EnvironmentThreadShell> | undefined;
   readonly onOpen: (beside: boolean) => void;
   readonly onRename: ((title: string) => void) | undefined;
   readonly onAnswer: (answer: ThreadAnswer) => Promise<boolean>;
@@ -555,109 +595,97 @@ function ThreadRow(props: {
   readonly onArchive: () => void;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const [replying, setReplying] = useState(false);
   const [draftTitle, setDraftTitle] = useState<string | null>(null);
   const { thread, onRename } = props;
-  const risk = needsUser(thread) ? threadRisk(thread) : null;
-  const pill = resolveThreadStatusPill({ thread });
+  const waiting = needsUser(thread);
+  const settled = isSettled(thread);
   const starred = thread.pinnedAt !== null;
   const pr = thread.linkedPullRequest ?? thread.branchPullRequest ?? null;
   const latest = thread.source.latestVisibleMessage;
+  const ask = waiting && latest !== null ? latest.text.trim().split("\n")[0] : "";
+  const indent = (props.graph?.depth ?? 0) * LANE_STEP;
   return (
-    <div
-      {...(draftTitle === null
-        ? rowLinkProps(
-            thread.title,
-            props.onOpen,
-            onRename === undefined ? undefined : () => setDraftTitle(thread.title),
-          )
-        : {})}
-      className={cn(
-        "group/row relative flex items-start gap-3 rounded-lg py-2 pr-2 pl-3",
-        ROW_LINK_CLASS,
-        "bg-transparent",
-      )}
-      style={
-        props.graph === undefined ? undefined : { paddingLeft: laneX(props.graph.deepest) + 16 }
-      }
-    >
-      {props.graph === undefined ? (
-        <span
-          className={cn(
-            "mt-1.5 size-2 shrink-0 rounded-full",
-            pill?.dotClass ?? "bg-muted-foreground/30",
-          )}
-        />
-      ) : (
-        <GraphLane graph={props.graph.row} dotClass={pill?.dotClass ?? "bg-muted-foreground/40"} />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2">
-          {onRename === undefined || draftTitle === null ? (
-            <span className="min-w-0 truncate text-sm">{thread.title}</span>
-          ) : (
-            // The field hugs the title rather than filling the row.
-            <span className="flex min-w-0 max-w-full [&>input]:field-sizing-content [&>input]:min-w-16 [&>input]:flex-none [&>input]:max-w-full">
-              <ThreadRenameInput
-                title={draftTitle}
-                onTitleChange={setDraftTitle}
-                onCommit={() => {
-                  setDraftTitle(null);
-                  onRename(draftTitle);
-                }}
-                onCancel={() => setDraftTitle(null)}
-              />
-            </span>
-          )}
-          {risk === null ? null : <RiskBadge risk={risk} />}
-        </div>
-        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-muted-foreground text-xs">
-          {pill === null ? null : <span className={pill.colorClass}>{m(pill.label)}</span>}
-          {props.resumedAt === null ? null : (
-            <SharedTooltipTrigger
-              label={gt`Helios resumed this thread after a restart, ${{ time: timeAgo(props.resumedAt) }}`}
-              render={<span className="shrink-0 cursor-default rounded bg-muted px-1" />}
-            >
-              {gt`Resumed`}
-            </SharedTooltipTrigger>
-          )}
-          <span className="truncate">
-            {[props.project, timeAgo(thread.updatedAt)].filter(Boolean).join(" · ")}
-          </span>
-          {pr === null ? null : (
-            <PullRequestBadge environmentId={thread.environmentId} pullRequest={pr} />
-          )}
-          {props.ticket === null ? null : <TicketLink ticket={props.ticket} />}
-        </div>
-        {latest === null || latest.text.trim() === "" ? null : (
-          <p className="mt-1 line-clamp-2 text-muted-foreground text-xs">{latest.text}</p>
+    <div className="flex flex-col">
+      <div
+        {...(draftTitle === null
+          ? rowLinkProps(
+              thread.title,
+              props.onOpen,
+              onRename === undefined ? undefined : () => setDraftTitle(thread.title),
+            )
+          : {})}
+        className={cn(
+          "group/row relative flex h-9 shrink-0 items-center gap-2.5 pr-2 pl-3 text-sm",
+          ROW_LINK_CLASS,
         )}
-        {replying ? (
-          <div data-row-control className="cursor-auto">
-            <ReplyBox
-              onSend={(text) => props.onAnswer({ text })}
-              onClose={() => setReplying(false)}
+      >
+        {props.graph === undefined ? null : <TreeLines graph={props.graph} />}
+        <span className="flex w-4 shrink-0 justify-center" style={{ marginInlineStart: indent }}>
+          {waiting ? <RiskIcon risk={threadRisk(thread)} /> : null}
+        </span>
+        <span className="w-18 shrink-0 truncate text-muted-foreground text-xs">
+          {props.ticket === null ? null : <TicketLink ticket={props.ticket} />}
+        </span>
+        <ThreadStatusIcon thread={thread} />
+        {onRename === undefined || draftTitle === null ? (
+          <span className={cn("min-w-0 truncate", settled && "text-muted-foreground")}>
+            {withoutTicket(thread.title, props.ticket?.id)}
+          </span>
+        ) : (
+          // The field hugs the title rather than filling the row.
+          <span className="flex min-w-0 max-w-full [&>input]:field-sizing-content [&>input]:min-w-16 [&>input]:flex-none [&>input]:max-w-full">
+            <ThreadRenameInput
+              title={draftTitle}
+              onTitleChange={setDraftTitle}
+              onCommit={() => {
+                setDraftTitle(null);
+                onRename(draftTitle);
+              }}
+              onCancel={() => setDraftTitle(null)}
             />
-          </div>
-        ) : null}
-      </div>
-      <div className="flex shrink-0 items-center gap-0.5">
-        <IconAction
-          label={gt`Reply`}
-          tooltip={gt`Reply: send this thread a message`}
-          onClick={() => setReplying((value) => !value)}
-        >
-          <MessageSquareReplyIcon />
-        </IconAction>
-        <IconAction
-          label={starred ? gt`Unstar` : gt`Star`}
-          tooltip={starred ? gt`Unstar` : gt`Star: keep it under Starred`}
-          onClick={props.onStar}
-        >
-          <StarIcon className={cn(starred && "fill-warning text-warning-foreground")} />
-        </IconAction>
-        <div className="flex gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+          </span>
+        )}
+        {props.resumedAt === null ? null : (
+          <SharedTooltipTrigger
+            label={gt`Helios resumed this thread after a restart, ${{ time: timeAgo(props.resumedAt) }}`}
+            render={
+              <span className="shrink-0 cursor-default rounded bg-muted px-1 text-muted-foreground text-xs" />
+            }
+          >
+            {gt`Resumed`}
+          </SharedTooltipTrigger>
+        )}
+        <span className="min-w-0 flex-1 basis-0 truncate text-muted-foreground">{ask}</span>
+        {pr === null ? null : (
+          <span className={CHIP_CLASS}>
+            <PullRequestBadge environmentId={thread.environmentId} pullRequest={pr} />
+          </span>
+        )}
+        {props.project === null ? null : (
+          <span className={CHIP_CLASS}>
+            <ProjectFavicon project={props.project} className="size-3" />
+            <span className="truncate">{props.project.title}</span>
+          </span>
+        )}
+        <span className="w-9 shrink-0 text-end text-muted-foreground text-xs tabular-nums group-focus-within/row:hidden group-hover/row:hidden pointer-coarse:hidden">
+          {shortAge(thread.updatedAt)}
+        </span>
+        <div className="hidden shrink-0 items-center group-focus-within/row:flex group-hover/row:flex pointer-coarse:flex">
+          <IconAction
+            label={gt`Reply`}
+            tooltip={gt`Reply: send this thread a message`}
+            onClick={() => setReplying((value) => !value)}
+          >
+            <MessageSquareReplyIcon />
+          </IconAction>
+          <IconAction
+            label={starred ? gt`Unstar` : gt`Star`}
+            tooltip={starred ? gt`Unstar` : gt`Star: keep it under Starred`}
+            onClick={props.onStar}
+          >
+            <StarIcon className={cn(starred && "fill-helios-needs text-helios-needs")} />
+          </IconAction>
           <IconAction
             label={gt`Split`}
             tooltip={gt`Split: open in a pane next to the current view (Cmd-click a row)`}
@@ -665,7 +693,7 @@ function ThreadRow(props: {
           >
             <Columns2Icon />
           </IconAction>
-          {isSettled(thread) ? (
+          {settled ? (
             <IconAction
               label={gt`Unsettle`}
               tooltip={gt`Unsettle: back with the active threads`}
@@ -692,94 +720,53 @@ function ThreadRow(props: {
           </IconAction>
         </div>
       </div>
+      {replying ? (
+        <div className="pr-3 pb-2" style={{ paddingInlineStart: indent + 120 }}>
+          <ReplyBox
+            onSend={(text) => props.onAnswer({ text })}
+            onClose={() => setReplying(false)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
 
-// Each family's line colour; a lone thread draws only its node.
-const LANE_COLORS = [
-  { line: "bg-sky-500/55", stroke: "stroke-sky-500/55" },
-  { line: "bg-violet-500/55", stroke: "stroke-violet-500/55" },
-  { line: "bg-amber-500/55", stroke: "stroke-amber-500/55" },
-  { line: "bg-emerald-500/55", stroke: "stroke-emerald-500/55" },
-  { line: "bg-pink-500/55", stroke: "stroke-pink-500/55" },
-] as const;
-const LANE_STEP = 16;
-// The title line's middle: the row's 8px padding plus half its 20px line.
-const NODE_Y = 18;
-const laneX = (depth: number) => 16 + depth * LANE_STEP;
+const LANE_STEP = 24;
+// The middle of a lane's 16px risk column, after the row's 12px padding.
+const laneX = (depth: number) => 20 + depth * LANE_STEP;
 
-/** A row's slice of the Tree graph, like a git history: the node, its curve in and lines through. */
-function GraphLane(props: {
-  readonly graph: GraphRow<EnvironmentThreadShell>;
-  readonly dotClass: string;
-}) {
-  const { depth, from, through, down, family } = props.graph;
-  const color = LANE_COLORS[Math.max(family, 0) % LANE_COLORS.length]!;
-  const x = laneX(depth);
-  // Rows sit 1px apart; the lines reach across the gap so they read as one.
-  const line = "absolute -bottom-px w-0.5 -translate-x-1/2 rounded-full";
+/**
+ * A row's part of the tree, as Linear draws sub-issues: thin neutral lines that leave the parent
+ * below its first icon and turn into the child with a small rounded corner, short of every icon.
+ */
+function TreeLines(props: { readonly graph: GraphRow<EnvironmentThreadShell> }) {
+  const { depth, from, through, down } = props.graph;
+  const line = "pointer-events-none absolute border-helios-quiet/35";
   return (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute inset-y-0 left-0"
-      style={{ width: x + 8 }}
-    >
+    <>
       {through.map((level) => (
         <span
           key={level}
-          className={cn(line, "top-0", color.line)}
+          aria-hidden
+          className={cn(line, "inset-y-0 border-l")}
           style={{ left: laneX(level) }}
         />
       ))}
-      {down ? <span className={cn(line, color.line)} style={{ left: x, top: NODE_Y }} /> : null}
       {from === null ? null : (
-        <svg className="absolute top-0 left-0 overflow-visible" width={x + 8} height={NODE_Y}>
-          <path
-            d={`M${laneX(from)} 0 C${laneX(from)} ${NODE_Y * 0.7}, ${x} ${NODE_Y * 0.35}, ${x} ${NODE_Y}`}
-            className={color.stroke}
-            strokeWidth={2}
-            fill="none"
-            strokeLinecap="round"
-          />
-        </svg>
+        <span
+          aria-hidden
+          className={cn(line, "top-0 h-[18px] rounded-bl-md border-b border-l")}
+          style={{ left: laneX(from), width: laneX(depth) - 12 - laneX(from) }}
+        />
       )}
-      <span
-        className={cn(
-          "absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
-          props.dotClass,
-        )}
-        style={{ left: x, top: NODE_Y }}
-      />
-    </span>
-  );
-}
-
-/** Settled threads under the rest, folded behind a chevron; their rows stay dimmed when open. */
-function SettledSection(props: {
-  readonly count: number;
-  readonly open: boolean;
-  readonly onToggle: () => void;
-  readonly children: ReactNode;
-}) {
-  const gt = useGT();
-  if (props.count === 0) return null;
-  const Chevron = props.open ? ChevronDownIcon : ChevronRightIcon;
-  return (
-    <section className="flex flex-col gap-1">
-      <h2 className="flex items-center px-1 font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        <button
-          type="button"
-          aria-expanded={props.open}
-          onClick={props.onToggle}
-          className="flex cursor-pointer items-center gap-2 rounded uppercase tracking-wide outline-none hover:text-foreground focus-visible:text-foreground"
-        >
-          {gt`Settled`}
-          <span className="tabular-nums">{props.count}</span>
-          <Chevron className="-ms-1 size-3.5" />
-        </button>
-      </h2>
-      {props.open ? <div className="flex flex-col gap-px opacity-60">{props.children}</div> : null}
-    </section>
+      {down ? (
+        <span
+          aria-hidden
+          className={cn(line, "top-[27px] bottom-0 border-l")}
+          style={{ left: laneX(depth) }}
+        />
+      ) : null}
+    </>
   );
 }

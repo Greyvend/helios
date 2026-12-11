@@ -19,6 +19,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { IconAction } from "./ListParts";
 import { heliosInboxLive, timeAgo } from "./state";
+import { StatusGlyph } from "./StatusIcon";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -107,7 +108,7 @@ export function SchedulesPage() {
         </div>
       </WorkspacePageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
-        <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 py-5">
+        <div className="flex w-full flex-col py-1">
           {list.length === 0 ? (
             <p className="py-16 text-center text-muted-foreground text-sm">
               {gt`No scheduled tasks`}
@@ -162,73 +163,87 @@ function TaskRow(props: {
       : { environmentId: props.environmentId, threadId: task.threadId },
   );
   const failed = task.lastRunStatus === "failed";
+  const status =
+    thread?.runtime?.status === "running"
+      ? "working"
+      : failed
+        ? "failed"
+        : task.lastRunStatus === "succeeded"
+          ? "done"
+          : "idle";
+  const note = failed ? task.lastRunError : (props.report?.summary ?? null);
+  const runs = [
+    task.lastRunAt === null ? null : gt`last ${{ when: timeAgo(task.lastRunAt) }}`,
+    task.enabled && task.nextRunAt !== null ? gt`next ${{ when: timeAgo(task.nextRunAt) }}` : null,
+    gt`${plural(
+      { count: task.runCount },
+      { "=1": "1 run", other: part`${{ count: task.runCount }} runs` },
+    )}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <div className={cn("flex flex-col gap-2 rounded-lg border p-3", !task.enabled && "opacity-60")}>
-      <div className="flex items-center gap-3">
-        <span
-          className={cn(
-            "size-2 shrink-0 rounded-full",
-            thread?.runtime?.status === "running"
-              ? "animate-pulse bg-info"
-              : failed
-                ? "bg-destructive"
-                : task.lastRunStatus === "succeeded"
-                  ? "bg-success"
-                  : "bg-muted-foreground/40",
-          )}
-        />
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-medium text-sm">{task.title}</div>
-          <div className="text-muted-foreground text-xs">
-            {props.schedule}
-            {task.lastRunAt === null ? null : (
-              <> · {gt`last ${{ when: timeAgo(task.lastRunAt) }}`}</>
-            )}
-            {task.enabled && task.nextRunAt !== null ? (
-              <> · {gt`next ${{ when: timeAgo(task.nextRunAt) }}`}</>
-            ) : null}
-            {" · "}
-            {gt`${plural(
-              { count: task.runCount },
-              { "=1": "1 run", other: part`${{ count: task.runCount }} runs` },
-            )}`}
-          </div>
-        </div>
-        {thread === null || task.threadId === null ? null : (
-          <IconAction
-            label={gt`Open its thread`}
-            tooltip={gt`Open the thread this job runs in`}
-            onClick={() => task.threadId !== null && props.onOpenThread(task.threadId)}
-          >
-            <MessageSquareIcon />
-          </IconAction>
-        )}
-        <IconAction
-          label={gt`Run now`}
-          tooltip={gt`Run now, outside its schedule`}
-          disabled={props.running || thread?.runtime?.status === "running"}
-          onClick={props.onRun}
-        >
-          <PlayIcon />
-        </IconAction>
+    <div
+      className={cn(
+        "group/row flex h-9 items-center gap-2.5 pr-2 pl-3 text-sm hover:bg-accent/50",
+        !task.enabled && "opacity-60",
+      )}
+    >
+      <StatusGlyph status={status} />
+      <span className="min-w-0 shrink truncate">{task.title}</span>
+      {note === null ? (
+        <span className="flex-1" />
+      ) : (
         <SharedTooltipTrigger
-          label={task.enabled ? gt`On: runs on its schedule` : gt`Off: does not run`}
+          label={props.report === null || failed ? note : `${note} · ${timeAgo(props.report.at)}`}
           render={
-            <Switch
-              aria-label={gt`Enabled`}
-              checked={task.enabled}
-              onCheckedChange={props.onToggle}
+            <span
+              className={cn(
+                "min-w-0 flex-1 basis-0 truncate",
+                failed ? "text-helios-failed" : "text-muted-foreground",
+              )}
             />
           }
-        />
-      </div>
-      {failed && task.lastRunError !== null ? (
-        <p className="text-destructive-foreground text-xs">{task.lastRunError}</p>
-      ) : props.report !== null ? (
-        <p className="line-clamp-2 text-muted-foreground text-xs">
-          {props.report.summary} <span className="opacity-60">· {timeAgo(props.report.at)}</span>
-        </p>
-      ) : null}
+        >
+          {note}
+        </SharedTooltipTrigger>
+      )}
+      <SharedTooltipTrigger
+        label={runs}
+        render={<span className="shrink-0 cursor-default text-muted-foreground text-xs" />}
+      >
+        {props.schedule}
+      </SharedTooltipTrigger>
+      <span className="w-24 shrink-0 truncate text-end text-muted-foreground text-xs">
+        {task.enabled && task.nextRunAt !== null ? timeAgo(task.nextRunAt) : ""}
+      </span>
+      {thread === null || task.threadId === null ? null : (
+        <IconAction
+          label={gt`Open its thread`}
+          tooltip={gt`Open the thread this job runs in`}
+          onClick={() => task.threadId !== null && props.onOpenThread(task.threadId)}
+        >
+          <MessageSquareIcon />
+        </IconAction>
+      )}
+      <IconAction
+        label={gt`Run now`}
+        tooltip={gt`Run now, outside its schedule`}
+        disabled={props.running || thread?.runtime?.status === "running"}
+        onClick={props.onRun}
+      >
+        <PlayIcon />
+      </IconAction>
+      <SharedTooltipTrigger
+        label={task.enabled ? gt`On: runs on its schedule` : gt`Off: does not run`}
+        render={
+          <Switch
+            aria-label={gt`Enabled`}
+            checked={task.enabled}
+            onCheckedChange={props.onToggle}
+          />
+        }
+      />
     </div>
   );
 }

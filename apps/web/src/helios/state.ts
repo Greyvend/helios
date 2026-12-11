@@ -223,6 +223,21 @@ export function timeAgo(iso: string | null | undefined, now = Date.now()): strin
   return relative.format(Math.round(value), "year");
 }
 
+/** A row's age as Linear writes it: now, 5m, 2h, 3d, 4w, 2mo, 1y. */
+export function shortAge(iso: string | null | undefined, now = Date.now()): string {
+  if (!iso) return "";
+  const minutes = Math.max(0, (now - Date.parse(iso)) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${Math.floor(minutes)}m`;
+  const hours = minutes / 60;
+  if (hours < 24) return `${Math.floor(hours)}h`;
+  const days = hours / 24;
+  if (days < 7) return `${Math.floor(days)}d`;
+  if (days < 30) return `${Math.floor(days / 7)}w`;
+  if (days < 365) return `${Math.floor(days / 30)}mo`;
+  return `${Math.floor(days / 365)}y`;
+}
+
 export const clockTime = (iso: string) =>
   new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 

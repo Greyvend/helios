@@ -107,7 +107,7 @@ export function ProjectHeading(props: {
       {draft === null ? (
         <button
           type="button"
-          className="flex min-w-0 items-center gap-1.5 rounded-sm uppercase tracking-wide outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="flex min-w-0 items-center gap-1.5 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           aria-label={gt`Open the main chat of ${{ project: project.title }}`}
           onClick={() => void openHome(project, home)}
         >
