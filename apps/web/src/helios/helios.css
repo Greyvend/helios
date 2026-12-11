@@ -130,6 +130,14 @@
   }
 }
 
+/* Menus and popovers that open over the top bar or the tab row, both Electron drag regions,
+   would lose their clicks and hover there. */
+[data-context-menu],
+[data-slot$="-positioner"],
+[data-slot$="-popup"] {
+  -webkit-app-region: no-drag;
+}
+
 /* Toasts: small cards just under the top bar, close to the window's right edge. */
 @media (min-width: 640px) {
   [data-slot="toast-viewport"] {

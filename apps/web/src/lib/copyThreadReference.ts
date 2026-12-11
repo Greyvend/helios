@@ -30,6 +30,7 @@ export async function copyThreadReference(target: ThreadReferenceCopyTarget): Pr
           },
       fragment ? { [COMPOSER_CONTEXT_CLIPBOARD_MIME]: fragment } : undefined,
     );
+    toastManager.add(stackedThreadToast({ type: "success", title: target.successTitle }));
   } catch (error) {
     console.error(error);
     toastManager.add(
