@@ -496,8 +496,8 @@ import {
   HeliosThreadMoveResult,
   HeliosTicketResult,
   HeliosInboxError,
-  HeliosInboxListInput,
-  HeliosInboxSnapshot,
+  HeliosInboxLiveInput,
+  HeliosInboxLiveSnapshot,
   HeliosInboxCreateInput,
   HeliosInboxItem,
   HeliosInboxUpdateInput,
@@ -2620,8 +2620,8 @@ const WsWorkflowsDeleteDefinitionRpc = Rpc.make(WS_METHODS.workflowsDeleteDefini
 });
 
 const WsHeliosInboxSubscribeRpc = Rpc.make(WS_METHODS.heliosInboxSubscribe, {
-  payload: HeliosInboxListInput,
-  success: HeliosInboxSnapshot,
+  payload: HeliosInboxLiveInput,
+  success: HeliosInboxLiveSnapshot,
   error: Schema.Union([HeliosInboxError, EnvironmentAuthorizationError]),
   stream: true,
 });

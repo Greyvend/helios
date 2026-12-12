@@ -116,7 +116,9 @@ export function ThreadsPage() {
   const navigate = useNavigate();
   const environmentId = usePrimaryEnvironmentId();
   const inbox = useEnvironmentQuery(
-    environmentId === null ? null : heliosInboxLive({ environmentId, input: {} }),
+    environmentId === null
+      ? null
+      : heliosInboxLive({ environmentId, input: { includeThreadPreviews: true } }),
   );
   const threads = useQuietThreadShells();
   const projects = useProjects();
@@ -307,6 +309,11 @@ export function ThreadsPage() {
       key={`${thread.environmentId}:${thread.id}`}
       thread={thread}
       graph={options.graph}
+      preview={
+        thread.environmentId === environmentId
+          ? (inbox.data?.threadPreviews?.[thread.id] ?? "")
+          : ""
+      }
       project={options.showProject === false ? null : (projectsById.get(thread.projectId) ?? null)}
       ticket={topicTicket(thread, firstMessageTickets[thread.id])}
       resumedAt={resumedAt[thread.id] ?? null}
@@ -581,6 +588,7 @@ const withoutTicket = (title: string, ticket: string | undefined) => {
 
 function ThreadRow(props: {
   readonly thread: EnvironmentThreadShell;
+  readonly preview: string;
   readonly project: EnvironmentProject | null;
   readonly ticket: ThreadTicket | null;
   /** Set while the thread's latest turn is the one Helios resumed after a restart. */
@@ -603,11 +611,11 @@ function ThreadRow(props: {
   const settled = isSettled(thread);
   const starred = thread.pinnedAt !== null;
   const pr = thread.linkedPullRequest ?? thread.branchPullRequest ?? null;
-  const latest = thread.source.latestVisibleMessage;
-  const ask = waiting && latest !== null ? latest.text.trim().split("\n")[0] : "";
+  const title = withoutTicket(thread.title, props.ticket?.id);
+  const preview = props.preview === title || props.preview === thread.title ? "" : props.preview;
   const indent = (props.graph?.depth ?? 0) * LANE_STEP;
   return (
-    <div className="flex flex-col">
+    <div className="@container/thread-row flex flex-col">
       <div
         {...(draftTitle === null
           ? rowLinkProps(
@@ -617,37 +625,46 @@ function ThreadRow(props: {
             )
           : {})}
         className={cn(
-          "group/row relative flex h-9 shrink-0 items-center gap-2.5 pr-2 pl-3 text-sm",
+          "group/row relative flex h-9 shrink-0 items-center gap-2 ps-3 pe-2 text-sm",
           ROW_LINK_CLASS,
         )}
       >
         {props.graph === undefined ? null : <TreeLines graph={props.graph} />}
         <span className="flex w-4 shrink-0 justify-center" style={{ marginInlineStart: indent }}>
+          <ThreadStatusIcon thread={thread} />
+        </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {onRename === undefined || draftTitle === null ? (
+            <span
+              className={cn(
+                "min-w-0 truncate",
+                preview !== "" && "@min-[32rem]/thread-row:max-w-[62%]",
+                settled && "text-muted-foreground",
+              )}
+            >
+              {title}
+            </span>
+          ) : (
+            <span className="flex min-w-0 max-w-full [&>input]:field-sizing-content [&>input]:min-w-16 [&>input]:flex-none [&>input]:max-w-full">
+              <ThreadRenameInput
+                title={draftTitle}
+                onTitleChange={setDraftTitle}
+                onCommit={() => {
+                  setDraftTitle(null);
+                  onRename(draftTitle);
+                }}
+                onCancel={() => setDraftTitle(null)}
+                className={RENAME_FIELD_CLASS}
+              />
+            </span>
+          )}
           {waiting ? <RiskIcon risk={threadRisk(thread)} /> : null}
-        </span>
-        <span className="w-18 shrink-0 truncate text-muted-foreground text-xs">
-          {props.ticket === null ? null : <TicketLink ticket={props.ticket} />}
-        </span>
-        <ThreadStatusIcon thread={thread} />
-        {onRename === undefined || draftTitle === null ? (
-          <span className={cn("min-w-0 truncate", settled && "text-muted-foreground")}>
-            {withoutTicket(thread.title, props.ticket?.id)}
-          </span>
-        ) : (
-          // The field hugs the title rather than filling the row.
-          <span className="flex min-w-0 max-w-full [&>input]:field-sizing-content [&>input]:min-w-16 [&>input]:flex-none [&>input]:max-w-full">
-            <ThreadRenameInput
-              title={draftTitle}
-              onTitleChange={setDraftTitle}
-              onCommit={() => {
-                setDraftTitle(null);
-                onRename(draftTitle);
-              }}
-              onCancel={() => setDraftTitle(null)}
-              className={RENAME_FIELD_CLASS}
-            />
-          </span>
-        )}
+          {preview === "" || draftTitle !== null ? null : (
+            <span className="hidden min-w-0 flex-1 truncate text-muted-foreground text-xs @min-[32rem]/thread-row:block">
+              {preview}
+            </span>
+          )}
+        </div>
         {props.resumedAt === null ? null : (
           <SharedTooltipTrigger
             label={gt`Helios resumed this thread after a restart, ${{ time: timeAgo(props.resumedAt) }}`}
@@ -658,14 +675,18 @@ function ThreadRow(props: {
             {gt`Resumed`}
           </SharedTooltipTrigger>
         )}
-        <span className="min-w-0 flex-1 basis-0 truncate text-muted-foreground">{ask}</span>
+        {props.ticket === null ? null : (
+          <span className="shrink-0 text-muted-foreground text-xs">
+            <TicketLink ticket={props.ticket} />
+          </span>
+        )}
         {pr === null ? null : (
           <span className={CHIP_CLASS}>
             <PullRequestBadge environmentId={thread.environmentId} pullRequest={pr} />
           </span>
         )}
         {props.project === null ? null : (
-          <span className={CHIP_CLASS}>
+          <span className={cn(CHIP_CLASS, "hidden @min-[37rem]/thread-row:inline-flex")}>
             <ProjectFavicon project={props.project} className="size-3" />
             <span className="truncate">{props.project.title}</span>
           </span>
@@ -723,7 +744,7 @@ function ThreadRow(props: {
         </div>
       </div>
       {replying ? (
-        <div className="pr-3 pb-2" style={{ paddingInlineStart: indent + 120 }}>
+        <div className="pe-3 pb-2" style={{ paddingInlineStart: indent + TITLE_START }}>
           <ReplyBox
             onSend={(text) => props.onAnswer({ text })}
             onClose={() => setReplying(false)}
@@ -734,14 +755,11 @@ function ThreadRow(props: {
   );
 }
 
-const LANE_STEP = 24;
-// The middle of a lane's 16px risk column, after the row's 12px padding.
-const laneX = (depth: number) => 20 + depth * LANE_STEP;
+const LANE_STEP = 18;
+const STATUS_CENTER = 20;
+const TITLE_START = 36;
+const laneX = (depth: number) => STATUS_CENTER + depth * LANE_STEP;
 
-/**
- * A row's part of the tree, as Linear draws sub-issues: thin neutral lines that leave the parent
- * below its first icon and turn into the child with a small rounded corner, short of every icon.
- */
 function TreeLines(props: { readonly graph: GraphRow<EnvironmentThreadShell> }) {
   const { depth, from, through, down } = props.graph;
   const line = "pointer-events-none absolute border-helios-quiet/35";
@@ -751,22 +769,22 @@ function TreeLines(props: { readonly graph: GraphRow<EnvironmentThreadShell> }) 
         <span
           key={level}
           aria-hidden
-          className={cn(line, "inset-y-0 border-l")}
-          style={{ left: laneX(level) }}
+          className={cn(line, "inset-y-0 border-s")}
+          style={{ insetInlineStart: laneX(level) }}
         />
       ))}
       {from === null ? null : (
         <span
           aria-hidden
-          className={cn(line, "top-0 h-[18px] rounded-bl-md border-b border-l")}
-          style={{ left: laneX(from), width: laneX(depth) - 12 - laneX(from) }}
+          className={cn(line, "top-0 h-[18px] rounded-es border-b border-s")}
+          style={{ insetInlineStart: laneX(from), width: laneX(depth) - 11 - laneX(from) }}
         />
       )}
       {down ? (
         <span
           aria-hidden
-          className={cn(line, "top-[27px] bottom-0 border-l")}
-          style={{ left: laneX(depth) }}
+          className={cn(line, "top-[27px] bottom-0 border-s")}
+          style={{ insetInlineStart: laneX(depth) }}
         />
       ) : null}
     </>

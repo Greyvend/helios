@@ -9,6 +9,8 @@ import {
   HeliosInboxItem,
   HeliosInboxScan,
   type HeliosInboxListInput,
+  type HeliosInboxLiveInput,
+  type HeliosInboxLiveSnapshot,
   type HeliosInboxSnapshot,
   type HeliosInboxState,
   type HeliosInboxSyncInput,
@@ -47,8 +49,8 @@ export class HeliosInbox extends Context.Service<
       input: HeliosInboxListInput,
     ) => Effect.Effect<HeliosInboxSnapshot, HeliosInboxError>;
     readonly subscribe: (
-      input: HeliosInboxListInput,
-    ) => Stream.Stream<HeliosInboxSnapshot, HeliosInboxError>;
+      input: HeliosInboxLiveInput,
+    ) => Stream.Stream<HeliosInboxLiveSnapshot, HeliosInboxError>;
     readonly create: (
       input: HeliosInboxCreateInput,
     ) => Effect.Effect<HeliosInboxItem, HeliosInboxError>;
@@ -430,18 +432,72 @@ const make = Effect.gen(function* () {
     Stream.as(undefined),
   );
 
-  const liveSnapshot = (input: HeliosInboxListInput) =>
-    Effect.all([snapshot(input), threadFirstMessages, resumedThreads, backgroundThreads]).pipe(
-      Effect.map(([inbox, first, resumed, background]) => ({
+  const threadPreviews = Effect.gen(function* () {
+    const rows = yield* sql<{ readonly threadId: string; readonly text: string | null }>`
+      SELECT thread.thread_id AS "threadId", (
+        SELECT substr(json_extract(message.payload_json, '$.text'), 1, 512)
+        FROM orchestration_v2_projection_messages AS message
+        WHERE message.thread_id = thread.thread_id
+          AND message.role IN ('user', 'assistant') AND message.streaming = 0
+          AND trim(json_extract(message.payload_json, '$.text'), char(9, 10, 13, 32)) <> ''
+        ORDER BY message.created_at DESC, message.message_id DESC
+        LIMIT 1
+      ) AS text
+      FROM orchestration_v2_projection_threads AS thread
+      WHERE thread.deleted_at IS NULL AND thread.archived_at IS NULL
+      ORDER BY thread.thread_id`;
+    const previews: Record<string, string> = Object.create(null);
+    for (const { threadId, text } of rows) {
+      if (text === null) continue;
+      const line = text
+        .split("\n")
+        .map((part) => part.trim())
+        .find((part) => part.length > 0 && !/^(?:```|~~~|<)/.test(part));
+      if (line === undefined) continue;
+      const plain = line
+        .replace(/^(?:#{1,6}|>|[-*+]|\d+\.)\s+/, "")
+        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+        .replace(/(`|\*\*|__)(.+?)\1/g, "$2")
+        .replace(/\s+/g, " ")
+        .trim();
+      const characters = Array.from(plain);
+      if (plain.length > 0) {
+        previews[threadId] =
+          characters.length <= 150 ? plain : `${characters.slice(0, 149).join("").trimEnd()}…`;
+      }
+    }
+    return previews;
+  }).pipe(Effect.orElseSucceed((): Record<string, string> => ({})));
+
+  const previewChanges = Stream.fromEffectSchedule(
+    threadPreviews,
+    Schedule.spaced("15 seconds"),
+  ).pipe(
+    Stream.map((previews) => JSON.stringify(previews)),
+    Stream.changes,
+    Stream.drop(1),
+    Stream.as(undefined),
+  );
+
+  const liveSnapshot = (input: HeliosInboxLiveInput) =>
+    Effect.all([
+      snapshot(input),
+      threadFirstMessages,
+      resumedThreads,
+      backgroundThreads,
+      input.includeThreadPreviews ? threadPreviews : Effect.undefined,
+    ]).pipe(
+      Effect.map(([inbox, first, resumed, background, previews]) => ({
         ...inbox,
         threadTickets: first.tickets,
         threadParents: first.parents,
         resumedThreads: resumed,
+        ...(previews === undefined ? {} : { threadPreviews: previews }),
         ...background,
       })),
     );
 
-  const subscribe = (input: HeliosInboxListInput) =>
+  const subscribe = (input: HeliosInboxLiveInput) =>
     Stream.unwrap(
       Effect.gen(function* () {
         // Subscribe before reading so a change between the two is not lost.
@@ -455,6 +511,7 @@ const make = Effect.gen(function* () {
               resumedChanges,
               backgroundThreadChanges,
               pendingChanges,
+              ...(input.includeThreadPreviews ? [previewChanges] : []),
             ],
             {
               concurrency: "unbounded",

@@ -264,55 +264,73 @@ it.layer(layer)("HeliosInbox", (it) => {
       }),
   );
 
-  it.effect(
-    "identifies first-message tickets and senders, and threads created by a scheduled job",
-    () =>
-      Effect.gen(function* () {
-        const sql = yield* SqlClient.SqlClient;
-        const message = (
-          id: string,
-          threadId: string,
-          role: string,
-          at: string,
-          text: string,
-          senderThreadId?: string,
-        ) =>
-          sql`INSERT INTO orchestration_v2_projection_messages
+  it.effect("projects thread metadata and includes a short chat preview only when requested", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      const message = (
+        id: string,
+        threadId: string,
+        role: string,
+        at: string,
+        text: string,
+        senderThreadId?: string,
+        streaming = false,
+      ) =>
+        sql`INSERT INTO orchestration_v2_projection_messages
               (message_id, thread_id, role, streaming, created_at, updated_at, payload_json)
-            VALUES (${id}, ${threadId}, ${role}, 0, ${at}, ${at}, ${JSON.stringify({ text, senderThreadId })})`;
-        yield* message("m1", "t1", "user", "2026-12-01T10:00:00Z", "Implement NN-2704 please");
-        yield* message("m2", "t1", "user", "2026-12-01T11:00:00Z", "Also AI-1");
-        yield* message("m3", "t2", "user", "2026-12-01T10:00:00Z", "No ticket here", "t1");
-        yield* message("m4", "t1", "user", "2026-12-01T12:00:00Z", "Later word", "t2");
-        const brief = "Own the migration. ".repeat(12);
-        yield* message("m5", "t4", "user", "2026-12-01T13:00:00Z", brief, "lead");
-        yield* message("m6", "t5", "user", "2026-12-01T14:00:00Z", brief, "t1");
-        yield* message(
-          "m7",
-          "t6",
-          "user",
-          "2026-12-01T15:00:00Z",
-          "From [CJIS lead](t3-thread://v2/env-1/mcp:lead-2):\n\nWhat does this mean?",
-        );
-        yield* sql`INSERT INTO orchestration_v2_command_receipts
+            VALUES (${id}, ${threadId}, ${role}, ${Number(streaming)}, ${at}, ${at}, ${JSON.stringify({ text, senderThreadId })})`;
+      yield* message("m1", "t1", "user", "2026-12-01T10:00:00Z", "Implement NN-2704 please");
+      yield* message("m2", "t1", "user", "2026-12-01T11:00:00Z", "Also AI-1");
+      yield* message("m3", "t2", "user", "2026-12-01T10:00:00Z", "No ticket here", "t1");
+      yield* message("m4", "t1", "user", "2026-12-01T12:00:00Z", "Later word", "t2");
+      const brief = "Own the migration. ".repeat(12);
+      yield* message("m5", "t4", "user", "2026-12-01T13:00:00Z", brief, "lead");
+      yield* message("m6", "t5", "user", "2026-12-01T14:00:00Z", brief, "t1");
+      yield* message(
+        "m7",
+        "t6",
+        "user",
+        "2026-12-01T15:00:00Z",
+        "From [CJIS lead](t3-thread://v2/env-1/mcp:lead-2):\n\nWhat does this mean?",
+      );
+      const at = "2026-12-01T10:00:00Z";
+      yield* sql`INSERT INTO orchestration_v2_projection_threads
+          (thread_id, project_id, title, default_provider, runtime_mode, interaction_mode, created_at, updated_at, archived_at, payload_json)
+          VALUES ('t1', 'project', 'Build', 'codex', 'auto', 'default', ${at}, ${at}, NULL, '{}'),
+                 ('t2', 'project', 'Finished', 'codex', 'auto', 'default', ${at}, ${at}, ${at}, '{}')`;
+      yield* message(
+        "m8",
+        "t1",
+        "assistant",
+        "2026-12-01T16:00:00Z",
+        "## **Checks passed**\n\nDetails.",
+      );
+      yield* message("m9", "t1", "assistant", "2026-12-01T17:00:00Z", "Streaming", undefined, true);
+      yield* message("m10", "t1", "system", "2026-12-01T18:00:00Z", "Private system context");
+      yield* sql`INSERT INTO orchestration_v2_command_receipts
         (command_id, thread_id, command_type, accepted_at, result_sequence, status)
         VALUES ('scheduled-task:new', 't2', 'thread.create', '2026-12-01T10:00:00Z', 1, 'accepted'),
                ('scheduled-task:existing', 't1', 'turn.start', '2026-12-01T12:00:00Z', 2, 'accepted')`;
-        yield* sql`INSERT INTO helios_thread_sources (session_id, thread_id, fingerprint)
+      yield* sql`INSERT INTO helios_thread_sources (session_id, thread_id, fingerprint)
         VALUES ('session-1', 't3', 'fingerprint')`;
-        const inbox = yield* HeliosInbox.HeliosInbox;
-        const [first] = yield* inbox.subscribe({}).pipe(Stream.take(1), Stream.runCollect);
-        expect(first?.threadTickets).toEqual({ t1: ["NN-2704"] });
-        expect(first?.threadParents).toEqual({
-          t2: "t1",
-          t4: "lead",
-          t5: "lead",
-          t6: "mcp:lead-2",
-        });
-        expect(first?.scheduledThreadIds).toEqual(["t2"]);
-        expect(first?.importedThreadIds).toEqual(["t3"]);
-        expect((yield* inbox.snapshot({})).threadTickets).toBeUndefined();
-      }),
+      const inbox = yield* HeliosInbox.HeliosInbox;
+      const [first] = yield* inbox
+        .subscribe({ includeThreadPreviews: true })
+        .pipe(Stream.take(1), Stream.runCollect);
+      const [ordinary] = yield* inbox.subscribe({}).pipe(Stream.take(1), Stream.runCollect);
+      expect(ordinary?.threadPreviews).toBeUndefined();
+      expect(first?.threadPreviews).toEqual({ t1: "Checks passed" });
+      expect(first?.threadTickets).toEqual({ t1: ["NN-2704"] });
+      expect(first?.threadParents).toEqual({
+        t2: "t1",
+        t4: "lead",
+        t5: "lead",
+        t6: "mcp:lead-2",
+      });
+      expect(first?.scheduledThreadIds).toEqual(["t2"]);
+      expect(first?.importedThreadIds).toEqual(["t3"]);
+      expect((yield* inbox.snapshot({})).threadTickets).toBeUndefined();
+    }),
   );
 
   it.effect("closes a thread's ask when Serge writes in that thread, not when a thread does", () =>

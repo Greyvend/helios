@@ -220,6 +220,18 @@ export const HeliosInboxListInput = Schema.Struct({
 });
 export type HeliosInboxListInput = typeof HeliosInboxListInput.Type;
 
+export const HeliosInboxLiveInput = Schema.Struct({
+  ...HeliosInboxListInput.fields,
+  includeThreadPreviews: Schema.optional(Schema.Boolean),
+});
+export type HeliosInboxLiveInput = typeof HeliosInboxLiveInput.Type;
+
+export const HeliosInboxLiveSnapshot = Schema.Struct({
+  ...HeliosInboxSnapshot.fields,
+  threadPreviews: Schema.optional(Schema.Record(Schema.String, Schema.String)),
+});
+export type HeliosInboxLiveSnapshot = typeof HeliosInboxLiveSnapshot.Type;
+
 export const HeliosInboxSyncInput = Schema.Struct({
   items: Schema.Array(Schema.Struct(ScannedItemFields)).annotate({
     description:
