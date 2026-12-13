@@ -9,10 +9,23 @@ import {
 import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { HELIOS_INBOX_SCAN_TITLE, type HeliosInboxItem } from "@t3tools/contracts";
+import {
+  HELIOS_INBOX_SCAN_TITLE,
+  type HeliosInboxItem,
+  type HeliosInboxState,
+} from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { GripVerticalIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  ArrowUpRightIcon,
+  CheckIcon,
+  Clock3Icon,
+  GripVerticalIcon,
+  InboxIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  XIcon,
+} from "lucide-react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
@@ -26,18 +39,18 @@ import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
-import { itemMeta, Notice, RiskBadge, ROW_LINK_CLASS, Section } from "./ListParts";
+import { IconAction, itemMeta, Notice, RiskBadge, Section } from "./ListParts";
 import { playCheer } from "./cheer";
 import { RiskIcon, StatusGlyph } from "./StatusIcon";
 import { InboxCreateDialog, InboxDetailsDialog } from "./InboxDialogs";
 import { SourceIcon, sourceLabel } from "./SourceIcon";
 import {
+  canTriageInboxItem,
   clockTime,
   heliosInboxCreate,
   isThreadWork,
   heliosInboxLive,
   readInboxOrder,
-  shortAge,
   timeAgo,
   urgencyScore,
   writeInboxOrder,
@@ -131,7 +144,7 @@ export function InboxPage() {
 
   /** Takes the item off the list now; the server catches up behind it, and a failure brings it back. */
   const leave = (item: HeliosInboxItem, cheer: boolean, work: Promise<boolean>) => {
-    setSelectedId(null);
+    setSelectedId((id) => (id === item.id ? null : id));
     if (cheer) playCheer();
     // Only list rows animate out; a card or a Later row just goes.
     const animates = item.state === "open" && (view === "list" || !isThreadWork(item));
@@ -140,6 +153,9 @@ export function InboxPage() {
       if (!ok) setLeft(item.id, null);
     });
   };
+
+  const changeItemState = (item: HeliosInboxItem, state: HeliosInboxState) =>
+    leave(item, state === "done", actions.setItemState(item, state));
 
   const changeView = (next: "list" | "cards") => {
     setView(next);
@@ -172,6 +188,15 @@ export function InboxPage() {
     );
   };
 
+  const row = (item: HeliosInboxItem) => (
+    <InboxRow
+      key={item.id}
+      item={item}
+      onOpen={() => setSelectedId(item.id)}
+      onOpenThread={() => void actions.openItem(item)}
+      onState={(state) => changeItemState(item, state)}
+    />
+  );
   const sortable = (list: ReadonlyArray<HeliosInboxItem>) => (
     <SortableList ids={list.map((item) => item.id)} onDragEnd={onDragEnd(list)}>
       {list.map((item) => (
@@ -180,7 +205,7 @@ export function InboxPage() {
             left={leaving.get(item.id)}
             onGone={(left) => setLeft(item.id, { ...left, gone: true })}
           >
-            <InboxEntry item={item} thread={threadTitle(item)} onOpen={setSelectedId} />
+            {row(item)}
           </LeavingRow>
         </SortableRow>
       ))}
@@ -201,25 +226,10 @@ export function InboxPage() {
     <SidebarInset {...workspaceAreaProps("inbox", 1)} className="h-dvh min-h-0 overflow-hidden">
       <WorkspacePageHeader electron={isElectron} className="border-b">
         <h1 className="truncate font-medium text-sm">{gt`To-do`}</h1>
-        <span className="text-muted-foreground text-xs tabular-nums">{waiting.length}</span>
-        <Button
-          size="xs"
-          variant="outline"
-          className="ml-auto"
-          disabled={environmentId === null}
-          onClick={() => setCreating(true)}
-        >
-          <PlusIcon />
-          {gt`Add to Inbox`}
-        </Button>
       </WorkspacePageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex w-full flex-col pb-10">
-          {actions.notice === null ? null : (
-            <div className="p-3">
-              <Notice tone="error">{actions.notice}</Notice>
-            </div>
-          )}
+        <div className="flex w-full flex-col gap-4 px-2 pt-3 pb-10 [--helios-inbox-row-height:3rem] sm:gap-5 sm:px-4 sm:[--helios-inbox-row-height:2.5rem] [&>section]:overflow-hidden [&>section]:rounded-lg [&>section]:border [&>section]:border-border/65">
+          {actions.notice === null ? null : <Notice tone="error">{actions.notice}</Notice>}
 
           <Section
             title={gt`Waiting on you`}
@@ -265,26 +275,28 @@ export function InboxPage() {
             empty={gt`Nothing new from your sources.`}
             actions={
               <>
-                <span className="flex items-center gap-2 font-normal text-muted-foreground">
-                  <span>
-                    {lastScan === null
-                      ? gt`Never refreshed`
-                      : gt`Refreshed ${{ time: clockTime(lastScan.at) }}`}
+                {scanTask === null && lastScan === null ? null : (
+                  <span className="hidden items-center gap-2 px-1 font-normal text-muted-foreground sm:flex">
+                    <span>
+                      {lastScan === null
+                        ? gt`Never refreshed`
+                        : gt`Refreshed ${{ time: clockTime(lastScan.at) }}`}
+                    </span>
+                    {lastScan?.sources
+                      .filter((source) => source.source !== "claude")
+                      .map((source) => (
+                        <span
+                          key={source.source}
+                          className={cn(
+                            "inline-flex items-center",
+                            !source.ok && "opacity-40 grayscale",
+                          )}
+                        >
+                          <SourceIcon source={source.source} className="size-3.5" />
+                        </span>
+                      ))}
                   </span>
-                  {lastScan?.sources
-                    .filter((source) => source.source !== "claude")
-                    .map((source) => (
-                      <span
-                        key={source.source}
-                        className={cn(
-                          "inline-flex items-center",
-                          !source.ok && "opacity-40 grayscale",
-                        )}
-                      >
-                        <SourceIcon source={source.source} className="size-3.5" />
-                      </span>
-                    ))}
-                </span>
+                )}
                 {scanTask === null ? null : (
                   <Button
                     size="xs"
@@ -296,6 +308,15 @@ export function InboxPage() {
                     {gt`Scan now`}
                   </Button>
                 )}
+                <Button
+                  size="compact"
+                  variant="ghost"
+                  disabled={environmentId === null}
+                  onClick={() => setCreating(true)}
+                >
+                  <PlusIcon />
+                  {gt`Add to Inbox`}
+                </Button>
               </>
             }
           >
@@ -322,14 +343,7 @@ export function InboxPage() {
           </Section>
 
           <Section title={gt`Later`} count={later.length} muted>
-            {later.map((item) => (
-              <InboxEntry
-                key={item.id}
-                item={item}
-                thread={threadTitle(item)}
-                onOpen={setSelectedId}
-              />
-            ))}
+            {later.map(row)}
           </Section>
         </div>
       </div>
@@ -372,9 +386,7 @@ export function InboxPage() {
                   return true;
                 },
               })}
-          onState={(state) =>
-            leave(selected, state === "done", actions.setItemState(selected, state))
-          }
+          onState={(state) => changeItemState(selected, state)}
         />
       )}
     </SidebarInset>
@@ -450,7 +462,7 @@ function SortableRow(props: { readonly id: string; readonly children: ReactNode 
       <button
         type="button"
         aria-label={gt`Drag to reorder`}
-        className="absolute top-2.5 left-0 z-10 cursor-grab text-muted-foreground opacity-0 group-hover/row:opacity-100 active:cursor-grabbing"
+        className="absolute start-px top-1/2 z-10 -translate-y-1/2 cursor-grab rounded-sm text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 active:cursor-grabbing"
         {...attributes}
         {...listeners}
       >
@@ -461,17 +473,89 @@ function SortableRow(props: { readonly id: string; readonly children: ReactNode 
   );
 }
 
-function InboxEntry({
+function InboxRow(props: {
+  readonly item: HeliosInboxItem;
+  readonly onOpen: () => void;
+  readonly onOpenThread: () => void;
+  readonly onState: (state: HeliosInboxState) => void;
+}) {
+  const gt = useGT();
+  const { item } = props;
+  const descriptionId = useId();
+  const summary = item.decision ?? item.summary ?? item.quote ?? item.action;
+  const description = summary === item.title ? null : summary;
+  const canTriage = canTriageInboxItem(item);
+  const later = item.state === "later";
+  return (
+    <div className="group/inbox-row grid h-(--helios-inbox-row-height) grid-cols-[minmax(0,1fr)_auto] border-b border-border/45 bg-background focus-within:bg-accent/35 hover:bg-accent/35">
+      <button
+        type="button"
+        aria-label={item.title}
+        aria-describedby={description ? descriptionId : undefined}
+        onClick={props.onOpen}
+        className="grid h-full min-w-0 cursor-pointer grid-cols-1 content-center gap-0.5 ps-4 text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-[clamp(7rem,34%,23rem)_minmax(0,1fr)] sm:items-center sm:gap-3"
+      >
+        <span className={cn("flex min-w-0 items-center gap-2", !description && "col-span-full")}>
+          <SourceIcon source={item.source} className="size-3.5" />
+          <span className="truncate font-medium" dir="auto">
+            {item.title}
+          </span>
+          {item.risk == null ? null : <RiskIcon risk={item.risk} />}
+        </span>
+        {description ? (
+          <span
+            id={descriptionId}
+            className="truncate text-muted-foreground max-sm:ps-5.5 max-sm:text-xs"
+            dir="auto"
+          >
+            {description}
+          </span>
+        ) : null}
+      </button>
+      <div className="pointer-events-none flex w-27 items-center justify-end gap-0.5 pe-1 opacity-0 transition-opacity group-focus-within/inbox-row:pointer-events-auto group-focus-within/inbox-row:opacity-100 group-hover/inbox-row:pointer-events-auto group-hover/inbox-row:opacity-100 sm:w-24 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+        {canTriage ? (
+          <>
+            <IconAction
+              label={gt`Dismiss`}
+              tooltip={gt`Dismiss`}
+              onClick={() => props.onState("dismissed")}
+            >
+              <XIcon />
+            </IconAction>
+            <IconAction
+              label={later ? gt`Move to Inbox` : gt`Later`}
+              tooltip={later ? gt`Move to Inbox` : gt`Later`}
+              onClick={() => props.onState(later ? "open" : "later")}
+            >
+              {later ? <InboxIcon /> : <Clock3Icon />}
+            </IconAction>
+            <IconAction label={gt`Done`} tooltip={gt`Done`} onClick={() => props.onState("done")}>
+              <CheckIcon />
+            </IconAction>
+          </>
+        ) : (
+          <IconAction
+            label={gt`Open thread`}
+            tooltip={gt`Open thread`}
+            onClick={props.onOpenThread}
+          >
+            <ArrowUpRightIcon />
+          </IconAction>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function InboxCard({
   item,
   thread,
   onOpen,
-  card,
 }: {
   readonly item: HeliosInboxItem;
   /** The title of the thread the item belongs to, when Helios has it. */
   readonly thread?: string | undefined;
   readonly onOpen: (id: string) => void;
-  readonly card?: boolean;
 }) {
   const gt = useGT();
   const summary = item.decision ?? item.summary ?? item.quote;
@@ -479,48 +563,21 @@ function InboxEntry({
     thread === undefined || thread === item.title
       ? itemMeta(item, gt`Urgent`)
       : [thread, timeAgo(item.at)].join(" · ");
-  if (card) {
-    return (
-      <button
-        type="button"
-        onClick={() => onOpen(item.id)}
-        className="flex w-full items-start gap-3 rounded-lg border p-6 text-start hover:bg-accent/50 focus-visible:outline-ring"
-      >
-        <SourceIcon source={item.source} className="mt-0.5" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{item.title}</span>
-          <span className="block truncate text-muted-foreground text-xs">{meta}</span>
-          {summary === null ? null : (
-            <span className="line-clamp-2 text-muted-foreground text-xs">{summary}</span>
-          )}
-        </span>
-        {item.risk == null ? null : <RiskBadge risk={item.risk} />}
-      </button>
-    );
-  }
   return (
     <button
       type="button"
       onClick={() => onOpen(item.id)}
-      className={cn(
-        "flex h-9 w-full items-center gap-2.5 pr-2 pl-3 text-start text-sm",
-        ROW_LINK_CLASS,
-      )}
+      className="flex w-full items-start gap-3 rounded-lg border p-6 text-start hover:bg-accent/50 focus-visible:outline-ring"
     >
-      <RiskIcon risk={item.risk ?? null} />
-      <SourceIcon source={item.source} className="size-3.5 shrink-0" />
-      <span className="min-w-0 shrink truncate">{item.title}</span>
-      <span className="min-w-0 flex-1 basis-0 truncate text-muted-foreground">{summary ?? ""}</span>
-      <span className="max-w-56 shrink-0 truncate text-muted-foreground text-xs">
-        {thread === undefined || thread === item.title
-          ? [item.tier === 0 ? gt`Urgent` : null, sourceLabel(item.source), item.who]
-              .filter(Boolean)
-              .join(" · ")
-          : thread}
+      <SourceIcon source={item.source} className="mt-0.5" />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium">{item.title}</span>
+        <span className="block truncate text-muted-foreground text-xs">{meta}</span>
+        {summary === null ? null : (
+          <span className="line-clamp-2 text-muted-foreground text-xs">{summary}</span>
+        )}
       </span>
-      <span className="w-9 shrink-0 text-end text-muted-foreground text-xs tabular-nums">
-        {shortAge(item.at)}
-      </span>
+      {item.risk == null ? null : <RiskBadge risk={item.risk} />}
     </button>
   );
 }
@@ -545,7 +602,7 @@ function CardStack(props: {
   };
   return (
     <div className="space-y-3" onKeyDown={onKeyDown}>
-      <InboxEntry item={item} thread={props.threadTitle(item)} onOpen={props.onOpen} card />
+      <InboxCard item={item} thread={props.threadTitle(item)} onOpen={props.onOpen} />
       <div className="flex items-center justify-center gap-3">
         <Button variant="ghost" onClick={() => move(-1)}>
           {gt`Previous`}

@@ -48,7 +48,7 @@ import { useMoveThread } from "./useMoveThread";
 import { useRenameThread } from "./useRenameThread";
 import { isSettled } from "./settled";
 import { pickOrchestrator } from "./state";
-import { ThreadAttentionDot, ThreadStatusMark, useThreadStatus } from "./StatusIcon";
+import { StatusGlyph, ThreadAttentionDot, useThreadStatus } from "./StatusIcon";
 import {
   closeOtherTabs,
   closeTab,
@@ -411,7 +411,7 @@ export function HeliosTabs(props: {
             <div
               role="tab"
               aria-selected
-              className="flex h-7 w-52 min-w-28 shrink select-none items-center gap-2 rounded-lg pr-1.5 pl-2.5 text-foreground text-xs shadow-xs ring-1 ring-foreground/10 ring-inset bg-foreground/[0.07]"
+              className="flex h-7 w-52 min-w-28 shrink select-none items-center gap-2 rounded-lg border border-foreground/16 bg-foreground/[0.07] pr-1.5 pl-2.5 text-foreground text-xs shadow-xs"
             >
               <PlusIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{gt`New tab`}</span>
@@ -512,17 +512,17 @@ function TabButton(props: {
             if (event.key === "Enter" || event.key === " ") props.onSelect();
           }}
           className={cn(
-            "group/tab relative flex h-7 min-w-0 shrink cursor-default select-none items-center gap-2 rounded-lg pr-1.5 pl-2.5 text-xs outline-none transition-colors [-webkit-app-region:no-drag] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+            "group/tab relative flex h-7 min-w-0 shrink cursor-default select-none items-center gap-2 rounded-lg border pr-1.5 pl-2.5 text-xs outline-none transition-colors [-webkit-app-region:no-drag] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
             tab.pinned ? "w-40 min-w-24" : "w-52 min-w-28",
             active
-              ? "bg-foreground/[0.07] text-foreground shadow-xs ring-1 ring-foreground/10 ring-inset"
-              : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+              ? "border-foreground/16 bg-foreground/[0.07] text-foreground shadow-xs"
+              : "border-foreground/10 text-muted-foreground hover:border-foreground/16 hover:bg-foreground/5 hover:text-foreground",
             isDragging && "z-10 bg-background shadow-md",
           )}
         />
       }
     >
-      <ThreadStatusMark status={status} />
+      <StatusGlyph status={status} variant="thread" />
       {props.renaming ? (
         <TabRename title={thread.title} onDone={props.onRename} />
       ) : (

@@ -32,7 +32,7 @@ import { Textarea } from "~/components/ui/textarea";
 import { readLocalApi } from "~/localApi";
 import { itemMeta, RiskBadge } from "./ListParts";
 import { SourceIcon } from "./SourceIcon";
-import { isThreadWork, timeAgo } from "./state";
+import { canTriageInboxItem, isThreadWork, timeAgo } from "./state";
 
 const httpsLink = (raw: string | null) => {
   if (raw === null) return null;
@@ -73,8 +73,7 @@ export function InboxDetailsDialog(props: {
       : null;
   const summary = item.summary ?? item.quote;
   const hasThread = item.threadId !== null || item.source === "claude";
-  // A pending question or approval closes only in its thread; a thread's ask can be closed here.
-  const canManage = !item.id.startsWith("helios:request:");
+  const canManage = canTriageInboxItem(item);
   const action = item.action === item.title ? undefined : item.action;
   const suggestions = [...new Set(item.suggestions)];
   const canOpenMail = mail !== null && shell !== undefined;

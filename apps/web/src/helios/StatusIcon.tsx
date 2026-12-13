@@ -3,16 +3,6 @@ import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settle
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import type { HeliosRisk } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
-import {
-  CheckCheckIcon,
-  CheckIcon,
-  Clock3Icon,
-  FileTextIcon,
-  MessageSquareIcon,
-  MessageSquareMoreIcon,
-  ShieldAlertIcon,
-  TriangleAlertIcon,
-} from "lucide-react";
 import { useId } from "react";
 
 import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
@@ -75,18 +65,22 @@ export function useThreadStatus(thread: EnvironmentThreadShell) {
   return { status, attention, description };
 }
 
-/** Linear's status circles in Helios's colours: rings for quiet, fills for news. */
-export function StatusGlyph(props: { readonly status: HeliosStatus; readonly className?: string }) {
+export function StatusGlyph(props: {
+  readonly status: HeliosStatus;
+  readonly variant?: "thread" | "task";
+  readonly className?: string;
+}) {
   const { status } = props;
+  const thread = props.variant === "thread";
   const maskId = useId();
   const color = {
     working: "text-helios-working",
     approval: "text-helios-needs",
     input: "text-helios-needs",
     plan: "text-helios-needs",
-    done: "text-helios-done",
+    done: thread ? "text-helios-quiet" : "text-helios-done",
     failed: "text-helios-failed",
-    waiting: "text-helios-quiet",
+    waiting: thread ? "text-helios-needs" : "text-helios-quiet",
     idle: "text-helios-quiet",
     new: "text-helios-quiet",
     settled: "text-helios-quiet/60",
@@ -120,6 +114,25 @@ export function StatusGlyph(props: { readonly status: HeliosStatus; readonly cla
     </>
   );
   const check = "m4.1 7.3 2 2 3.8-4.1";
+  const framed = (mark: string) => (
+    <>
+      {ring}
+      <path
+        d={mark}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  );
+  const full = (
+    <>
+      {ring}
+      <circle cx="7" cy="7" r="3.5" fill="currentColor" />
+    </>
+  );
   const glyph = {
     working: (
       <>
@@ -133,7 +146,9 @@ export function StatusGlyph(props: { readonly status: HeliosStatus; readonly cla
         <path d="M7 3.5a3.5 3.5 0 1 1-3.5 3.5H7z" fill="currentColor" />
       </>
     ),
-    waiting: (
+    waiting: thread ? (
+      framed("M5.7 5.2v3.6m2.6-3.6v3.6")
+    ) : (
       <>
         {ring}
         <circle cx="7" cy="7" r="1.75" fill="currentColor" />
@@ -141,11 +156,15 @@ export function StatusGlyph(props: { readonly status: HeliosStatus; readonly cla
     ),
     idle: ring,
     new: ring,
-    approval: cut("M7 3.9v3.7M7 10.1v.05", 1.8),
-    input: cut("M5.3 5.4a1.75 1.75 0 1 1 2.4 1.65c-.5.2-.7.5-.7 1M7 10.15v.05", 1.6),
-    done: cut(check, 1.75),
-    settled: cut(check, 1.75),
-    failed: cut("m4.9 4.9 4.2 4.2m0-4.2-4.2 4.2", 1.75),
+    approval: thread ? framed("M7 4.25v3.15M7 9.6v.05") : cut("M7 3.9v3.7M7 10.1v.05", 1.8),
+    input: thread
+      ? framed("M5.4 5.55a1.6 1.6 0 1 1 2.25 1.46C7.2 7.21 7 7.48 7 8M7 9.7v.05")
+      : cut("M5.3 5.4a1.75 1.75 0 1 1 2.4 1.65c-.5.2-.7.5-.7 1M7 10.15v.05", 1.6),
+    done: thread ? full : cut(check, 1.75),
+    settled: thread ? full : cut(check, 1.75),
+    failed: thread
+      ? framed("m5.4 5.4 3.2 3.2m0-3.2-3.2 3.2")
+      : cut("m4.9 4.9 4.2 4.2m0-4.2-4.2 4.2", 1.75),
   }[status];
   return (
     <svg
@@ -156,24 +175,6 @@ export function StatusGlyph(props: { readonly status: HeliosStatus; readonly cla
       {glyph}
     </svg>
   );
-}
-
-const THREAD_STATUS_MARKS = {
-  approval: { Icon: ShieldAlertIcon, tone: "text-helios-needs" },
-  input: { Icon: MessageSquareMoreIcon, tone: "text-helios-needs" },
-  plan: { Icon: FileTextIcon, tone: "text-helios-needs" },
-  done: { Icon: CheckIcon, tone: "text-helios-quiet" },
-  failed: { Icon: TriangleAlertIcon, tone: "text-helios-failed" },
-  waiting: { Icon: Clock3Icon, tone: "text-helios-quiet" },
-  idle: { Icon: MessageSquareIcon, tone: "text-helios-quiet" },
-  new: { Icon: MessageSquareIcon, tone: "text-helios-quiet" },
-  settled: { Icon: CheckCheckIcon, tone: "text-helios-quiet" },
-} as const;
-
-export function ThreadStatusMark({ status }: { readonly status: HeliosStatus }) {
-  if (status === "working") return <StatusGlyph status={status} />;
-  const { Icon, tone } = THREAD_STATUS_MARKS[status];
-  return <Icon aria-hidden strokeWidth={1.8} className={cn("size-3.5 shrink-0", tone)} />;
 }
 
 export function ThreadAttentionDot(props: {
@@ -202,7 +203,7 @@ export function ThreadStatusIcon(props: { readonly thread: EnvironmentThreadShel
         <span role="img" aria-label={description} className="relative inline-flex shrink-0" />
       }
     >
-      <ThreadStatusMark status={status} />
+      <StatusGlyph status={status} variant="thread" />
       <ThreadAttentionDot attention={attention} className="absolute -end-1 -top-0.5 size-1" />
     </SharedTooltipTrigger>
   );

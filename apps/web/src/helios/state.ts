@@ -244,6 +244,9 @@ export const clockTime = (iso: string) =>
 /** A decision a Helios thread waits on: a pending question or approval, or the thread's ask. */
 export const isThreadWork = (item: HeliosInboxItem) => item.source === "helios";
 
+/** A live request is resolved through its thread. An Inbox action can't close it. */
+export const canTriageInboxItem = (item: HeliosInboxItem) => !item.id.startsWith("helios:request:");
+
 const ORDER_KEY = "helios:inbox-order";
 
 /** Lower sorts first: tier, then newest. A dragged entry keeps the score its drop gave it. */

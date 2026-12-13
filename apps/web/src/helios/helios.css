@@ -144,10 +144,10 @@
 }
 @keyframes helios-leave {
   0% {
-    height: 2.25rem;
+    height: var(--helios-inbox-row-height);
   }
   60% {
-    height: 2.25rem;
+    height: var(--helios-inbox-row-height);
     opacity: 0;
     transform: translateX(1rem);
   }
@@ -159,11 +159,11 @@
 }
 @keyframes helios-leave-cheer {
   0% {
-    height: 2.25rem;
+    height: var(--helios-inbox-row-height);
   }
   15%,
   55% {
-    height: 2.25rem;
+    height: var(--helios-inbox-row-height);
     opacity: 1;
     transform: none;
     background-color: color-mix(in oklab, var(--color-helios-done) 14%, transparent);
