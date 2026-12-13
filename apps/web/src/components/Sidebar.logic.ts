@@ -1005,8 +1005,9 @@ export function resolveWorkingStartedAt(
 
 export function resolveThreadStatusPill(input: {
   thread: ThreadStatusInput;
+  includeSeenRuns?: boolean;
 }): ThreadStatusPill | null {
-  const { thread } = input;
+  const { thread, includeSeenRuns = false } = input;
 
   if (thread.hasPendingApprovals || thread.pendingSubagentRequest === "approval") {
     return {
@@ -1085,7 +1086,7 @@ export function resolveThreadStatusPill(input: {
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) return waiting;
 
   // A failed run goes to the inbox even while background work holds the thread.
-  if (hasUnseenRunFailure(thread)) {
+  if (includeSeenRuns ? thread.latestRun?.status === "failed" : hasUnseenRunFailure(thread)) {
     return {
       label: msg("Failed"),
       colorClass: "text-red-600 dark:text-red-300/90",
@@ -1110,7 +1111,7 @@ export function resolveThreadStatusPill(input: {
     };
   }
 
-  if (hasUnseenCompletion(thread)) {
+  if (includeSeenRuns ? thread.latestRun?.status === "completed" : hasUnseenCompletion(thread)) {
     return {
       label: msg("Completed"),
       colorClass: "text-emerald-600 dark:text-emerald-300/90",

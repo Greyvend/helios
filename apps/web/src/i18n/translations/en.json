@@ -21176,6 +21176,7 @@
   "f07b905ec4f8c3cb": "CLI not detected on PATH.",
   "08edaeb8f59af541": ["Not authenticated · ", ["method"]],
   "95ed222ecd6d69b3": "Installed · Sign-in not checked",
+  "33db9717f03232b4": "Unread",
   "969c6dfdfacd5f51": "Needs attention",
   "847d799e8022d258": "The provider is installed, but the server could not fully verify it.",
   "93195db6f63012c0": "Unavailable",

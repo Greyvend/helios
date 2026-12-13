@@ -110,10 +110,10 @@ still expands it; the top card shows the count and has **Clear all** in its clos
 all closes every toast, the Restart one too (the top bar's **Restart to update** button stays), and
 marks the Activity Center read.
 
-Threads, To-do, Schedules, the tabs and the Activity Center share one look, like Linear's issue
-list but in Helios's colours: one-line 36px rows, foldable section bands, and one status icon set
-(`helios/StatusIcon.tsx`, Linear's shapes: a 2px ring, a half pie inside it for working, a filled
-disc with its mark cut out for a question, an approval or done). Risk sits where Linear puts priority: bars for low and medium, a red mark for high. The
+Threads, To-do, Schedules, the tabs and the Activity Center use compact rows and foldable section
+bands. Threads and their tabs show the latest run's status independently of unread activity
+(`helios/StatusIcon.tsx`). A blue dot clears when you open the chat. An amber dot stays while a
+question, approval, or plan still needs a response. Risk sits where Linear puts priority: bars for low and medium, a red mark for high. The
 colours are theme roles (`--color-helios-*` in `helios.css`), so every theme recolours them. Threads
 has a filter field (`/` focuses it) and a **Display** menu for grouping and Tree; a waiting row
 shows the first line of what the thread asks.

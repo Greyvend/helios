@@ -1,7 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react";
-import { MessageSquarePlusIcon } from "lucide-react";
+import { GitForkIcon } from "lucide-react";
 
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { headerIconClass } from "~/helios/HeaderStar";
@@ -35,7 +35,7 @@ export function StartThreadButton({ threadRef }: { readonly threadRef: ScopedThr
         />
       }
     >
-      <MessageSquarePlusIcon />
+      <GitForkIcon />
     </SharedTooltipTrigger>
   );
 }

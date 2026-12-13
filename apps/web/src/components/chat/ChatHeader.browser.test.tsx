@@ -86,15 +86,15 @@ it.each(["blur", "Enter"] as const)(
   },
 );
 
-it("on desktop, the chevron opens the menu at once and a title click once no second click follows", async () => {
+it("on desktop, the title opens the menu by click or keyboard", async () => {
   openMenu.mockClear();
   using _bridge = stubGlobal("desktopBridge", {});
   await using screen = await render(header("New thread"));
   const title = screen.getByRole("button", { name: "Thread actions for New thread" });
-  await userEvent.click(title.element().querySelector("[data-thread-title-chevron]")!);
-  expect(openMenu).toHaveBeenCalledOnce();
   await title.click();
-  await expect.poll(() => openMenu.mock.calls.length).toBe(2);
+  await expect.poll(() => openMenu.mock.calls.length).toBe(1);
+  await userEvent.keyboard("{Enter}");
+  expect(openMenu).toHaveBeenCalledTimes(2);
 });
 
 it("on desktop, a title double-click renames without opening the menu", async () => {

@@ -18,7 +18,6 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, Var } from "gt-react";
-import { ChevronDownIcon } from "lucide-react";
 import {
   memo,
   useEffect,
@@ -147,7 +146,11 @@ export const ChatHeader = memo(function ChatHeader({
           const ellipsis = item.querySelector("[data-parent-breadcrumb-ellipsis]");
           return (
             total +
-            (item.firstElementChild?.getBoundingClientRect().width ?? 0) +
+            Array.from(item.children).reduce(
+              (width, child) => width + child.getBoundingClientRect().width,
+              (item.children.length - 1) *
+                (Number.parseFloat(getComputedStyle(item).columnGap) || 0),
+            ) +
             (label && getComputedStyle(label).maxWidth === "none"
               ? label.scrollWidth - label.clientWidth
               : 0) -
@@ -235,7 +238,6 @@ export const ChatHeader = memo(function ChatHeader({
   };
   const handleTitleDoubleClick = (event: ReactMouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if ((event.target as HTMLElement).closest("[data-thread-title-chevron]") !== null) return;
     cancelPendingClick();
     closeMenu();
     startRename();
@@ -353,7 +355,7 @@ export const ChatHeader = memo(function ChatHeader({
             </WorkspaceBreadcrumbSeparator>
           </>
         ) : null}
-        <WorkspaceBreadcrumbItem current className="min-w-10 flex-1">
+        <WorkspaceBreadcrumbItem current className="min-w-10 flex-1 gap-1">
           {renamingTitle !== null ? (
             <input
               autoFocus
@@ -376,29 +378,24 @@ export const ChatHeader = memo(function ChatHeader({
               onKeyDown={handleRenameKeyDown}
             />
           ) : isServerThread ? (
-            <SharedTooltipTrigger
-              render={
-                <button
-                  ref={titleButtonRef}
-                  type="button"
-                  aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
-                  aria-haspopup="menu"
-                  onClick={openMenuFromTitle}
-                  onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
-                  className="group/thread-title inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                />
-              }
-              label={activeThreadTitle}
-            >
-              <h2 className="min-w-0" dir={textDirection(activeThreadTitle)}>
+            <h2 className="min-w-0" dir={textDirection(activeThreadTitle)}>
+              <SharedTooltipTrigger
+                render={
+                  <button
+                    ref={titleButtonRef}
+                    type="button"
+                    aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
+                    aria-haspopup="menu"
+                    onClick={openMenuFromTitle}
+                    onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
+                    className="block max-w-full cursor-pointer rounded-sm text-start hover:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  />
+                }
+                label={activeThreadTitle}
+              >
                 <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
-              </h2>
-              <ChevronDownIcon
-                aria-hidden
-                data-thread-title-chevron
-                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/thread-title:opacity-100 group-focus-visible/thread-title:opacity-100"
-              />
-            </SharedTooltipTrigger>
+              </SharedTooltipTrigger>
+            </h2>
           ) : (
             <SharedTooltipTrigger
               render={
@@ -414,10 +411,10 @@ export const ChatHeader = memo(function ChatHeader({
             </SharedTooltipTrigger>
           )}
           {renamingTitle === null && isServerThread ? (
-            <>
+            <div className="flex shrink-0 items-center gap-0.5">
               <HeaderStar threadRef={activeThreadRef} />
               <StartThreadButton threadRef={activeThreadRef} />
-            </>
+            </div>
           ) : null}
           {renamingTitle === null && activeThreadLinkOrigin ? (
             <SharedTooltipTrigger

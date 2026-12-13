@@ -8,9 +8,8 @@ import { cn } from "~/lib/utils";
 import { useThreadShell } from "~/state/entities";
 import { isArchived } from "./settled";
 
-/** An icon beside the thread title: no border or fill, only the icon brightening on hover or focus. */
 export const headerIconClass =
-  "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center text-muted-foreground outline-none hover:text-foreground focus-visible:text-foreground [&_svg]:size-4";
+  "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-foreground/[0.07] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&_svg]:size-3.5";
 
 /**
  * The star beside a thread's title, filled when the thread is under Starred; an archived thread

@@ -18,12 +18,10 @@ export function cancelPendingClick() {
 
 /**
  * The thread title's menu. On desktop it is native and takes the next click, so a click on the
- * title waits out a double-click first; the chevron, a keyboard click and the web menu open at once.
+ * title waits out a double-click first; a keyboard click and the web menu open at once.
  */
 export function openTitleMenu(event: MouseEvent, open: () => void) {
-  const onChevron =
-    event.target instanceof Element && event.target.closest("[data-thread-title-chevron]") !== null;
-  if (onChevron || window.desktopBridge === undefined) open();
+  if (window.desktopBridge === undefined) open();
   else afterDoubleClickWindow(event.detail, open);
 }
 

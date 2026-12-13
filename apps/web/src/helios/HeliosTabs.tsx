@@ -48,7 +48,7 @@ import { useMoveThread } from "./useMoveThread";
 import { useRenameThread } from "./useRenameThread";
 import { isSettled } from "./settled";
 import { pickOrchestrator } from "./state";
-import { StatusGlyph, useThreadStatus } from "./StatusIcon";
+import { ThreadAttentionDot, ThreadStatusMark, useThreadStatus } from "./StatusIcon";
 import {
   closeOtherTabs,
   closeTab,
@@ -479,20 +479,27 @@ function TabButton(props: {
 }) {
   const gt = useGT();
   const { tab, thread, active } = props;
-  const { status } = useThreadStatus(thread);
+  const { status, attention, description } = useThreadStatus(thread);
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: tabKey(tab),
     disabled: props.renaming,
   });
   return (
     <SharedTooltipTrigger
-      label={thread.title}
+      label={
+        <>
+          <div>{thread.title}</div>
+          <div className="text-muted-foreground">{description}</div>
+        </>
+      }
       side="bottom"
       render={
         <div
           role="tab"
           tabIndex={active ? 0 : -1}
           aria-selected={active}
+          aria-label={thread.title}
+          aria-description={description}
           {...listeners}
           ref={setNodeRef}
           style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -515,12 +522,13 @@ function TabButton(props: {
         />
       }
     >
-      <StatusGlyph status={status} className="size-3" />
+      <ThreadStatusMark status={status} />
       {props.renaming ? (
         <TabRename title={thread.title} onDone={props.onRename} />
       ) : (
         <span className="min-w-0 flex-1 truncate">{thread.title}</span>
       )}
+      <ThreadAttentionDot attention={attention} />
       {tab.pinned ? (
         <button
           type="button"

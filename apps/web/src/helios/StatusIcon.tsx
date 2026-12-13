@@ -1,6 +1,18 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { hasUnseenRunFailure } from "@t3tools/client-runtime/state/thread-settled";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import type { HeliosRisk } from "@t3tools/contracts";
 import { msg, useGT, useMessages } from "gt-react";
+import {
+  CheckCheckIcon,
+  CheckIcon,
+  Clock3Icon,
+  FileTextIcon,
+  MessageSquareIcon,
+  MessageSquareMoreIcon,
+  ShieldAlertIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { useId } from "react";
 
 import { resolveThreadStatusPill } from "~/components/Sidebar.logic";
@@ -32,21 +44,35 @@ const PILL_STATUS: ReadonlyArray<readonly [string, HeliosStatus]> = [
   [msg("Completed"), "done"],
 ];
 
-/** A thread's status for Helios's icons, with the words its tooltip shows. */
-export function useThreadStatus(thread: EnvironmentThreadShell): {
-  readonly status: HeliosStatus;
-  readonly label: string;
-} {
+type ThreadAttention = "action" | "unread";
+
+export function useThreadStatus(thread: EnvironmentThreadShell) {
   const gt = useGT();
   const m = useMessages();
-  const pill = resolveThreadStatusPill({ thread });
-  if (pill !== null) {
-    const status = PILL_STATUS.find(([label]) => label === pill.label)?.[1] ?? "waiting";
-    return { status, label: m(pill.label) };
-  }
-  if (isSettled(thread)) return { status: "settled", label: gt`Settled` };
-  if (thread.latestRun === null) return { status: "new", label: gt`Not started` };
-  return { status: "idle", label: gt`Idle` };
+  const pill = resolveThreadStatusPill({ thread, includeSeenRuns: true });
+  const pillStatus = PILL_STATUS.find(([label]) => label === pill?.label)?.[1] ?? "waiting";
+  const settled =
+    (pill === null || pillStatus === "done" || pillStatus === "failed") && isSettled(thread);
+  const { status, label } = settled
+    ? { status: "settled" as const, label: gt`Settled` }
+    : pill !== null
+      ? { status: pillStatus, label: m(pill.label) }
+      : thread.latestRun === null
+        ? { status: "new" as const, label: gt`Not started` }
+        : { status: "idle" as const, label: gt`Idle` };
+  const attention: ThreadAttention | null =
+    status === "input" || status === "approval" || status === "plan"
+      ? "action"
+      : !settled && (hasUnseenCompletion(thread) || hasUnseenRunFailure(thread))
+        ? "unread"
+        : null;
+  const description =
+    attention === "action"
+      ? `${label} · ${gt`Needs attention`}`
+      : attention === "unread"
+        ? `${label} · ${gt`Unread`}`
+        : label;
+  return { status, attention, description };
 }
 
 /** Linear's status circles in Helios's colours: rings for quiet, fills for news. */
@@ -132,18 +158,52 @@ export function StatusGlyph(props: { readonly status: HeliosStatus; readonly cla
   );
 }
 
-/** A thread's status circle, with its words on hover. */
-export function ThreadStatusIcon(props: {
-  readonly thread: EnvironmentThreadShell;
+const THREAD_STATUS_MARKS = {
+  approval: { Icon: ShieldAlertIcon, tone: "text-helios-needs" },
+  input: { Icon: MessageSquareMoreIcon, tone: "text-helios-needs" },
+  plan: { Icon: FileTextIcon, tone: "text-helios-needs" },
+  done: { Icon: CheckIcon, tone: "text-helios-quiet" },
+  failed: { Icon: TriangleAlertIcon, tone: "text-helios-failed" },
+  waiting: { Icon: Clock3Icon, tone: "text-helios-quiet" },
+  idle: { Icon: MessageSquareIcon, tone: "text-helios-quiet" },
+  new: { Icon: MessageSquareIcon, tone: "text-helios-quiet" },
+  settled: { Icon: CheckCheckIcon, tone: "text-helios-quiet" },
+} as const;
+
+export function ThreadStatusMark({ status }: { readonly status: HeliosStatus }) {
+  if (status === "working") return <StatusGlyph status={status} />;
+  const { Icon, tone } = THREAD_STATUS_MARKS[status];
+  return <Icon aria-hidden strokeWidth={1.8} className={cn("size-3.5 shrink-0", tone)} />;
+}
+
+export function ThreadAttentionDot(props: {
+  readonly attention: ThreadAttention | null;
   readonly className?: string;
 }) {
-  const { status, label } = useThreadStatus(props.thread);
+  if (props.attention === null) return null;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "size-1.5 shrink-0 rounded-full",
+        props.attention === "action" ? "bg-helios-needs" : "bg-helios-working",
+        props.className,
+      )}
+    />
+  );
+}
+
+export function ThreadStatusIcon(props: { readonly thread: EnvironmentThreadShell }) {
+  const { status, attention, description } = useThreadStatus(props.thread);
   return (
     <SharedTooltipTrigger
-      label={label}
-      render={<span role="img" aria-label={label} className="inline-flex shrink-0" />}
+      label={description}
+      render={
+        <span role="img" aria-label={description} className="relative inline-flex shrink-0" />
+      }
     >
-      <StatusGlyph status={status} {...(props.className ? { className: props.className } : {})} />
+      <ThreadStatusMark status={status} />
+      <ThreadAttentionDot attention={attention} className="absolute -end-1 -top-0.5 size-1" />
     </SharedTooltipTrigger>
   );
 }
