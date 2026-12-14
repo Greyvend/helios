@@ -113,3 +113,16 @@ it("reopens after a normal close", async () => {
   await setOpen(true);
   await expect.element(page.getByText("Details for thread-b")).toBeVisible();
 });
+
+it("keeps details closed as the window widens until the user opens them", async () => {
+  using fixture = setup();
+  await using screen = await render(<Card threadRef={threadB} inline={false} fixture={fixture} />);
+  const details = page.getByText("Details for thread-b");
+  await expect.element(details).not.toBeInTheDocument();
+  await screen.rerender(<Card threadRef={threadB} inline fixture={fixture} />);
+  await expect.element(details).not.toBeInTheDocument();
+  await act(() => useRightPanelStore.getState().toggleThreadPanel(threadB, "inline"));
+  await expect.element(details).toBeVisible();
+  await act(() => useRightPanelStore.getState().toggleThreadPanel(threadB, "inline"));
+  await expect.element(details).not.toBeInTheDocument();
+});
