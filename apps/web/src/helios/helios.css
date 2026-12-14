@@ -258,7 +258,8 @@
 }
 
 /* New messages: a raised accent pill. The glow layer is a fixed shadow whose opacity pulses three
-   times (opacity stays on the compositor); the count pops when it changes. */
+   times, then breathes slowly until the pill goes; opacity on its own layer stays on the
+   compositor, so the loop does not repaint. The count pops when it changes. */
 .helios-new-messages {
   background: color-mix(in oklab, var(--popover) 90%, var(--primary));
   box-shadow:
@@ -282,7 +283,10 @@
   pointer-events: none;
   box-shadow: 0 0 18px 4px color-mix(in oklab, var(--primary) 55%, transparent);
   opacity: 0.35;
-  animation: helios-new-messages-glow 1.1s ease-in-out 3;
+  will-change: opacity;
+  animation:
+    helios-new-messages-glow 1.1s ease-in-out 3,
+    helios-new-messages-breathe 2.4s ease-in-out 3.3s infinite;
 }
 .helios-new-messages-count {
   animation: helios-new-messages-pop 320ms cubic-bezier(0.3, 1.6, 0.5, 1);
@@ -300,6 +304,15 @@
   }
   50% {
     opacity: 1;
+  }
+}
+@keyframes helios-new-messages-breathe {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.8;
   }
 }
 @keyframes helios-new-messages-pop {
@@ -367,19 +380,33 @@ header:has(+ [data-helios-tabs]) {
 }
 
 /* Home or a project's main chat finished a turn Serge has not seen: its icon wakes, then keeps a
-   steady glow until he opens the chat. The motion runs three times and stops; a loop would repaint all day. */
+   steady glow that breathes until he opens the chat. Only the breathing loops, and it animates
+   opacity alone, which the compositor runs without a repaint. */
 [data-helios-lit] {
   --helios-lit-glow: drop-shadow(0 0 2px var(--warning))
     drop-shadow(0 0 6px color-mix(in srgb, var(--warning) 70%, transparent));
   display: inline-block;
   color: var(--warning);
   filter: var(--helios-lit-glow);
-  animation: helios-wake 1.6s ease-in-out 3;
+  will-change: opacity;
+  animation:
+    helios-wake 1.6s ease-in-out 3,
+    helios-lit-breathe 2.4s ease-in-out 4.8s infinite;
 }
 
 /* The sun's eight rays repeat every 45 degrees, so each turn ends where the next one starts. */
 svg[data-helios-lit] {
-  animation-name: helios-wake-spin;
+  animation-name: helios-wake-spin, helios-lit-breathe;
+}
+
+@keyframes helios-lit-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 @keyframes helios-wake {

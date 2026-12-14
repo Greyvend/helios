@@ -99,8 +99,8 @@ project or picks its emoji icon (T3 Code's project title and icon).
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast,
 whatever the notification settings say (scheduled jobs' threads only on failure). Home and a
 project's main chat show no toast for a finished turn: the Home sun in the top bar, or the
-project's icon on Threads, spins and brightens three times and then keeps a steady glow until the chat is opened
-(`useUnreadActivity`, `helios.css`). The motion stops by design; a loop would repaint all day. A question or an
+project's icon on Threads, spins and brightens three times and then glows, breathing slowly, until the chat is opened
+(`useUnreadActivity`, `helios.css`). Only opacity loops, so the compositor runs it without a repaint. A question or an
 approval stays until closed; the rest close after 5 seconds (`heliosToastTimeout`), the **Helios
 rebuilt** one too. Toasts are small cards just under the top bar at the right (`helios.css`). Closed toasts and **Helios rebuilt** notices stay in the Activity Center. Open it with
 the bell at the top right of the workspace. The list lives in each device's local storage. Two or more toasts stack (Base UI's stack). A click on the stack
@@ -198,7 +198,7 @@ only **Scroll to end** goes to the end (`helios/sendKeepsPlace.ts`). A chat alre
 still follows the new turn and its output. When messages arrived while Serge was away, the chat opens where he
 left it with a teal **New messages** pill above the composer, the count of unread messages on its
 corner (`helios/ThreadReadingControls.tsx`); it jumps to the first one. Its glow pulses three times
-when it shows and each time the count grows, then stays lit.
+when it shows and each time the count grows, then breathes slowly until it goes.
 
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
 terminal of its own and tells the thread how it ended: the command, exit code and the tail of its
@@ -314,7 +314,7 @@ standalone commands and resume),
 button), `timelineRowContext.ts` and `MessagesTimeline.tsx` (`keepComposer` option),
 `useTimelineRewind.ts`, `chatViewSend.ts` and `ChatOverlayHosts.tsx` (`keepComposer` skips the
 composer restore and words the dialog), `localApi.ts` (the styled menu on desktop), `copyThreadReference.ts` (a **Thread copied** toast after every thread or PR link copy), `browserLinkTarget.ts` (Claude artifact links open in the built-in browser),
-`contextMenuFallback.ts` (the `x`, `columns-2`, `arrow-right-to-line` `signal-high` icons; rows highlight without a fade)
+`contextMenuFallback.ts` (the `x`, `columns-2`, `arrow-right-to-line` and `signal-high` icons; rows highlight without a fade),
 `TimelineOverlays.tsx` (`<NewMessagesButton>` in place of **New messages**), `MessagesTimeline.tsx` (`unreadCount`) and
 `ClaudeAdapterV2.ts` (a pinned resume point that compaction dropped resumes at the end; the resume
 prompt skips sessions under `heliosCompactionMinTokens`), and for the compaction floor
