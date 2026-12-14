@@ -190,6 +190,9 @@ A Claude artifact link (`claude.ai/artifact/…`, `claude.ai/code/artifact/…`)
 browser whatever **Open links in** says (`helios/artifactLinks.ts`); Cmd-click still opens the default
 browser.
 
+No control shows the hand cursor, as in Linear: links, buttons, rows and tabs keep the arrow
+(`helios.css`). Drag, resize, zoom and text cursors stay.
+
 Right-click menus use T3 Code's styled DOM menu (icons, shortcut keys, submenus) on desktop too, not
 the native macOS one: `localApi.ts` always calls `showContextMenuFallback`. Menus and popovers are
 no-drag in `helios.css`: over the top bar and the tab row, Electron's window-drag area would take

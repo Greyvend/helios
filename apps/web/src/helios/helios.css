@@ -534,3 +534,28 @@ svg[data-helios-lit] {
   --color-helios-medium: color-mix(in oklab, var(--foreground) 80%, transparent);
   --color-helios-low: color-mix(in oklab, var(--muted-foreground) 75%, transparent);
 }
+
+/* No hand cursor anywhere, as in Linear: links and controls keep the arrow. Drag, resize, zoom and
+   text cursors stay. The class rule is unlayered so it beats `cursor-pointer` and its variants. */
+@layer base {
+  a,
+  button,
+  summary,
+  label,
+  select,
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    cursor: default;
+  }
+}
+[class*="cursor-pointer"],
+.settings-slider,
+.composer-tiptap li[data-checked] > label,
+.composer-tiptap li[data-checked] > label input[type="checkbox"] {
+  cursor: default;
+}
