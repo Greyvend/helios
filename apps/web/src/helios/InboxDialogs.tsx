@@ -34,6 +34,27 @@ import { itemMeta, RiskBadge } from "./ListParts";
 import { SourceIcon } from "./SourceIcon";
 import { canTriageInboxItem, isThreadWork, timeAgo } from "./state";
 
+const LIST_OR_TABLE = /^\s*(?:[-*+]\s|\d+[.)]\s|\|)/;
+
+/**
+ * Agents write a summary as plain lines ("Impact: …"); markdown would run them into one block.
+ * Each line becomes its own paragraph with its leading label in bold. Lists and tables keep their
+ * rows together, and fenced code is left as written.
+ */
+const summaryMarkdown = (text: string) => {
+  if (text.includes("```")) return text;
+  const lines = text
+    .split("\n")
+    .map((line) => line.replace(/^([A-Z][\w '/-]{0,30}):(?=\s)/, "**$1:**"));
+  return lines.reduce(
+    (out, line, index) =>
+      index === 0
+        ? line
+        : `${out}${LIST_OR_TABLE.test(line) && LIST_OR_TABLE.test(lines[index - 1] ?? "") ? "\n" : "\n\n"}${line}`,
+    "",
+  );
+};
+
 const httpsLink = (raw: string | null) => {
   if (raw === null) return null;
   try {
@@ -112,7 +133,11 @@ export function InboxDetailsDialog(props: {
         {hasBody ? (
           <div className="min-h-16 flex-1 overflow-y-auto px-6 pb-5">
             {summary === null ? null : (
-              <ChatMarkdown text={summary} cwd={undefined} className="text-foreground/90" />
+              <ChatMarkdown
+                text={summaryMarkdown(summary)}
+                cwd={undefined}
+                className="text-foreground/90"
+              />
             )}
             {action === undefined ? null : (
               <Callout label={gt`What you need to do`} text={action} />

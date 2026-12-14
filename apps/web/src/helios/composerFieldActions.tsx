@@ -26,3 +26,18 @@ export function FieldActions({ children }: { readonly children: ReactNode }) {
     </>
   );
 }
+
+/**
+ * The focused field's glow: a wave of the accent colour runs around its border while a soft halo
+ * breathes. helios.css shows it only while the field has focus.
+ */
+export function ComposerGlow() {
+  return (
+    <>
+      <span aria-hidden className="helios-composer-halo" />
+      <span aria-hidden className="helios-composer-glow">
+        <span className="helios-composer-wave" />
+      </span>
+    </>
+  );
+}

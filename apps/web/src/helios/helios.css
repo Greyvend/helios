@@ -130,6 +130,75 @@
   }
 }
 
+/* The focused composer field glows like the New messages pill: a wave of the accent runs around
+   its border and a halo breathes. The wave is a large conic gradient that rotates inside a ring
+   mask, and the halo animates opacity only, so the compositor runs both without a repaint. */
+.helios-composer-glow,
+.helios-composer-halo {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  display: none;
+}
+[data-chat-composer-body]:focus-within > .helios-composer-glow,
+[data-chat-composer-body]:focus-within > .helios-composer-halo {
+  display: block;
+}
+.helios-composer-glow {
+  overflow: hidden;
+  padding: 1.5px;
+  background: color-mix(in oklab, var(--primary) 30%, transparent);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+.helios-composer-wave {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    transparent 0 10%,
+    var(--primary) 22%,
+    transparent 34% 60%,
+    color-mix(in oklab, var(--primary) 60%, var(--foreground)) 72%,
+    transparent 84%
+  );
+  will-change: transform;
+  transform: translate(-50%, -50%);
+  animation: helios-composer-wave 6s linear infinite;
+}
+.helios-composer-halo {
+  box-shadow:
+    0 0 0 3px color-mix(in oklab, var(--primary) 10%, transparent),
+    0 0 18px 1px color-mix(in oklab, var(--primary) 35%, transparent);
+  opacity: 0.45;
+  will-change: opacity;
+  animation: helios-composer-pulse 2.6s ease-in-out infinite;
+}
+@keyframes helios-composer-wave {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+@keyframes helios-composer-pulse {
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .helios-composer-wave,
+  .helios-composer-halo {
+    animation: none;
+  }
+}
+
 /* A to-do Serge finished: the row glows, a check pops with a ring and sparks over its risk mark,
    then the row slides off and closes up. One shot each; nothing loops. */
 .helios-leave,

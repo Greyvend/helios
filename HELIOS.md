@@ -53,7 +53,8 @@ thread keeps one ask, a newer one replaces it, and Serge's next message in that 
 The tab's count is this section. **Inbox** below holds items from the sources and manual to-dos.
 **Scan now** sends the inbox scan job's own prompt to its thread, marked as a manual run, so each
 machine reads its sources (say, email by an MCP connector or by Himalaya) the way its job says.
-Dragging an item keeps its place on that device. Done, Later, Dismiss or a reply takes the item off
+An item's summary shows each line as its own paragraph, with a leading `Label:` in bold
+(`InboxDialogs.tsx`). Dragging an item keeps its place on that device. Done, Later, Dismiss or a reply takes the item off
 the list at once while the server catches up; a failure brings it back with a notice. Done and a
 reply also pop a check over the row and play a short chime (`helios/cheer.ts`). **Start a thread** opens a new thread at once,
 in the last used project, with the item's brief in its composer; pick another project in the draft's
@@ -164,7 +165,8 @@ as on screen: no toast for it, and it is marked read.
 The chat composer is compact, like Claude's desktop app (`helios/helios.css`): the field is one
 line high and grows with the text, the attach button sits inside it on the left, and dictation,
 send and stop sit inside it on the right (`helios/composerFieldActions.tsx`; phones keep T3 Code's
-footer). Only the small model controls stay on a bare row under it, right at the bottom of the
+footer). While the field has focus, a teal ring like the **New messages** glow runs around it as a
+slow wave and its halo pulses (`ComposerGlow`; only transform and opacity loop). Only the small model controls stay on a bare row under it, right at the bottom of the
 window. The top bar is 36px, just over its 28px icons; on macOS the window buttons move with it.
 It always stays one line: when the named tabs, the brand and the buttons do not fit, the tabs show
 only their icons, with the name on hover (`helios/navFit.ts` measures the real widths). Search is
@@ -197,7 +199,8 @@ Sending a message never scrolls a chat that is scrolled up: the view stays where
 only **Scroll to end** goes to the end (`helios/sendKeepsPlace.ts`). A chat already at its end
 still follows the new turn and its output. When messages arrived while Serge was away, the chat opens where he
 left it with a teal **New messages** pill above the composer, the count of unread messages on its
-corner (`helios/ThreadReadingControls.tsx`); it jumps to the first one. Its glow pulses three times
+corner (`helios/ThreadReadingControls.tsx`); it jumps to the first one. Only messages from agents,
+other threads and schedules count: Serge's own messages never show the pill (`helios/threadReading.ts`). Its glow pulses three times
 when it shows and each time the count grows, then breathes slowly until it goes.
 
 **Run** on a shell code block in an agent's message (T3 Code's button) now runs the command in a
@@ -301,7 +304,7 @@ confirm; their browser tests follow), `PullRequestDetailPanel.tsx` (`<PullReques
 archived matches, organize unarchives) and `tools.ts` (search `archived` field), `orchestratorMcp.ts`
 (list item `archived`), `McpToolAccess.testkit.ts` (`getShellSnapshot`), `toolkits/core.test.ts` (`archivedThreads` in a snapshot mock), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
 (`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width and its faint fill in place of a ring, `<HeaderStar>` and `<StartThreadButton>` beside the title),
-`index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row, `<FieldActions>` around the primary actions and its slot),
+`index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row, `<FieldActions>` around the primary actions and its slot, `<ComposerGlow>` first in the field body),
 `PanelLayoutControls.tsx` (`useTitlebarPortal` on the panel toggles and maximize),
 `RightPanelTabs.tsx` (`<PanelTabsSlot>` at the end of the tab row),
 `useTimelineFollow.ts` (`sendFollowsEnd`, `scrollToEndAfterSend`), `ChatView.tsx` (`scrollToEndAfterSend` for

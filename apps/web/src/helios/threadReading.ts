@@ -9,14 +9,25 @@ export const isThreadMessageRow = (row: MessagesTimelineRow): row is ThreadMessa
 
 type ReadCursor = Pick<ThreadMessageRow, "id" | "createdAt">;
 
+/** Serge's own messages are never news to him; agents, other threads and schedules are. */
+const fromSerge = ({ message }: ThreadMessageRow) =>
+  message.role === "user" &&
+  message.createdBy !== "agent" &&
+  message.senderThreadId === undefined &&
+  message.linkedSender === undefined &&
+  message.scheduledTaskId === undefined;
+
 function firstUnreadMessage(
   messages: ReadonlyArray<ThreadMessageRow>,
   through: ReadCursor,
 ): ThreadMessageRow | undefined {
   const index = messages.findIndex((row) => row.id === through.id);
-  return index < 0
-    ? messages.find((row) => Date.parse(row.createdAt) > Date.parse(through.createdAt))
-    : messages[index + 1];
+  const start =
+    index < 0
+      ? messages.findIndex((row) => Date.parse(row.createdAt) > Date.parse(through.createdAt))
+      : index + 1;
+  if (start < 0) return undefined;
+  return messages.slice(start).find((row) => !fromSerge(row));
 }
 
 const rememberedReadCursors = new Map<string, ReadCursor>();
@@ -37,6 +48,10 @@ export function useThreadReading(
 
   const firstUnread =
     current.through === undefined ? undefined : firstUnreadMessage(messages, current.through);
+  const unreadCount =
+    firstUnread === undefined
+      ? 0
+      : messages.slice(messages.indexOf(firstUnread)).filter((row) => !fromSerge(row)).length;
   const dividerId = current.dividerId ?? (!following ? firstUnread?.id : undefined);
 
   const markThrough = (row: ThreadMessageRow) => {
@@ -60,7 +75,7 @@ export function useThreadReading(
     setVisit({ threadKey, through, dividerId });
   };
 
-  return { firstUnread, dividerId, markThrough };
+  return { firstUnread, dividerId, unreadCount, markThrough };
 }
 
 export function findThreadExchanges(
