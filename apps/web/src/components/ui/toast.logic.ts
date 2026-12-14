@@ -41,6 +41,7 @@ export function buildVisibleToastLayout<TToast extends object>(
   visibleToasts: readonly (TToast & ToastWithLayoutProps)[],
 ): {
   frontmostHeight: number;
+  expandedHeight: number;
   items: VisibleToastLayoutItem<TToast & ToastWithLayoutProps>[];
 } {
   let fullIndex = 0;
@@ -81,6 +82,7 @@ export function buildVisibleToastLayout<TToast extends object>(
 
   return {
     frontmostHeight: normalizeToastHeight(frontmostLiveToast?.height),
+    expandedHeight: liveOffsetY,
     items,
   };
 }

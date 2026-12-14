@@ -265,6 +265,20 @@
   -webkit-app-region: no-drag;
 }
 
+/* The cards are absolutely positioned, so Electron needs a sized no-drag viewport over the header. */
+[data-slot="toast-viewport"] {
+  min-height: var(--toast-frontmost-height);
+}
+
+[data-slot="toast-viewport"][data-expanded] {
+  min-height: var(--toast-expanded-height);
+}
+
+[data-slot="toast-viewport"],
+[data-slot="toast-viewport"] > * {
+  -webkit-app-region: no-drag;
+}
+
 /* Toasts: small cards just under the top bar, close to the window's right edge. */
 @media (min-width: 640px) {
   [data-slot="toast-viewport"] {
@@ -274,12 +288,6 @@
 
   [data-slot="toast-viewport"][data-position*="top"] {
     top: calc(var(--workspace-topbar-height) + 0.5rem);
-  }
-
-  /* That spot is over the tab row, an Electron drag region that would swallow the toast's clicks. */
-  [data-slot="toast-viewport"],
-  [data-slot="toast-viewport"] > * {
-    -webkit-app-region: no-drag;
   }
 
   [data-slot="toast-viewport"] > [data-type] > :has([data-slot="toast-title"]) {

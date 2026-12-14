@@ -8,7 +8,41 @@ import { activityStore, clearActivity, recordActivity } from "./activity";
 
 const clearAll = () => page.getByRole("button", { name: /^Clear all/ });
 
+it("keeps toast actions inside the desktop viewport's non-draggable area", async () => {
+  toastManager.close();
+  await using _screen = await render(<ToastProvider>{null}</ToastProvider>);
+
+  toastManager.add({
+    type: "warning",
+    title: "Input needed",
+    actionProps: { children: "Open thread" },
+    timeout: 0,
+  });
+  const action = page.getByRole("button", { name: "Open thread" });
+  await expect.element(action).toBeVisible();
+
+  const actionIsInsideViewport = () => {
+    const button = action.element();
+    const bounds = button.getBoundingClientRect();
+    const viewport = button.closest('[data-slot="toast-viewport"]')!;
+    const area = viewport.getBoundingClientRect();
+    return (
+      bounds.top >= area.top &&
+      bounds.bottom <= area.bottom &&
+      bounds.left >= area.left &&
+      bounds.right <= area.right
+    );
+  };
+  await expect.poll(actionIsInsideViewport).toBe(true);
+
+  toastManager.add({ type: "info", title: "Helios rebuilt", timeout: 0 });
+  await page.getByText("Helios rebuilt").click();
+  await expect.element(action).toBeVisible();
+  await expect.poll(actionIsInsideViewport).toBe(true);
+});
+
 it("puts Clear all on the top card, swaps it for that card's close on hover, and closes every toast", async () => {
+  toastManager.close();
   clearActivity();
   recordActivity({ id: "done", kind: "completed", title: "Thread completed", detail: "A" });
   await using _screen = await render(<ToastProvider>{null}</ToastProvider>);
