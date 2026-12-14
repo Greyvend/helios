@@ -414,6 +414,10 @@ const make = Effect.gen(function* () {
       WHERE command_id GLOB 'scheduled-task:*'
         AND command_type = 'thread.create' AND status = 'accepted'
       UNION
+      SELECT thread_id AS "threadId", 'scheduled' AS kind
+      FROM scheduled_tasks
+      WHERE thread_id IS NOT NULL
+      UNION
       SELECT thread_id AS "threadId", 'imported' AS kind
       FROM helios_thread_sources
       ORDER BY "threadId", kind`;

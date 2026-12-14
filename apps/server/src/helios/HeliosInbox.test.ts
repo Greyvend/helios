@@ -313,6 +313,12 @@ it.layer(layer)("HeliosInbox", (it) => {
                ('scheduled-task:existing', 't1', 'turn.start', '2026-12-01T12:00:00Z', 2, 'accepted')`;
       yield* sql`INSERT INTO helios_thread_sources (session_id, thread_id, fingerprint)
         VALUES ('session-1', 't3', 'fingerprint')`;
+      yield* sql`INSERT INTO scheduled_tasks
+        (task_id, title, prompt, enabled, schedule_json, project_id, thread_id,
+         workspace_strategy_json, model_selection_json, runtime_mode, interaction_mode, created_by,
+         creation_source, created_at, updated_at, last_run_status, run_count)
+        VALUES ('watch', 'Watch', 'Check', 1, '{}', 'project', 't7', '{}', '{}', 'auto', 'default',
+                'user', 'web', ${at}, ${at}, 'never', 0)`;
       const inbox = yield* HeliosInbox.HeliosInbox;
       const [first] = yield* inbox
         .subscribe({ includeThreadPreviews: true })
@@ -327,7 +333,7 @@ it.layer(layer)("HeliosInbox", (it) => {
         t5: "lead",
         t6: "mcp:lead-2",
       });
-      expect(first?.scheduledThreadIds).toEqual(["t2"]);
+      expect(first?.scheduledThreadIds).toEqual(["t2", "t7"]);
       expect(first?.importedThreadIds).toEqual(["t3"]);
       expect((yield* inbox.snapshot({})).threadTickets).toBeUndefined();
     }),

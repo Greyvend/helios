@@ -1,10 +1,25 @@
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import type { EnvironmentId, HeliosJobReport, ScheduledTask } from "@t3tools/contracts";
-import { Link, useNavigate } from "@tanstack/react-router";
+import {
+  type AtomCommandResult,
+  isAtomCommandInterrupted,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useAtomValue } from "@effect/atom-react";
 import { part, plural, useGT } from "gt-react";
-import { MessageSquareIcon, PlayIcon } from "lucide-react";
+import { InboxIcon, PencilIcon, PlayIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 
+import { requestConfirmDialog } from "~/confirmDialog";
+import {
+  ScheduledTaskEditorDialog,
+  WebhookDeliveriesDialog,
+} from "~/components/settings/ScheduledTasksSettings";
+import { SettingsScopeProvider } from "~/components/settings/SettingsScopeContext";
+import { Button } from "~/components/ui/button";
 import { SidebarInset } from "~/components/ui/sidebar";
+import { stackedThreadToast, toastManager } from "~/components/ui/toast";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { Switch } from "~/components/ui/switch";
 import { WorkspacePageHeader } from "~/components/WorkspacePageHeader";
@@ -15,9 +30,11 @@ import { useThreadShell } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
 import { serverEnvironment } from "~/state/server";
+import { readEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { IconAction } from "./ListParts";
+import { IconAction, ROW_LINK_CLASS, rowLinkProps } from "./ListParts";
+import { openPane } from "./panes";
 import { heliosInboxLive, timeAgo } from "./state";
 import { StatusGlyph } from "./StatusIcon";
 
@@ -52,10 +69,14 @@ function useDescribeSchedule() {
   };
 }
 
-/** Every recurring job in one place, with what it last found, so none needs a chat kept open. */
+/**
+ * Every recurring job in one place, with what it last found, so none needs a chat kept open. Jobs
+ * are edited here, not in Settings: a row opens its thread, and its buttons edit, run or delete it.
+ */
 export function SchedulesPage() {
   const gt = useGT();
   const navigate = useNavigate();
+  const target = useSearch({ from: "/_chat/schedules" });
   const describe = useDescribeSchedule();
   const environmentId = usePrimaryEnvironmentId();
   const tasks = useEnvironmentQuery(
@@ -73,16 +94,46 @@ export function SchedulesPage() {
   const runNow = useAtomCommand(serverEnvironment.runScheduledTaskNow, {
     label: "helios schedule run now",
   });
+  const remove = useAtomCommand(serverEnvironment.deleteScheduledTask, {
+    label: "helios schedule delete",
+  });
   const [running, setRunning] = useState<ReadonlySet<string>>(new Set());
+  // undefined: closed; null: a new schedule; a task: that task's editor.
+  const [editor, setEditor] = useState<ScheduledTask | null | undefined>(undefined);
+  const [deliveries, setDeliveries] = useState<ScheduledTask | null>(null);
 
   const list = (tasks.data?.tasks ?? []).toSorted(
     (a, b) => Number(b.enabled) - Number(a.enabled) || a.title.localeCompare(b.title),
   );
 
+  // A link to a task's editor (from a chat, or the old Settings page) opens it once it loads.
+  const [openedLink, setOpenedLink] = useState<string | undefined>();
+  const linked =
+    target.taskId === undefined ? undefined : list.find((task) => task.id === target.taskId);
+  if (linked !== undefined && openedLink !== linked.id) {
+    setOpenedLink(linked.id);
+    if (editor === undefined) setEditor(linked);
+  }
+  const closeEditor = () => {
+    setEditor(undefined);
+    if (target.taskId !== undefined) void navigate({ to: "/schedules", search: {}, replace: true });
+  };
+
+  const failed = (result: AtomCommandResult<unknown, unknown>) => {
+    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    toastManager.add(
+      stackedThreadToast({
+        type: "error",
+        title: gt`Could not update the schedule`,
+        description: String(squashAtomCommandFailure(result)),
+      }),
+    );
+  };
+
   const run = async (task: ScheduledTask) => {
     if (environmentId === null) return;
     setRunning((current) => new Set(current).add(task.id));
-    await runNow({ environmentId, input: { id: task.id } });
+    failed(await runNow({ environmentId, input: { id: task.id } }));
     setRunning((current) => {
       const next = new Set(current);
       next.delete(task.id);
@@ -90,22 +141,34 @@ export function SchedulesPage() {
     });
   };
 
+  const erase = async (task: ScheduledTask) => {
+    if (environmentId === null) return;
+    if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
+    const message = `${gt`Delete "${{ title: task.title }}"?`}\n${gt`This cannot be undone.`}`;
+    const confirmed =
+      (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
+    if (confirmed) failed(await remove({ environmentId, input: { id: task.id } }));
+  };
+
+  const open = (task: ScheduledTask, beside: boolean) => {
+    if (environmentId === null) return;
+    if (task.threadId === null) {
+      setEditor(task);
+      return;
+    }
+    const ref = { environmentId, threadId: task.threadId };
+    if (beside) openPane(ref);
+    else void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(ref) });
+  };
+
   return (
     <SidebarInset {...workspaceAreaProps("schedules", 1)} className="h-dvh min-h-0 overflow-hidden">
       <WorkspacePageHeader electron={isElectron} className="border-b">
         <h1 className="truncate font-medium text-sm">{gt`Schedules`}</h1>
         <span className="text-muted-foreground text-xs tabular-nums">{list.length}</span>
-        <div className="ml-auto flex items-center gap-3 text-xs">
-          <Link to="/workflows" className="text-muted-foreground hover:text-foreground">
-            {gt`Workflows`}
-          </Link>
-          <Link
-            to="/settings/scheduled-tasks"
-            className="text-muted-foreground hover:text-foreground"
-          >
-            {gt`Edit in settings`}
-          </Link>
-        </div>
+        {environmentId === null ? null : (
+          <NewScheduleButton environmentId={environmentId} onClick={() => setEditor(null)} />
+        )}
       </WorkspacePageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-gutter-both">
         <div className="flex w-full flex-col py-1">
@@ -122,25 +185,61 @@ export function SchedulesPage() {
               environmentId={environmentId}
               schedule={describe(task)}
               running={running.has(task.id)}
+              onOpen={(beside) => open(task, beside)}
               onRun={() => void run(task)}
+              onDeliveries={() => setDeliveries(task)}
+              onEdit={() => setEditor(task)}
+              onDelete={() => void erase(task)}
               onToggle={(enabled) =>
                 environmentId === null
                   ? undefined
-                  : void toggle({ environmentId, input: { id: task.id, enabled } })
-              }
-              onOpenThread={(threadId) =>
-                environmentId === null
-                  ? undefined
-                  : void navigate({
-                      to: "/$environmentId/$threadId",
-                      params: buildThreadRouteParams({ environmentId, threadId }),
-                    })
+                  : void toggle({ environmentId, input: { id: task.id, enabled } }).then(failed)
               }
             />
           ))}
         </div>
       </div>
+      {environmentId !== null && editor !== undefined ? (
+        // The editor reads the Settings scope for its environment and project pickers.
+        <SettingsScopeProvider search={{}} onChange={() => {}}>
+          <ScheduledTaskEditorDialog
+            key={editor?.id ?? "new"}
+            initialEnvironmentId={environmentId}
+            task={editor}
+            onClose={closeEditor}
+          />
+        </SettingsScopeProvider>
+      ) : null}
+      {environmentId !== null && deliveries !== null ? (
+        <WebhookDeliveriesDialog
+          environmentId={environmentId}
+          task={deliveries}
+          onClose={() => setDeliveries(null)}
+        />
+      ) : null}
     </SidebarInset>
+  );
+}
+
+function NewScheduleButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly onClick: () => void;
+}) {
+  const gt = useGT();
+  const canCreate = useAtomValue(
+    serverEnvironment.upsertScheduledTask.permissionAtom(props.environmentId),
+  );
+  return (
+    <Button
+      size="xs"
+      variant="ghost-muted"
+      className="ml-auto"
+      disabled={!canCreate}
+      onClick={props.onClick}
+    >
+      <PlusIcon className="size-3" />
+      {gt`New schedule`}
+    </Button>
   );
 }
 
@@ -150,9 +249,12 @@ function TaskRow(props: {
   readonly environmentId: EnvironmentId | null;
   readonly schedule: string;
   readonly running: boolean;
+  readonly onOpen: (beside: boolean) => void;
   readonly onRun: () => void;
+  readonly onDeliveries: () => void;
+  readonly onEdit: () => void;
+  readonly onDelete: () => void;
   readonly onToggle: (enabled: boolean) => void;
-  readonly onOpenThread: (threadId: NonNullable<ScheduledTask["threadId"]>) => void;
 }) {
   const gt = useGT();
   const { task } = props;
@@ -161,6 +263,9 @@ function TaskRow(props: {
     props.environmentId === null || task.threadId === null
       ? null
       : { environmentId: props.environmentId, threadId: task.threadId },
+  );
+  const canOperate = useAtomValue(
+    serverEnvironment.upsertScheduledTask.permissionAtom(props.environmentId),
   );
   const failed = task.lastRunStatus === "failed";
   const status =
@@ -184,8 +289,10 @@ function TaskRow(props: {
     .join(" · ");
   return (
     <div
+      {...rowLinkProps(task.title, props.onOpen)}
       className={cn(
-        "group/row flex h-9 items-center gap-2.5 pr-2 pl-3 text-sm hover:bg-accent/50",
+        "group/row flex h-9 items-center gap-2.5 pr-2 pl-3 text-sm",
+        ROW_LINK_CLASS,
         !task.enabled && "opacity-60",
       )}
     >
@@ -217,31 +324,52 @@ function TaskRow(props: {
       <span className="w-24 shrink-0 truncate text-end text-muted-foreground text-xs">
         {task.enabled && task.nextRunAt !== null ? timeAgo(task.nextRunAt) : ""}
       </span>
-      {thread === null || task.threadId === null ? null : (
+      {task.schedule.type === "webhook" ? (
         <IconAction
-          label={gt`Open its thread`}
-          tooltip={gt`Open the thread this job runs in`}
-          onClick={() => task.threadId !== null && props.onOpenThread(task.threadId)}
+          label={gt`Deliveries`}
+          tooltip={gt`See the webhook deliveries`}
+          onClick={props.onDeliveries}
         >
-          <MessageSquareIcon />
+          <InboxIcon />
+        </IconAction>
+      ) : (
+        <IconAction
+          label={gt`Run now`}
+          tooltip={gt`Run now, outside its schedule`}
+          disabled={!canOperate || props.running || thread?.runtime?.status === "running"}
+          onClick={props.onRun}
+        >
+          <PlayIcon />
         </IconAction>
       )}
       <IconAction
-        label={gt`Run now`}
-        tooltip={gt`Run now, outside its schedule`}
-        disabled={props.running || thread?.runtime?.status === "running"}
-        onClick={props.onRun}
+        label={gt`Edit`}
+        tooltip={gt`Edit its prompt, schedule and thread`}
+        disabled={!canOperate}
+        onClick={props.onEdit}
       >
-        <PlayIcon />
+        <PencilIcon />
+      </IconAction>
+      <IconAction
+        label={gt`Delete`}
+        tooltip={gt`Delete this schedule`}
+        destructive
+        disabled={!canOperate}
+        onClick={props.onDelete}
+      >
+        <Trash2Icon />
       </IconAction>
       <SharedTooltipTrigger
         label={task.enabled ? gt`On: runs on its schedule` : gt`Off: does not run`}
         render={
-          <Switch
-            aria-label={gt`Enabled`}
-            checked={task.enabled}
-            onCheckedChange={props.onToggle}
-          />
+          <span data-row-control className="flex">
+            <Switch
+              aria-label={gt`Enabled`}
+              checked={task.enabled}
+              disabled={!canOperate}
+              onCheckedChange={props.onToggle}
+            />
+          </span>
         }
       />
     </div>
