@@ -276,3 +276,8 @@ export const heliosTicketGet = createEnvironmentRpcCommand(connectionAtomRuntime
   label: "environment-data:helios:ticket-get",
   tag: WS_METHODS.heliosTicketGet,
 });
+
+export const heliosTicketPriorities = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "environment-data:helios:ticket-priorities",
+  tag: WS_METHODS.heliosTicketPriorities,
+});

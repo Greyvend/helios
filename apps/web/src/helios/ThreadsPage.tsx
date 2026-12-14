@@ -70,7 +70,8 @@ import {
   timeAgo,
   workspaceThreads,
 } from "./state";
-import { RiskIcon, StatusGlyph, ThreadStatusIcon } from "./StatusIcon";
+import { ThreadLeadIcon } from "./PriorityIcon";
+import { RiskIcon, StatusGlyph } from "./StatusIcon";
 import { families, type GraphRow, graphRows } from "./families";
 import { openPane } from "./panes";
 import { ProjectHeading } from "./ProjectHeading";
@@ -631,7 +632,7 @@ function ThreadRow(props: {
       >
         {props.graph === undefined ? null : <TreeLines graph={props.graph} />}
         <span className="flex w-4 shrink-0 justify-center" style={{ marginInlineStart: indent }}>
-          <ThreadStatusIcon thread={thread} />
+          <ThreadLeadIcon thread={thread} ticketId={props.ticket?.id ?? null} />
         </span>
         <div className="flex min-w-0 flex-1 items-center gap-2">
           {onRename === undefined || draftTitle === null ? (

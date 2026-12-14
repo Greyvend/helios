@@ -294,6 +294,15 @@ export type HeliosInboxOpenResult = typeof HeliosInboxOpenResult.Type;
 
 export const HeliosTicketInput = Schema.Struct({ id: TrimmedNonEmptyString });
 
+/** Linear's priority number: 0 no priority, 1 urgent, 2 high, 3 medium, 4 low. */
+export const HeliosTicketPrioritiesInput = Schema.Struct({
+  ids: Schema.Array(TrimmedNonEmptyString).check(Schema.isMaxLength(100)),
+});
+export const HeliosTicketPrioritiesResult = Schema.Struct({
+  priorities: Schema.Record(Schema.String, Schema.Int),
+});
+export type HeliosTicketPrioritiesResult = typeof HeliosTicketPrioritiesResult.Type;
+
 /** Lists a thread under another project. It keeps its folder, branch and conversation. */
 export const HeliosThreadMoveInput = Schema.Struct({ threadId: ThreadId, projectId: ProjectId });
 export const HeliosThreadMoveResult = Schema.Struct({ moved: Schema.Boolean });

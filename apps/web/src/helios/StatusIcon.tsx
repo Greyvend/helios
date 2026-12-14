@@ -194,21 +194,6 @@ export function ThreadAttentionDot(props: {
   );
 }
 
-export function ThreadStatusIcon(props: { readonly thread: EnvironmentThreadShell }) {
-  const { status, attention, description } = useThreadStatus(props.thread);
-  return (
-    <SharedTooltipTrigger
-      label={description}
-      render={
-        <span role="img" aria-label={description} className="relative inline-flex shrink-0" />
-      }
-    >
-      <StatusGlyph status={status} variant="thread" className="size-3" />
-      <ThreadAttentionDot attention={attention} className="absolute -end-1 -top-0.5 size-1" />
-    </SharedTooltipTrigger>
-  );
-}
-
 /** Risk in the place of Linear's priority: bars for low and medium, a filled mark for high. */
 export function RiskIcon(props: { readonly risk: HeliosRisk | null }) {
   const gt = useGT();

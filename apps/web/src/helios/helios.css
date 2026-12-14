@@ -371,4 +371,10 @@ svg[data-helios-lit] {
   --color-helios-done: var(--primary);
   --color-helios-failed: var(--destructive-foreground);
   --color-helios-quiet: var(--muted-foreground);
+  /* Priority runs hot to cold: urgent the theme's red, high between its amber and red, medium the
+     text colour, low and none fading into the page. */
+  --color-helios-urgent: var(--destructive-foreground);
+  --color-helios-high: color-mix(in oklab, var(--warning) 55%, var(--destructive-foreground));
+  --color-helios-medium: color-mix(in oklab, var(--foreground) 80%, transparent);
+  --color-helios-low: color-mix(in oklab, var(--muted-foreground) 75%, transparent);
 }

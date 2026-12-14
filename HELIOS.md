@@ -112,7 +112,12 @@ marks the Activity Center read.
 
 Threads, To-do, Schedules, the tabs and the Activity Center use compact rows and foldable section
 bands. Threads and their tabs show the latest run's status independently of unread activity
-(`helios/StatusIcon.tsx`). A blue dot clears when you open the chat. An amber dot stays while a
+(`helios/StatusIcon.tsx`) while a thread works, waits on Serge or failed; otherwise they show its
+priority as Linear draws it (`helios/PriorityIcon.tsx`): a red square for urgent, then three, two or
+one bars running from orange through the text colour to grey, and dashes for none
+(`--color-helios-{urgent,high,medium,low}`). The priority is the thread's own `priority:<level>`
+tag, set from the row's icon, the tab menu or `helios_thread_tag`, else its topic ticket's Linear
+priority, read in one batched request and cached for 5 minutes (`HeliosLinear.priorities`). A blue dot clears when you open the chat. An amber dot stays while a
 question, approval, or plan still needs a response. Risk sits where Linear puts priority: bars for low and medium, a red mark for high. The
 colours are theme roles (`--color-helios-*` in `helios.css`), so every theme recolours them. Threads
 has a filter field (`/` focuses it) and a **Display** menu for grouping and Tree; a waiting row
@@ -306,7 +311,7 @@ standalone commands and resume),
 button), `timelineRowContext.ts` and `MessagesTimeline.tsx` (`keepComposer` option),
 `useTimelineRewind.ts`, `chatViewSend.ts` and `ChatOverlayHosts.tsx` (`keepComposer` skips the
 composer restore and words the dialog), `localApi.ts` (the styled menu on desktop), `copyThreadReference.ts` (a **Thread copied** toast after every thread or PR link copy), `browserLinkTarget.ts` (Claude artifact links open in the built-in browser),
-`contextMenuFallback.ts` (the `x`, `columns-2` and `arrow-right-to-line` icons; rows highlight without a fade) and
+`contextMenuFallback.ts` (the `x`, `columns-2`, `arrow-right-to-line` and `signal-high` icons; rows highlight without a fade) and
 `ClaudeAdapterV2.ts` (a pinned resume point that compaction dropped resumes at the end; the resume
 prompt skips sessions under `heliosCompactionMinTokens`), and for the compaction floor
 `contextWindow.ts` (`minTokens`), `ChatView.tsx`, `IdleCompaction.ts` and `IdleCompactionService.ts`.

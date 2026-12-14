@@ -1,5 +1,10 @@
-import type { HeliosTicket, HeliosTicketResult } from "@t3tools/contracts";
+import type {
+  HeliosTicket,
+  HeliosTicketPrioritiesResult,
+  HeliosTicketResult,
+} from "@t3tools/contracts";
 import { LINEAR_KIND } from "@t3tools/issue-tracker-linear/shared/issueUrl";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -23,6 +28,28 @@ const QUERY = `query HeliosTicket($id: String!) {
     project { name }
   }
 }`;
+
+// One request for many tickets: an `or` of team key and number. A missing ticket is simply absent,
+// where an aliased `issue(id:)` per ticket would fail the whole batch.
+const PRIORITIES_QUERY = `query HeliosTicketPriorities($filter: IssueFilter!) {
+  issues(filter: $filter, first: 100) { nodes { identifier priority } }
+}`;
+const PRIORITY_TTL_MS = 5 * 60_000;
+
+const PrioritiesReply = Schema.Struct({
+  data: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        issues: Schema.Struct({
+          nodes: Schema.Array(
+            Schema.Struct({ identifier: Schema.String, priority: Schema.Number }),
+          ),
+        }),
+      }),
+    ),
+  ),
+});
+const decodePrioritiesReply = Schema.decodeUnknownOption(PrioritiesReply);
 
 const Named = Schema.NullOr(Schema.Struct({ name: Schema.String }));
 const Reply = Schema.Struct({
@@ -61,6 +88,10 @@ export class HeliosLinear extends Context.Service<
   {
     /** A Linear issue for its hover card, read with the key saved under Settings → Issue trackers. */
     readonly ticket: (id: string) => Effect.Effect<HeliosTicketResult>;
+    /** Linear priorities by ticket id, cached for a few minutes; tickets Linear lacks are left out. */
+    readonly priorities: (
+      ids: ReadonlyArray<string>,
+    ) => Effect.Effect<HeliosTicketPrioritiesResult>;
   }
 >()("t3/helios/HeliosLinear") {}
 
@@ -132,7 +163,67 @@ const make = Effect.gen(function* () {
     return yield* lookup(key.value, id);
   });
 
-  return HeliosLinear.of({ ticket });
+  // Ticket id → its priority (null when Linear has no such ticket) and when it was read.
+  const priorityCache = new Map<
+    string,
+    { readonly priority: number | null; readonly at: number }
+  >();
+
+  const fetchPriorities = (token: string, ids: ReadonlyArray<string>) => {
+    const or = ids.flatMap((id) => {
+      const match = /^([A-Z][A-Z0-9]*)-(\d+)$/.exec(id);
+      return match === null
+        ? []
+        : [{ team: { key: { eq: match[1] } }, number: { eq: Number(match[2]) } }];
+    });
+    return http
+      .execute(
+        HttpClientRequest.post(API_URL).pipe(
+          HttpClientRequest.setHeader("authorization", token),
+          HttpClientRequest.bodyJsonUnsafe({
+            query: PRIORITIES_QUERY,
+            variables: { filter: { or } },
+          }),
+        ),
+      )
+      .pipe(
+        Effect.provideService(FetchHttpClient.RequestInit, { redirect: "error" }),
+        Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+        Effect.flatMap((response) => response.json),
+        Effect.map((body) =>
+          Option.match(decodePrioritiesReply(body), {
+            onNone: () => null,
+            onSome: (reply) => reply.data?.issues.nodes ?? null,
+          }),
+        ),
+        Effect.orElseSucceed(() => null),
+      );
+  };
+
+  const priorities = Effect.fn("HeliosLinear.priorities")(function* (ids: ReadonlyArray<string>) {
+    const now = yield* Clock.currentTimeMillis;
+    const stale = ids.filter((id) => {
+      const cached = priorityCache.get(id);
+      return cached === undefined || now - cached.at > PRIORITY_TTL_MS;
+    });
+    if (stale.length > 0) {
+      const key = yield* token;
+      const nodes = Option.isNone(key) ? null : yield* fetchPriorities(key.value, stale);
+      // A failed read keeps what was cached, so a Linear hiccup does not blank the icons.
+      if (nodes !== null) {
+        const found = new Map(nodes.map((node) => [node.identifier, node.priority]));
+        for (const id of stale) priorityCache.set(id, { priority: found.get(id) ?? null, at: now });
+      }
+    }
+    const result: Record<string, number> = {};
+    for (const id of ids) {
+      const priority = priorityCache.get(id)?.priority;
+      if (priority !== undefined && priority !== null) result[id] = priority;
+    }
+    return { priorities: result };
+  });
+
+  return HeliosLinear.of({ ticket, priorities });
 });
 
 export const layer = Layer.effect(HeliosLinear, make);

@@ -33,6 +33,8 @@ import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { isElectron } from "~/env";
 import { readLocalApi } from "~/localApi";
+import { usePrimaryEnvironmentId } from "~/state/environments";
+import { useEnvironmentQuery } from "~/state/query";
 import { useThreadActions } from "~/hooks/useThreadActions";
 import { ThreadRenameInput } from "~/components/sidebar/SidebarThreadRow";
 import { RENAME_FIELD_CLASS } from "./ListParts";
@@ -47,8 +49,9 @@ import { canForkThread, useForkThread } from "./useForkThread";
 import { useMoveThread } from "./useMoveThread";
 import { useRenameThread } from "./useRenameThread";
 import { isSettled } from "./settled";
-import { pickOrchestrator } from "./state";
-import { StatusGlyph, ThreadAttentionDot, useThreadStatus } from "./StatusIcon";
+import { heliosInboxLive, pickOrchestrator, topicTicket } from "./state";
+import { ThreadLeadGlyph, usePriorityMenu } from "./PriorityIcon";
+import { ThreadAttentionDot, useThreadStatus } from "./StatusIcon";
 import {
   closeOtherTabs,
   closeTab,
@@ -92,6 +95,11 @@ export function HeliosTabs(props: {
   const threads = useQuietThreadShells();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const [notice, setNotice] = useState<string | null>(null);
+  const priorityMenu = usePriorityMenu();
+  const environmentId = usePrimaryEnvironmentId();
+  const inbox = useEnvironmentQuery(
+    environmentId === null ? null : heliosInboxLive({ environmentId, input: {} }),
+  );
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
   const [newTabSession, setNewTabSession] = useState<number | null>(null);
   const newTab = useCommandPaletteStore(
@@ -277,6 +285,19 @@ export function HeliosTabs(props: {
           disabled: !hasFinishedTurn(thread),
         },
         {
+          id: "priority",
+          label: gt`Priority`,
+          icon: "signal-high",
+          disabled: thread === undefined,
+          children:
+            thread === undefined
+              ? []
+              : priorityMenu.items(
+                  thread,
+                  topicTicket(thread, inbox.data?.threadTickets?.[thread.id]) !== null,
+                ),
+        },
+        {
           id: "move",
           label: gt`Move to project`,
           icon: "folder-tree",
@@ -337,6 +358,7 @@ export function HeliosTabs(props: {
       void threadActions.unsettleThread(scopeThreadRef(tab.environmentId, tab.threadId));
     } else if (picked === "rename") setRenaming(key);
     else if (picked === "unread") markUnread(tab);
+    else if (thread !== undefined && priorityMenu.apply(thread, picked)) return;
     else if (picked?.startsWith("move:") && thread !== undefined) {
       const project = destinations.find((candidate) => `move:${candidate.id}` === picked);
       if (project !== undefined) void moveThread(thread, project);
@@ -399,6 +421,7 @@ export function HeliosTabs(props: {
                   onUnpin={() => togglePinTab(tabKey(tab))}
                   onMenu={(event) => void openMenu(event, tab)}
                   renaming={renaming === tabKey(tab)}
+                  ticketId={topicTicket(thread, inbox.data?.threadTickets?.[thread.id])?.id ?? null}
                   onRename={(title) => {
                     setRenaming(null);
                     if (title !== null) renameThread(thread, title);
@@ -474,12 +497,14 @@ function TabButton(props: {
   readonly onUnpin: () => void;
   readonly onMenu: (event: MouseEvent) => void;
   readonly renaming: boolean;
+  /** The Linear ticket the thread is about, for its priority. */
+  readonly ticketId: string | null;
   /** Ends a rename: the new title, or null when cancelled. */
   readonly onRename: (title: string | null) => void;
 }) {
   const gt = useGT();
   const { tab, thread, active } = props;
-  const { status, attention, description } = useThreadStatus(thread);
+  const { attention, description } = useThreadStatus(thread);
   const { listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: tabKey(tab),
     disabled: props.renaming,
@@ -522,7 +547,7 @@ function TabButton(props: {
         />
       }
     >
-      <StatusGlyph status={status} variant="thread" className="size-3" />
+      <ThreadLeadGlyph thread={thread} ticketId={props.ticketId} />
       {props.renaming ? (
         <TabRename title={thread.title} onDone={props.onRename} />
       ) : (

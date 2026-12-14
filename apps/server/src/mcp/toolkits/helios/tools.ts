@@ -113,7 +113,7 @@ const ThreadTagTool = Tool.make("helios_thread_tag", {
     SecureRandom.SecureRandom,
   ],
   description:
-    "Add or remove a tag on a thread. Helios reads `helios:system` to keep a scheduled job's thread out of the Threads view, `helios:orchestrator` for Home, and `helios:project-home` for a project's main chat. Omit `threadId` for this thread.",
+    "Add or remove a tag on a thread. Helios reads `helios:system` to keep a scheduled job's thread out of the Threads view, `helios:orchestrator` for Home, and `helios:project-home` for a project's main chat. `priority:<urgent|high|medium|low|none>` sets the thread's priority, over its Linear ticket's; keep at most one. Omit `threadId` for this thread.",
   parameters: Schema.Struct({
     threadId: Schema.optional(ThreadId),
     tag: ThreadTag,

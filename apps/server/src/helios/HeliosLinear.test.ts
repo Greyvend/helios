@@ -87,3 +87,31 @@ it.effect("tells a missing ticket from a refused key and an unreachable Linear",
     });
   }),
 );
+
+it.effect("reads many priorities in one request, leaves out missing tickets and caches them", () =>
+  Effect.gen(function* () {
+    const upstream = vi.fn<typeof fetch>(async (_url, init) => {
+      expect(JSON.parse(String(init?.body)).variables).toEqual({
+        filter: {
+          or: [
+            { team: { key: { eq: "ABC" } }, number: { eq: 12 } },
+            { team: { key: { eq: "NN" } }, number: { eq: 7 } },
+          ],
+        },
+      });
+      return Response.json({
+        data: { issues: { nodes: [{ identifier: "ABC-12", priority: 1 }] } },
+      });
+    });
+    const read = HeliosLinear.use((linear) =>
+      Effect.zip(linear.priorities(["ABC-12", "NN-7"]), linear.priorities(["NN-7", "ABC-12"])),
+    ).pipe(
+      Effect.provide(layer.pipe(Layer.provide(secrets("k")), Layer.provide(FetchHttpClient.layer))),
+      Effect.provideService(FetchHttpClient.Fetch, upstream),
+    );
+    const [first, second] = yield* read;
+    expect(first).toEqual({ priorities: { "ABC-12": 1 } });
+    expect(second).toEqual({ priorities: { "ABC-12": 1 } });
+    expect(upstream).toHaveBeenCalledTimes(1);
+  }),
+);
