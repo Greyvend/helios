@@ -1,6 +1,6 @@
 import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@t3tools/contracts";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import { CheckIcon, MessageSquareIcon } from "lucide-react";
+import { CheckIcon, LinkIcon, MessageSquareIcon } from "lucide-react";
 import { useGT } from "gt-react";
 import { useState } from "react";
 
@@ -11,12 +11,42 @@ import {
   usePullRequestReviewStore,
 } from "~/components/pullRequest/pullRequestReviewStore";
 import { Button } from "~/components/ui/button";
-import { toastManager } from "~/components/ui/toast";
+import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
+import { stackedThreadToast, toastManager } from "~/components/ui/toast";
+import { writeTextToClipboard } from "~/hooks/useCopyToClipboard";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useAtomCommand } from "~/state/use-atom-command";
 
+/** Copies the PR's link on its host (GitHub), so it can be pasted anywhere. */
+function CopyLinkButton(props: { url: string }) {
+  const gt = useGT();
+  const copy = async () => {
+    try {
+      await writeTextToClipboard(props.url);
+      toastManager.add(stackedThreadToast({ type: "success", title: gt`PR link copied` }));
+    } catch {
+      toastManager.add(stackedThreadToast({ type: "error", title: gt`Couldn't copy the PR link` }));
+    }
+  };
+  return (
+    <SharedTooltipTrigger
+      label={gt`Copy PR link`}
+      render={
+        <Button
+          size="icon-xs"
+          variant="outline"
+          aria-label={gt`Copy PR link`}
+          onClick={() => void copy()}
+        />
+      }
+    >
+      <LinkIcon />
+    </SharedTooltipTrigger>
+  );
+}
+
 /**
- * Approve and Comment beside the PR's primary action. Approve acts on the first click; with a
+ * Copy link, then Approve and Comment beside the PR's primary action. Approve acts on the first click; with a
  * review already started (line comments or a summary) it opens that review instead, so nothing
  * goes out unseen.
  */
@@ -41,9 +71,10 @@ export function PullRequestReviewButtons(props: {
     (store) => (store.summaries[reviewKey] ?? "").trim().length > 0,
   );
 
-  if (detail.state !== "open") return null;
-  const canComment = detail.capabilities.comment && detail.viewerPermissions.comment;
+  const open = detail.state === "open";
+  const canComment = open && detail.capabilities.comment && detail.viewerPermissions.comment;
   const canApprove =
+    open &&
     detail.capabilities.review.verdicts.includes("approve") &&
     detail.viewerPermissions.verdicts.includes("approve");
 
@@ -81,6 +112,7 @@ export function PullRequestReviewButtons(props: {
 
   return (
     <>
+      <CopyLinkButton url={detail.url} />
       {canComment ? (
         <Button size="xs" variant="outline" onClick={props.onComment}>
           <MessageSquareIcon />

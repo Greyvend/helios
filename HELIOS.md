@@ -23,7 +23,7 @@ an **orchestrator** that owns a single conversation with you and drives every ot
 | Threads   | Work already underway in Helios. Linked daily priorities appear above starred chats, chats waiting for your input, and the rest grouped by status or project. By project, each project's heading opens its main chat. Settled chats are folded at the bottom. Open a row to enter its chat. |
 | Risk      | Every decision waiting on you carries a green, yellow or red badge for how much a careless yes could hurt.                                                                                                                                                                                  |
 | Schedules | Every recurring job in one place, with last run, next run and what it found. A watch (say, an upstream PR) runs headless and only reaches the inbox when something changed.                                                                                                                 |
-| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue. An open PR's header has **Comment** and **Approve**; Approve acts on the first click.                                                                               |
+| PRs       | Your open PRs with CI, review and draft state, a plain-words summary of each, and links to GitHub and the Linear issue. Every PR's header has a link button that copies its GitHub link; an open PR's also has **Comment** and **Approve**, and Approve acts on the first click.            |
 | Autopilot | Hourly. Reviews active work and reports what needs attention. It acts when the user has explicitly approved a policy for that action.                                                                                                                                                       |
 | Malleable | You can ask the orchestrator to regroup threads, change colors or saved views (data), or to change Helios itself (it opens a thread on this repo).                                                                                                                                          |
 
@@ -290,7 +290,7 @@ text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,
 links, `threadPullRequestHref` on a bare PR link), `RunExecutionService.ts` (Home and thread
 instructions in `appContext`), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`),
 `PullRequestDetailActions.tsx` and `PullRequestActionsMenu.tsx` (merge on the first click, no
-confirm; their browser tests follow), `PullRequestDetailPanel.tsx` (`<PullRequestReviewButtons>` before the primary action) and
+confirm; their browser tests follow), `PullRequestDetailPanel.tsx` (`<PullRequestReviewButtons>`, copy link and review, before the primary action) and
 `PullRequestComposer.tsx` (`openCommentRequest`), `ChatView.tsx`
 (`HeliosChatHeader`, `ArchivedBar` in place of the composer), `CommandPalette.tsx` (`useSettledPaletteItems`,
 `withSettledSection`), `OrchestratorMcpService.ts` (`listThreads` appends archived matches),
