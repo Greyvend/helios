@@ -19,6 +19,37 @@ export function ThreadUnreadDivider() {
   );
 }
 
+/**
+ * The floating jump to the first unread message. Its glow pulses three times when it shows and
+ * each time the count grows, then stays lit: a looping pulse would repaint all day.
+ */
+export function NewMessagesButton(props: { readonly count: number; readonly onClick: () => void }) {
+  const gt = useGT();
+  const count = props.count > 99 ? "99+" : String(props.count);
+  return (
+    <button
+      type="button"
+      data-scroll-to-end="true"
+      onPointerDown={(event) => event.preventDefault()}
+      onClick={props.onClick}
+      className="helios-new-messages pointer-events-auto relative inline-flex h-7 items-center gap-1.5 rounded-full border border-primary/45 bg-popover px-3 font-medium text-primary text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      <span key={props.count} aria-hidden className="helios-new-messages-glow" />
+      <ChevronDownIcon aria-hidden className="size-3.5" />
+      {gt`New messages`}
+      {props.count > 0 ? (
+        <span
+          key={count}
+          aria-hidden
+          className="helios-new-messages-count absolute -top-2 -right-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-background bg-primary px-1 font-bold text-3xs text-primary-foreground tabular-nums"
+        >
+          {count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 export function ThreadExchangeToggle(props: {
   readonly collapsed: boolean;
   readonly request: string;

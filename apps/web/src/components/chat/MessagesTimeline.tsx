@@ -884,6 +884,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const viewportRef = useRef<TimelineViewport | null>(null);
   const navigateTimeline = () => viewportRef.current?.navigate({ releasesFollow: true });
   const hasUnreadBelow = !liveFollowEnabled && unreadIndex >= 0;
+  const unreadCount = reading.firstUnread
+    ? messageRows.length - messageRows.indexOf(reading.firstUnread)
+    : 0;
   const jumpToUnread = () => {
     const index = rows.findIndex((row) => row.id === reading.firstUnread?.id);
     if (index < 0) return;
@@ -1899,7 +1902,12 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 bottom={scrollControl.bottom}
                 summary={scrollControl.summary}
                 onScrollToEnd={scrollControl.onScrollToEnd}
-                {...(hasUnreadBelow ? { onJumpToUnread: jumpToUnread } : {})}
+                {...(hasUnreadBelow
+                  ? {
+                      onJumpToUnread: jumpToUnread,
+                      unreadCount,
+                    }
+                  : {})}
               />
             ) : null}
           </TooltipScrollDismissArea>

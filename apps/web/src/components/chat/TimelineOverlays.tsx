@@ -1,6 +1,8 @@
 import { T } from "gt-react";
 import { ChevronDownIcon, PaperclipIcon } from "lucide-react";
 
+import { NewMessagesButton } from "~/helios/ThreadReadingControls";
+
 import { Button } from "../ui/button";
 
 export function WorkspaceFileDropOverlay() {
@@ -29,7 +31,18 @@ export function ScrollToEndButton(props: {
   readonly summary: string | null;
   readonly onScrollToEnd: () => void;
   readonly onJumpToUnread?: () => void;
+  readonly unreadCount?: number;
 }) {
+  if (props.onJumpToUnread) {
+    return (
+      <div
+        className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-2"
+        style={{ bottom: props.bottom }}
+      >
+        <NewMessagesButton count={props.unreadCount ?? 0} onClick={props.onJumpToUnread} />
+      </div>
+    );
+  }
   return (
     <div
       className="chat-scroll-to-bottom pointer-events-none absolute z-30 flex justify-center py-1.5"
@@ -38,14 +51,14 @@ export function ScrollToEndButton(props: {
       <Button
         data-scroll-to-end="true"
         onPointerDown={(event) => event.preventDefault()}
-        onClick={props.onJumpToUnread ?? props.onScrollToEnd}
+        onClick={props.onScrollToEnd}
         className="pointer-events-auto"
         size="xs"
-        variant={props.onJumpToUnread ? "default" : "glass"}
+        variant="glass"
       >
         <ChevronDownIcon className="size-3.5" />
-        {props.onJumpToUnread ? <T>New messages</T> : <T>Scroll to end</T>}
-        {props.summary === null || props.onJumpToUnread ? null : (
+        <T>Scroll to end</T>
+        {props.summary === null ? null : (
           <span className="text-muted-foreground">
             <span aria-hidden>· </span>
             {props.summary}
