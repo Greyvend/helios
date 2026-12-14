@@ -57,8 +57,8 @@ An item's summary shows each line as its own paragraph, with a leading `Label:` 
 (`InboxDialogs.tsx`). Dragging an item keeps its place on that device. Done, Later, Dismiss or a reply takes the item off
 the list at once while the server catches up; a failure brings it back with a notice. Done and a
 reply also pop a check over the row and play a short chime (`helios/cheer.ts`). **Start a thread** opens a new thread at once,
-in the last used project, with the item's brief in its composer; pick another project in the draft's
-headline, then send. Opening a Claude item imports its transcript and shows the chat in Threads.
+in the last used project, with the item's brief in its composer, and takes the item off the list,
+done and linked to that thread; pick another project in the draft's headline, then send. Opening a Claude item imports its transcript and shows the chat in Threads.
 The chat follows the transcript until someone continues it in Helios. Imported sessions match the
 closest project folder and otherwise appear under No project. Archiving a linked thread marks its
 Inbox item done.

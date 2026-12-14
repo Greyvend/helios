@@ -369,7 +369,13 @@ export function InboxPage() {
           selected.source === "claude" ||
           actions.startThread === null
             ? {}
-            : { onStartThread: () => actions.startThread?.(selected) ?? false })}
+            : {
+                onStartThread: () => {
+                  if (actions.startThread === null) return false;
+                  leave(selected, false, actions.startThread(selected));
+                  return true;
+                },
+              })}
           {...(selectedThread === undefined
             ? {}
             : {

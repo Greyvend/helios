@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { HeliosInboxItem, HeliosInboxState } from "@t3tools/contracts";
+import type { HeliosInboxItem, HeliosInboxState, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useState } from "react";
@@ -68,7 +68,11 @@ export function useInboxActions() {
     });
 
   /** Moves an item to a new state; false, with a notice, when the server refused it. */
-  const setItemState = async (item: HeliosInboxItem, state: HeliosInboxState) => {
+  const setItemState = async (
+    item: HeliosInboxItem,
+    state: HeliosInboxState,
+    threadId?: ThreadId,
+  ) => {
     setNotice(null);
     if (environmentId === null) return false;
     const result = await update({
@@ -76,6 +80,7 @@ export function useInboxActions() {
       input: {
         ids: [item.id],
         state,
+        ...(threadId === undefined ? {} : { threadId }),
         ...(state === "later" ? { snoozedUntil: tomorrowMorning() } : {}),
       },
     });
@@ -125,11 +130,14 @@ export function useInboxActions() {
     });
   };
 
-  /** Opens a new thread in the last used project, its composer holding the item's brief. */
-  const startThread = (item: HeliosInboxItem) => {
+  /**
+   * Opens a new thread in the last used project, its composer holding the item's brief, and hands
+   * the item to that thread: it leaves the Inbox, linked to the thread. Resolves false on failure.
+   */
+  const startThread = async (item: HeliosInboxItem) => {
     if (defaultProjectRef === null) return false;
-    void handleNewThread(defaultProjectRef, { prompt: threadBrief(item) });
-    return true;
+    const started = await handleNewThread(defaultProjectRef, { prompt: threadBrief(item) });
+    return started === null ? false : setItemState(item, "done", started.threadId);
   };
 
   /** Opens where an item came from: its thread in Helios, else its page in the browser. */
