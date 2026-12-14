@@ -28,6 +28,7 @@ export function ScrollToEndButton(props: {
   readonly bottom: number;
   readonly summary: string | null;
   readonly onScrollToEnd: () => void;
+  readonly onJumpToUnread?: () => void;
 }) {
   return (
     <div
@@ -37,14 +38,14 @@ export function ScrollToEndButton(props: {
       <Button
         data-scroll-to-end="true"
         onPointerDown={(event) => event.preventDefault()}
-        onClick={props.onScrollToEnd}
+        onClick={props.onJumpToUnread ?? props.onScrollToEnd}
         className="pointer-events-auto"
         size="xs"
-        variant="glass"
+        variant={props.onJumpToUnread ? "default" : "glass"}
       >
         <ChevronDownIcon className="size-3.5" />
-        <T>Scroll to end</T>
-        {props.summary === null ? null : (
+        {props.onJumpToUnread ? <T>New messages</T> : <T>Scroll to end</T>}
+        {props.summary === null || props.onJumpToUnread ? null : (
           <span className="text-muted-foreground">
             <span aria-hidden>· </span>
             {props.summary}

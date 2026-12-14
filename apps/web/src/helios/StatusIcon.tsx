@@ -203,7 +203,7 @@ export function ThreadStatusIcon(props: { readonly thread: EnvironmentThreadShel
         <span role="img" aria-label={description} className="relative inline-flex shrink-0" />
       }
     >
-      <StatusGlyph status={status} variant="thread" />
+      <StatusGlyph status={status} variant="thread" className="size-3" />
       <ThreadAttentionDot attention={attention} className="absolute -end-1 -top-0.5 size-1" />
     </SharedTooltipTrigger>
   );

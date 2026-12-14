@@ -163,13 +163,20 @@ import { useStableHandoffRuns, useIncrementalTimelineRows, useStableRows } from 
 import { useClientSettings } from "../../hooks/useSettings";
 import { useAtomValue } from "@effect/atom-react";
 import { serverEnvironment } from "../../state/server";
+import { ThreadExchangeToggle, ThreadUnreadDivider } from "~/helios/ThreadReadingControls";
+import { findThreadExchanges, isThreadMessageRow, useThreadReading } from "~/helios/threadReading";
+import { ScrollToEndButton } from "./TimelineOverlays";
 
-function timelineListStateFor(identity: string): {
+function timelineListStateFor(
+  identity: string,
+  keepReadingPlace: boolean,
+): {
   readonly identity: string;
   readonly rememberedPosition: RememberedTimelinePosition | undefined;
   readonly workGroupViewState: WorkGroupViewState;
 } {
-  const rememberedPosition = readTimelinePosition(identity);
+  const saved = readTimelinePosition(identity);
+  const rememberedPosition = keepReadingPlace && saved ? { ...saved, atEnd: false } : saved;
   return {
     identity,
     rememberedPosition,
@@ -287,6 +294,14 @@ interface MessagesTimelineProps {
 
   listRef: React.RefObject<LegendListRef | null>;
   timelineEntries: ReadonlyArray<TimelineEntry>;
+  trackReading?: boolean;
+  readingReady?: boolean;
+  scrollControl?: {
+    readonly showEnd: boolean;
+    readonly bottom: number;
+    readonly summary: string | null;
+    readonly onScrollToEnd: () => void;
+  };
   latestRun: TimelineLatestRun | null;
   /** The run the screen reader announcer follows; see announcedRun. */
   announcedRun?: { readonly runId: RunId; readonly status: TimelineLatestRun["status"] } | null;
@@ -419,6 +434,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   awaitingRequestId = null,
   listRef,
   timelineEntries,
+  trackReading = false,
+  readingReady = false,
+  scrollControl,
   findOpen = false,
   findExpanded = false,
   findQuery = "",
@@ -486,7 +504,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // Find open at the opening is part of the snapshot: opening find later
   // announces its own navigation (threadFindStore's announceOpening).
   const [listState, setListState] = useState(() => ({
-    ...timelineListStateFor(listIdentityKey),
+    ...timelineListStateFor(listIdentityKey, trackReading),
     findOpenAtOpening: findOpen,
   }));
   const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<RunId>>(
@@ -497,6 +515,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const [expandedAttemptIds, setExpandedAttemptIds] = useState<ReadonlySet<RunAttemptId>>(
     () => listState.rememberedPosition?.disclosures?.attempts ?? new Set(),
+  );
+  const [collapsedExchanges, setCollapsedExchanges] = useState<ReadonlySet<string>>(
+    () => listState.rememberedPosition?.disclosures?.exchanges ?? new Set(),
   );
   // A list that opens on a thread with find open takes the opening step below,
   // so the restore runs and releases follow once for find.
@@ -513,9 +534,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
   let paintedExpandedRunIds = expandedRunIds;
   let paintedExpandedWorkGroupIds = expandedWorkGroupIds;
   let paintedExpandedAttemptIds = expandedAttemptIds;
+  let paintedCollapsedExchanges = collapsedExchanges;
   const identityChanged = listState.identity !== listIdentityKey;
   const { rememberedPosition, workGroupViewState } = identityChanged
-    ? timelineListStateFor(listIdentityKey)
+    ? timelineListStateFor(listIdentityKey, trackReading)
     : listState;
   if (identityChanged) {
     setPlayingAudioRows(new Map());
@@ -536,6 +558,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     setExpandedRunIds(paintedExpandedRunIds);
     setExpandedWorkGroupIds(paintedExpandedWorkGroupIds);
     setExpandedAttemptIds(paintedExpandedAttemptIds);
+    paintedCollapsedExchanges = rememberedPosition?.disclosures?.exchanges ?? new Set();
+    setCollapsedExchanges(paintedCollapsedExchanges);
   }
   const citationThreadRef = parseScopedThreadKey(routeThreadKey);
   const openPullRequest = useOpenPrLink(citationThreadRef ?? undefined);
@@ -749,7 +773,31 @@ const ConversationTimeline = memo(function ConversationTimeline({
     toolCallVisibility,
     revealedMessageId,
   });
-  const rows = useStableRows(rawRows, listIdentityKey);
+  const stableRows = useStableRows(rawRows, listIdentityKey);
+  const messageRows = trackReading ? stableRows.filter(isThreadMessageRow) : [];
+  const reading = useThreadReading(
+    trackReading ? listIdentityKey : null,
+    messageRows,
+    liveFollowEnabled,
+  );
+  const exchanges = trackReading ? findThreadExchanges(stableRows) : undefined;
+  const unreadIndex = reading.firstUnread ? stableRows.indexOf(reading.firstUnread) : -1;
+  const hiddenRows = new Set<string>();
+  const foldedExchanges = new Set<string>();
+  const canFoldExchanges = !findOpen && citationRequest === null;
+  if (canFoldExchanges && exchanges) {
+    for (const id of paintedCollapsedExchanges) {
+      const exchange = exchanges.get(id);
+      if (exchange === undefined || (unreadIndex >= 0 && unreadIndex <= exchange.end)) continue;
+      foldedExchanges.add(id);
+      for (let index = exchange.start + 1; index <= exchange.end; index += 1) {
+        const row = stableRows[index];
+        if (row !== undefined) hiddenRows.add(row.id);
+      }
+    }
+  }
+  const rows =
+    hiddenRows.size > 0 ? stableRows.filter((row) => !hiddenRows.has(row.id)) : stableRows;
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(
@@ -835,6 +883,28 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const listOpenedOn = nextOpening.mounted ? nextOpening.identity : null;
   const viewportRef = useRef<TimelineViewport | null>(null);
   const navigateTimeline = () => viewportRef.current?.navigate({ releasesFollow: true });
+  const hasUnreadBelow = !liveFollowEnabled && unreadIndex >= 0;
+  const jumpToUnread = () => {
+    const index = rows.findIndex((row) => row.id === reading.firstUnread?.id);
+    if (index < 0) return;
+    navigateTimeline();
+    void listRef.current?.scrollToIndex({
+      index,
+      animated: !prefersReducedMotion,
+      viewOffset: CHAT_TIMELINE_ANCHOR_OFFSET,
+      viewPosition: 0,
+    });
+  };
+  const toggleExchange = (id: string) => {
+    navigateTimeline();
+    preserveDisclosurePosition(id, true);
+    setCollapsedExchanges((existing) => {
+      const next = new Set(existing);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   const restoreReady = restoringThreadPosition && rows.length > 0;
   // Z: syncs LegendList's scroll position with which thread it shows. The list
   // is not keyed per thread and reports no "new data" event, and the restore
@@ -1060,6 +1130,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             runs: paintedExpandedRunIds,
             workGroups: paintedExpandedWorkGroupIds,
             attempts: paintedExpandedAttemptIds,
+            exchanges: paintedCollapsedExchanges,
             workGroupState: workGroupViewState,
           },
         };
@@ -1068,6 +1139,25 @@ const ConversationTimeline = memo(function ConversationTimeline({
       }
     }
     return isAtEnd;
+  };
+  const rememberReadThrough = (atEnd: boolean) => {
+    if (!trackReading || !readingReady || findOpen || citationPositioning || document.hidden)
+      return;
+    const list = listRef.current;
+    const state = list?.getState();
+    const viewport = list?.getScrollableNode();
+    if (!state || !viewport || state.data !== rows) return;
+    const edge = viewport.getBoundingClientRect().bottom - contentInsetEndAdjustment;
+    const atVisibleEnd =
+      atEnd && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1;
+    const last = atVisibleEnd
+      ? messageRows.at(-1)
+      : rows.slice(state.startBuffered, state.endBuffered + 1).findLast((row, index) => {
+          if (!isThreadMessageRow(row) || foldedExchanges.has(row.id)) return false;
+          const element = state.elementAtIndex(state.startBuffered + index);
+          return element !== undefined && element.getBoundingClientRect().bottom <= edge + 1;
+        });
+    if (last && isThreadMessageRow(last)) reading.markThrough(last);
   };
   // A follow release without a scroll after it would leave the position
   // remembered as following.
@@ -1167,6 +1257,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     if (restoringThreadPosition || listRef.current?.getState?.().data !== rows) return;
     const isAtEnd = rememberPosition(liveFollowEnabled && !anchoredEndSpace);
     if (isAtEnd !== undefined && !citationPositioning) {
+      rememberReadThrough(isAtEnd && !anchoredEndSpace);
       onIsAtEndChange(isAtEnd);
     }
     scheduleMinimapRefresh();
@@ -1175,6 +1266,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
     }
   };
   const handleScrollStable = useStableCallback(handleScroll);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records the visible messages when cached data finishes hydrating without a scroll event
+  useLayoutEffect(() => {
+    if (trackReading && readingReady && !restoringThreadPosition) handleScrollStable();
+  }, [handleScrollStable, readingReady, restoringThreadPosition, trackReading]);
   const historyHasMore = historyControls?.hasMoreHistory ?? false;
   const historyLoading = historyControls?.loading ?? false;
   const historyError = historyControls?.error ?? null;
@@ -1633,7 +1728,17 @@ const ConversationTimeline = memo(function ConversationTimeline({
           data-timeline-root="true"
         >
           <AudioPreviewUnmountContext value={onAudioUnmount}>
-            <TimelineRowContent row={item} />
+            {reading.dividerId === item.id ? <ThreadUnreadDivider /> : null}
+            {canFoldExchanges &&
+            exchanges?.has(item.id) &&
+            (unreadIndex < 0 || (exchanges.get(item.id)?.end ?? -1) < unreadIndex) ? (
+              <ThreadExchangeToggle
+                collapsed={foldedExchanges.has(item.id)}
+                request={exchanges.get(item.id)?.request.message.text ?? ""}
+                onToggle={() => toggleExchange(item.id)}
+              />
+            ) : null}
+            {foldedExchanges.has(item.id) ? null : <TimelineRowContent row={item} />}
           </AudioPreviewUnmountContext>
         </div>
       </div>
@@ -1645,6 +1750,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
     sharedState,
     gapRowsKey,
     gapLoading: gapSeamsByRow.size > 0 && historyLoading,
+    dividerId: reading.dividerId,
+    foldedExchanges,
+    exchanges,
   };
   const timelineListFooter = (
     <TimelineListFooter
@@ -1786,6 +1894,14 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 });
               }}
             />
+            {scrollControl && !findOpen && (scrollControl.showEnd || hasUnreadBelow) ? (
+              <ScrollToEndButton
+                bottom={scrollControl.bottom}
+                summary={scrollControl.summary}
+                onScrollToEnd={scrollControl.onScrollToEnd}
+                {...(hasUnreadBelow ? { onJumpToUnread: jumpToUnread } : {})}
+              />
+            ) : null}
           </TooltipScrollDismissArea>
         </TimelineRowActivityCtx>
       </MarkdownFindContext>

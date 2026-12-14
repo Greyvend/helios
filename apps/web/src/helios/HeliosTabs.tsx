@@ -522,7 +522,7 @@ function TabButton(props: {
         />
       }
     >
-      <StatusGlyph status={status} variant="thread" />
+      <StatusGlyph status={status} variant="thread" className="size-3" />
       {props.renaming ? (
         <TabRename title={thread.title} onDone={props.onRename} />
       ) : (

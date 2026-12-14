@@ -1106,11 +1106,13 @@ describe("MessagesTimeline citations", () => {
     routeThreadKey,
     citationRequest,
     sendMessageId,
+    trackReading = false,
   }: {
     entries: Entry[];
     routeThreadKey: string;
     citationRequest: NonNullable<TimelineProps["citationRequest"]> | null;
     sendMessageId?: MessageId;
+    trackReading?: boolean;
   }) {
     const [staticProps] = useState(baseProps);
     const listRef = useRef<LegendListRef | null>(null);
@@ -1145,8 +1147,20 @@ describe("MessagesTimeline citations", () => {
           liveFollowEnabled={follow.timelineLiveFollowEnabled}
           onIsAtEndChange={follow.onIsAtEndChangeStable}
           onViewportAttach={follow.attachTimelineViewport}
+          trackReading={trackReading}
+          readingReady={trackReading}
+          {...(trackReading
+            ? {
+                scrollControl: {
+                  showEnd: follow.showScrollToBottom,
+                  summary: null,
+                  bottom: 4,
+                  onScrollToEnd: () => follow.scrollToEnd(true),
+                },
+              }
+            : {})}
         />
-        {follow.showScrollToBottom ? (
+        {!trackReading && follow.showScrollToBottom ? (
           <ScrollToEndButton
             summary={null}
             bottom={4}
@@ -1202,6 +1216,67 @@ describe("MessagesTimeline citations", () => {
     await expect
       .element(screen.getByRole("button", { name: "Scroll to end" }))
       .not.toBeInTheDocument();
+  });
+
+  it("keeps the previous viewport and jumps to a new report when returning to a thread", async () => {
+    setup();
+    const key = "environment-local:thread-catch-up";
+    const entries = Array.from({ length: 10 }, (_, index) => [
+      message(`Earlier question ${index}`, {}, `catch-up-user-${index}`),
+      message(`Earlier answer ${index}`, { role: "assistant" }, `catch-up-answer-${index}`),
+    ]).flat();
+    const report = message(
+      `Worker report\n\n${"One more result to review.\n\n".repeat(24)}`,
+      { senderThreadId: ThreadId.make("worker-thread") },
+      "catch-up-report",
+    );
+    const timeline = (thread: string, rows: Entry[]) => (
+      <CitationFollowTimeline
+        entries={rows}
+        routeThreadKey={thread}
+        citationRequest={null}
+        trackReading
+      />
+    );
+    await using screen = await renderElement(timeline(key, entries));
+    const viewport = screen.container.querySelector<HTMLElement>(".messages-timeline-scroll")!;
+    await vi.waitFor(() => {
+      expect(viewport.scrollTop).toBeGreaterThan(0);
+      expect(viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight).toBeLessThan(3);
+    });
+    const before = viewport.scrollTop;
+    await screen.rerender(
+      timeline("environment-local:thread-elsewhere", [message("Another chat")]),
+    );
+    await screen.rerender(timeline(key, [...entries, report]));
+    const jump = screen.getByRole("button", { name: "New messages" });
+    await expect.element(jump).toBeVisible();
+    expect(Math.abs(viewport.scrollTop - before)).toBeLessThan(4);
+    await jump.click();
+    await expect.element(screen.getByRole("separator", { name: "New messages" })).toBeVisible();
+    await expect.element(screen.getByText("Worker report", { exact: true })).toBeVisible();
+  });
+
+  it("folds a request and its response without folding the next thread report", async () => {
+    setup();
+    await using screen = await renderTimeline(
+      [
+        message("Check the staging build"),
+        message("The staging build passed", { role: "assistant" }, "folded-answer"),
+        message(
+          "A report from a separate worker",
+          { senderThreadId: ThreadId.make("worker") },
+          "other-report",
+        ),
+      ],
+      { trackReading: true, readingReady: true },
+    );
+    await screen.getByRole("button", { name: "Collapse exchange" }).click();
+    await expect.element(screen.getByText("Check the staging build")).toBeVisible();
+    await expect.element(screen.getByText("The staging build passed")).not.toBeInTheDocument();
+    await expect.element(screen.getByText("A report from a separate worker")).toBeVisible();
+    await screen.getByRole("button", { name: "Expand exchange" }).click();
+    await expect.element(screen.getByText("The staging build passed")).toBeVisible();
   });
 
   it("keeps a scrolled-up place when a message is sent", async () => {
