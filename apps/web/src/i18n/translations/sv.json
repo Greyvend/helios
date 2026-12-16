@@ -8858,56 +8858,6 @@
   "bd7aa952c6b9599f": "Expandera utbytet",
   "92f0fcffc2242d51": "Fäll ihop utbytet",
   "b4a12149b63aba7e": "Infällt utbyte",
-  "a50ebf873ed7e8af": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Klar,",
-        "other": ["Klara ", ["count"], ","]
-      }
-    ]
-  ],
-  "dd9debf2966578d0": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Snoozad,",
-        "other": ["Snoozade ", ["count"], ","]
-      }
-    ]
-  ],
-  "926bd643c8c1d1a2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Lossad,",
-        "other": ["Lossade ", ["count"], ","]
-      }
-    ]
-  ],
-  "4642a70079b3f5cd": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Arkiverad,",
-        "other": ["Arkiverade ", ["count"], ","]
-      }
-    ]
-  ],
-  "3b1a59d8d8eeee6f": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Kastad,",
-        "other": ["Kastade ", ["count"], ","]
-      }
-    ]
-  ],
   "f90f0350d232b28f": "Filter threads",
   "5800d26cbadde60a": "Visning",
   "0ccc1411b897946b": "Grouping",

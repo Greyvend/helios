@@ -9824,66 +9824,6 @@
   "bd7aa952c6b9599f": "Rozwiń wymianę wiadomości",
   "92f0fcffc2242d51": "Zwiń wymianę wiadomości",
   "b4a12149b63aba7e": "Zwinięta wymiana wiadomości",
-  "a50ebf873ed7e8af": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Dokończone,",
-        "few": ["Dokończone ", ["count"], ","],
-        "many": ["Dokończone ", ["count"], ","],
-        "other": ["Dokończone ", ["count"], ","]
-      }
-    ]
-  ],
-  "dd9debf2966578d0": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Uśpione,",
-        "few": ["Uśpione ", ["count"], ","],
-        "many": ["Uśpione ", ["count"], ","],
-        "other": ["Uśpione ", ["count"], ","]
-      }
-    ]
-  ],
-  "926bd643c8c1d1a2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Odpięte,",
-        "few": ["Odpięte ", ["count"], ","],
-        "many": ["Odpięte ", ["count"], ","],
-        "other": ["Odpięte ", ["count"], ","]
-      }
-    ]
-  ],
-  "4642a70079b3f5cd": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Zarchiwizowane,",
-        "few": ["Zarchiwizowane ", ["count"], ","],
-        "many": ["Zarchiwizowane ", ["count"], ","],
-        "other": ["Zarchiwizowane ", ["count"], ","]
-      }
-    ]
-  ],
-  "3b1a59d8d8eeee6f": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Odrzucone,",
-        "few": ["Odrzucone ", ["count"], ","],
-        "many": ["Odrzucone ", ["count"], ","],
-        "other": ["Odrzucone ", ["count"], ","]
-      }
-    ]
-  ],
   "f90f0350d232b28f": "Filter threads",
   "5800d26cbadde60a": "Wyświetlanie",
   "0ccc1411b897946b": "Grouping",

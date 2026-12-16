@@ -95,7 +95,8 @@ Every project has a main chat, its own Home under Helios Home (`helios/ProjectHe
 Threads grouped by project, the project's icon and name open it; the first click starts it, tagged
 `helios:project-home`, and the server gives it standing instructions (`homeInstructions.ts`): it
 starts larger work as chats in the project that report back to it, and moves a chat into the project with `helios_thread_move` when asked. A moved thread keeps its folder and branch; its pull requests go with it; a running thread, or one from a linked environment or in a handoff, stays where it is (`apps/server/src/helios/moveThread.ts`). The heading's menu renames the
-project or picks its emoji icon (T3 Code's project title and icon).
+project or picks its emoji icon (T3 Code's project title and icon). The main chat's header shows
+just the project's icon and name, with no path (`HeliosChatHeader.tsx`).
 
 Every thread notifies: a finished turn, a question, an approval or a failure shows a toast,
 whatever the notification settings say (scheduled jobs' threads only on failure). Home and a
@@ -189,6 +190,9 @@ resume prompt all read it (`heliosCompactionMinTokens` in `packages/contracts/sr
 A Claude artifact link (`claude.ai/artifact/…`, `claude.ai/code/artifact/…`) opens in the built-in
 browser whatever **Open links in** says (`helios/artifactLinks.ts`); Cmd-click still opens the default
 browser.
+
+Settling, snoozing, unstarring or archiving a thread, or discarding a draft, shows a card at the
+bottom right for 5 seconds with **⌘Z to undo** (`helios/ThreadUndoNotice.tsx`).
 
 No control shows the hand cursor, as in Linear: links, buttons, rows and tabs keep the arrow
 (`helios.css`). Drag, resize, zoom and text cursors stay.
@@ -306,7 +310,8 @@ confirm; their browser tests follow), `PullRequestDetailPanel.tsx` (`<PullReques
 `toolkits/orchestrator/handlers.ts` (send unarchives), `toolkits/thread/handlers.ts` (search appends
 archived matches, organize unarchives) and `tools.ts` (search `archived` field), `orchestratorMcp.ts`
 (list item `archived`), `McpToolAccess.testkit.ts` (`getShellSnapshot`), `toolkits/core.test.ts` (`archivedThreads` in a snapshot mock), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
-(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width and its faint fill in place of a ring, `<HeaderStar>` and `<StartThreadButton>` beside the title),
+(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width and its faint fill in place of a ring, `<HeaderStar>` and `<StartThreadButton>` beside the title, `projectHome` shows only the project),
+`showThreadUndoNotice.ts` (exports `threadUndoNoticeSummary`),
 `index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row, `<FieldActions>` around the primary actions and its slot, `<ComposerGlow>` first in the field body),
 `PanelLayoutControls.tsx` (`useTitlebarPortal` on the panel toggles and maximize),
 `RightPanelTabs.tsx` (`<PanelTabsSlot>` at the end of the tab row),

@@ -67,6 +67,8 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  /** A project's main chat: the header is just the project, with no path. */
+  projectHome?: boolean | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -92,6 +94,7 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  projectHome = false,
 }: ChatHeaderProps) {
   const gt = useGT();
   const projects = useProjects();
@@ -289,7 +292,7 @@ export const ChatHeader = memo(function ChatHeader({
         ariaLabel={gt`Thread breadcrumb`}
         className="flex-1 overflow-clip [overflow-clip-margin:2px]"
       >
-        {activeProject ? (
+        {activeProject && !projectHome ? (
           <>
             <WorkspaceBreadcrumbItem className="shrink">
               <SharedTooltipTrigger
@@ -323,7 +326,7 @@ export const ChatHeader = memo(function ChatHeader({
             </WorkspaceBreadcrumbSeparator>
           </>
         ) : null}
-        {parentThreadLink ? (
+        {parentThreadLink && !projectHome ? (
           <>
             <WorkspaceBreadcrumbItem>
               <SharedTooltipTrigger
@@ -387,13 +390,22 @@ export const ChatHeader = memo(function ChatHeader({
                     aria-label={gt`Thread actions for ${{ title: activeThreadTitle }}`}
                     aria-haspopup="menu"
                     onClick={openMenuFromTitle}
-                    onDoubleClick={canOperateThread ? handleTitleDoubleClick : undefined}
+                    onDoubleClick={
+                      canOperateThread && !projectHome ? handleTitleDoubleClick : undefined
+                    }
                     className="block max-w-full cursor-pointer rounded-sm text-start hover:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   />
                 }
                 label={activeThreadTitle}
               >
-                <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+                {projectHome && activeProject ? (
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <ProjectFavicon project={activeProject} className="size-3.5" />
+                    <WorkspaceBreadcrumbText>{activeProjectName}</WorkspaceBreadcrumbText>
+                  </span>
+                ) : (
+                  <WorkspaceBreadcrumbText>{activeThreadTitle}</WorkspaceBreadcrumbText>
+                )}
               </SharedTooltipTrigger>
             </h2>
           ) : (

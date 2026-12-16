@@ -1,101 +1,34 @@
 import { useAtomValue } from "@effect/atom-react";
-import { msg, useMessages, plural, part } from "gt-react";
+import { useMessages } from "gt-react";
 import { Undo2Icon } from "lucide-react";
-import { useState } from "react";
+import { createPortal } from "react-dom";
 
 import {
   threadUndoLabel,
+  threadUndoNoticeSummary,
   undoLatestThreadAction,
   useThreadUndoNotice,
 } from "~/hooks/showThreadUndoNotice";
-import { cn } from "~/lib/utils";
+import { Button } from "~/components/ui/button";
 import { primaryServerKeybindingsAtom } from "~/state/server";
-import { InlineButton } from "~/components/ui/button";
 
-const SHORT_SUMMARY = {
-  Settled: ({ count }: { count: number }) =>
-    msg`${plural(
-      { count },
-      {
-        "=1": "Settled,",
-        other: part`Settled ${{ count }},`,
-      },
-    )}`,
-  Snoozed: ({ count }: { count: number }) =>
-    msg`${plural(
-      { count },
-      {
-        "=1": "Snoozed,",
-        other: part`Snoozed ${{ count }},`,
-      },
-    )}`,
-  Unpinned: ({ count }: { count: number }) =>
-    msg`${plural(
-      { count },
-      {
-        "=1": "Unpinned,",
-        other: part`Unpinned ${{ count }},`,
-      },
-    )}`,
-  Archived: ({ count }: { count: number }) =>
-    msg`${plural(
-      { count },
-      {
-        "=1": "Archived,",
-        other: part`Archived ${{ count }},`,
-      },
-    )}`,
-  Discarded: ({ count }: { count: number }) =>
-    msg`${plural(
-      { count },
-      {
-        "=1": "Discarded,",
-        other: part`Discarded ${{ count }},`,
-      },
-    )}`,
-};
-
+/**
+ * While a thread action can still be undone, a card at the bottom right says what happened and
+ * offers the undo, like the pinned-tab notice. The hook announces it to screen readers.
+ */
 export function ThreadUndoNotice() {
   const notice = useThreadUndoNotice((state) => state.notice);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const m = useMessages();
-  // Short enough to fit beside the utility icons; screen readers hear the full summary.
-  const summary = notice ? m(SHORT_SUMMARY[notice.action]({ count: notice.count })) : null;
-
-  // Keeps the last text on screen while it fades out, then unmounts on transitionend.
-  const [shownSummary, setShownSummary] = useState(summary);
-  if (summary && summary !== shownSummary) setShownSummary(summary);
-  const text = summary ?? shownSummary;
-  if (!text) return null;
-
-  return (
-    <div
-      className="@container flex min-w-0 flex-1 [-webkit-app-region:no-drag]"
-      aria-hidden={!summary}
-      inert={!summary}
-    >
-      <div
-        onTransitionEnd={(event) => {
-          if (!summary && event.target === event.currentTarget) setShownSummary(null);
-        }}
-        // Reversed wrap: a summary that does not fit beside the undo button drops to a
-        // second line that overflow hides, instead of truncating mid-word. Browse mode
-        // reads the button first; the live announcement carries the full sentence.
-        className={cn(
-          "flex h-6 min-w-0 flex-1 flex-row-reverse flex-wrap gap-x-1 overflow-hidden text-2xs leading-6 whitespace-nowrap text-muted-foreground transition-opacity duration-200 ease-out starting:opacity-0",
-          !summary && "opacity-0",
-        )}
-      >
-        <InlineButton className="min-w-0 shrink" onClick={undoLatestThreadAction}>
-          {/* The icon's negative margin cancels its width, so beside the label it sits in
-              clipped space; once the label is too wide it wraps away and the icon shows. */}
-          <span className="flex h-6 min-w-0 flex-wrap justify-end overflow-hidden">
-            <Undo2Icon className="-ml-4 h-6 w-4 @max-[1rem]:invisible" />
-            <span>{threadUndoLabel(keybindings, m)}</span>
-          </span>
-        </InlineButton>
-        <span>{text}</span>
-      </div>
-    </div>
+  if (notice === null) return null;
+  return createPortal(
+    <div className="fixed right-4 bottom-4 z-100 flex items-center gap-2.5 rounded-xl border bg-popover py-2 pr-2 pl-3 text-popover-foreground text-sm shadow-xl shadow-black/25 transition-[opacity,translate] duration-200 ease-out starting:translate-y-2 starting:opacity-0">
+      <Undo2Icon aria-hidden className="size-4 text-muted-foreground" />
+      <span>{threadUndoNoticeSummary(notice)}</span>
+      <Button size="compact" variant="ghost" onClick={undoLatestThreadAction}>
+        {threadUndoLabel(keybindings, m)}
+      </Button>
+    </div>,
+    document.body,
   );
 }

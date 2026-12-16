@@ -8341,56 +8341,6 @@
   "bd7aa952c6b9599f": "대화 묶음 펼치기",
   "92f0fcffc2242d51": "대화 묶음 접기",
   "b4a12149b63aba7e": "접힌 대화 묶음",
-  "a50ebf873ed7e8af": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "정리됨,",
-        "other": [["count"], "개 정리됨,"]
-      }
-    ]
-  ],
-  "dd9debf2966578d0": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "다시 알림 설정됨,",
-        "other": [["count"], "개 다시 알림 설정됨,"]
-      }
-    ]
-  ],
-  "926bd643c8c1d1a2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "고정 해제됨,",
-        "other": [["count"], "개 고정 해제됨,"]
-      }
-    ]
-  ],
-  "4642a70079b3f5cd": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "보관됨,",
-        "other": [["count"], "개 보관됨,"]
-      }
-    ]
-  ],
-  "3b1a59d8d8eeee6f": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "삭제됨,",
-        "other": [["count"], "개 삭제됨,"]
-      }
-    ]
-  ],
   "f90f0350d232b28f": "Filter threads",
   "5800d26cbadde60a": "표시",
   "0ccc1411b897946b": "Grouping",

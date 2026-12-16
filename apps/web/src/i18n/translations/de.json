@@ -8978,56 +8978,6 @@
   "bd7aa952c6b9599f": "Austausch ausklappen",
   "92f0fcffc2242d51": "Austausch einklappen",
   "b4a12149b63aba7e": "Eingeklappter Austausch",
-  "a50ebf873ed7e8af": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Erledigt,",
-        "other": [["count"], " erledigt,"]
-      }
-    ]
-  ],
-  "dd9debf2966578d0": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Zurückgestellt,",
-        "other": [["count"], " zurückgestellt,"]
-      }
-    ]
-  ],
-  "926bd643c8c1d1a2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Losgelöst,",
-        "other": [["count"], " losgelöst,"]
-      }
-    ]
-  ],
-  "4642a70079b3f5cd": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Archiviert,",
-        "other": [["count"], " archiviert,"]
-      }
-    ]
-  ],
-  "3b1a59d8d8eeee6f": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Verworfen,",
-        "other": [["count"], " verworfen,"]
-      }
-    ]
-  ],
   "f90f0350d232b28f": "Filter threads",
   "5800d26cbadde60a": "Anzeige",
   "0ccc1411b897946b": "Grouping",

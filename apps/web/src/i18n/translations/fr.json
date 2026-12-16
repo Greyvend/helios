@@ -8959,56 +8959,6 @@
   "bd7aa952c6b9599f": "Développer l’échange",
   "92f0fcffc2242d51": "Réduire l’échange",
   "b4a12149b63aba7e": "Échange réduit",
-  "a50ebf873ed7e8af": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Clos,",
-        "other": [["count"], " clos,"]
-      }
-    ]
-  ],
-  "dd9debf2966578d0": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Reporté,",
-        "other": [["count"], " reportés,"]
-      }
-    ]
-  ],
-  "926bd643c8c1d1a2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Désépinglé,",
-        "other": [["count"], " désépinglés,"]
-      }
-    ]
-  ],
-  "4642a70079b3f5cd": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Archivé,",
-        "other": [["count"], " archivés,"]
-      }
-    ]
-  ],
-  "3b1a59d8d8eeee6f": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Abandonné,",
-        "other": [["count"], " abandonnés,"]
-      }
-    ]
-  ],
   "f90f0350d232b28f": "Filter threads",
   "5800d26cbadde60a": "Affichage",
   "0ccc1411b897946b": "Grouping",

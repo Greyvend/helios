@@ -8937,56 +8937,6 @@
   "bd7aa952c6b9599f": "Expandir interação",
   "92f0fcffc2242d51": "Recolher interação",
   "b4a12149b63aba7e": "Interação recolhida",
-  "a50ebf873ed7e8af": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Concluída,",
-        "other": [["count"], " concluídas,"]
-      }
-    ]
-  ],
-  "dd9debf2966578d0": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Adiada,",
-        "other": [["count"], " adiadas,"]
-      }
-    ]
-  ],
-  "926bd643c8c1d1a2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Desafixada,",
-        "other": [["count"], " desafixadas,"]
-      }
-    ]
-  ],
-  "4642a70079b3f5cd": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Arquivada,",
-        "other": [["count"], " arquivadas,"]
-      }
-    ]
-  ],
-  "3b1a59d8d8eeee6f": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Descartada,",
-        "other": [["count"], " descartadas,"]
-      }
-    ]
-  ],
   "f90f0350d232b28f": "Filter threads",
   "5800d26cbadde60a": "Exibição",
   "0ccc1411b897946b": "Grouping",

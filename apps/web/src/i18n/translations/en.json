@@ -8759,56 +8759,6 @@
   "bd7aa952c6b9599f": "Expand exchange",
   "92f0fcffc2242d51": "Collapse exchange",
   "b4a12149b63aba7e": "Collapsed exchange",
-  "a50ebf873ed7e8af": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Settled,",
-        "other": ["Settled ", ["count"], ","]
-      }
-    ]
-  ],
-  "dd9debf2966578d0": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Snoozed,",
-        "other": ["Snoozed ", ["count"], ","]
-      }
-    ]
-  ],
-  "926bd643c8c1d1a2": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Unpinned,",
-        "other": ["Unpinned ", ["count"], ","]
-      }
-    ]
-  ],
-  "4642a70079b3f5cd": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Archived,",
-        "other": ["Archived ", ["count"], ","]
-      }
-    ]
-  ],
-  "3b1a59d8d8eeee6f": [
-    [
-      "count",
-      "plural",
-      {
-        "=1": "Discarded,",
-        "other": ["Discarded ", ["count"], ","]
-      }
-    ]
-  ],
   "f90f0350d232b28f": "Filter threads",
   "5800d26cbadde60a": "Display",
   "0ccc1411b897946b": "Grouping",
