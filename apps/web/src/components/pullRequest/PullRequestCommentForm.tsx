@@ -2,7 +2,7 @@ import { sourceControlClients } from "@t3tools/client-runtime/source-control-cli
 import { useAtomCommand } from "~/state/use-atom-command";
 import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@t3tools/contracts";
 import { SendIcon } from "lucide-react";
-import { msg, T, useGT, select } from "gt-react";
+import { msg, useGT, select } from "gt-react";
 import { useEffect, useState, type RefObject } from "react";
 
 import { m } from "~/i18n/messages";
@@ -18,7 +18,6 @@ import {
   pullRequestCompletionScope,
 } from "./PullRequestMarkdownTextarea";
 import { pullRequestReviewKey, usePullRequestReviewStore } from "./pullRequestReviewStore";
-import { useInlineActionConfirm } from "./useInlineActionConfirm";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 
@@ -73,7 +72,6 @@ export function PullRequestCommentForm({
   const postComment = useAtomCommand(pullRequestEnvironment.comment, {
     reportFailure: false,
   });
-  const inlineConfirm = useInlineActionConfirm(reviewKey);
   const followUpAction =
     detail.state === "open" &&
     detail.capabilities.actions.includes("close") &&
@@ -161,34 +159,20 @@ export function PullRequestCommentForm({
             size="xs"
             variant={followUpAction === "close" ? "destructive-outline" : "outline"}
             disabled={submitDisabled}
-            {...(followUpAction === "close"
-              ? inlineConfirm.props("close", () => submitAfterDictation("close"))
-              : { onClick: () => submitAfterDictation("reopen") })}
+            onClick={() => submitAfterDictation(followUpAction)}
           >
             {followUpAction === "close" ? (
               <PullRequestGlyph.closed className="size-3.5" />
             ) : (
               <PullRequestGlyph.reopen className="size-3.5" />
             )}
-            {followUpAction === "close" ? (
-              // The longest label holds the width, so the confirming click lands on the button.
-              <span className="inline-grid">
-                <span aria-hidden className="invisible col-start-1 row-start-1">
-                  <T>Close with comment</T>
-                </span>
-                <span className="col-start-1 row-start-1">
-                  {submitting === "close"
-                    ? gt`Closing...`
-                    : inlineConfirm.isArmed("close")
-                      ? gt`Confirm close?`
-                      : gt`Close with comment`}
-                </span>
-              </span>
-            ) : submitting === "reopen" ? (
-              gt`Reopening...`
-            ) : (
-              gt`Reopen with comment`
-            )}
+            {followUpAction === "close"
+              ? submitting === "close"
+                ? gt`Closing...`
+                : gt`Close with comment`
+              : submitting === "reopen"
+                ? gt`Reopening...`
+                : gt`Reopen with comment`}
           </Button>
         )}
         <Button

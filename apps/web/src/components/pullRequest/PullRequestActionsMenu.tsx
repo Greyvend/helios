@@ -523,34 +523,19 @@ export function PullRequestActionsMenu({
           <>
             <MenuSeparator />
             <MenuItem
-              closeOnClick={inlineConfirm.isArmed("close")}
-              aria-label={
-                inlineConfirm.isArmed("close")
-                  ? gt`Confirm close?`
-                  : gt`Close ${select(
-                      { term: changeRequestTermKind(terminology) },
-                      {
-                        mr: "merge request",
-                        cr: "change request",
-                        other: "pull request",
-                      },
-                    )}`
-              }
               variant="destructive"
               disabled={actionPending}
-              {...inlineConfirm.props("close", () => void perform("close"))}
+              onClick={() => void perform("close")}
             >
               <PullRequestGlyph.closed className="size-3.5" />
-              {inlineConfirm.isArmed("close")
-                ? gt`Confirm close?`
-                : gt`Close ${select(
-                    { term: changeRequestTermKind(terminology) },
-                    {
-                      mr: "merge request",
-                      cr: "change request",
-                      other: "pull request",
-                    },
-                  )}`}
+              {gt`Close ${select(
+                { term: changeRequestTermKind(terminology) },
+                {
+                  mr: "merge request",
+                  cr: "change request",
+                  other: "pull request",
+                },
+              )}`}
             </MenuItem>
           </>
         ) : detail.state === "closed" && can("reopen") ? (

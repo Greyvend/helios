@@ -83,8 +83,8 @@ works whether Helios is running or not.
 
 Pull request references in chat (`owner/repo#12`, or a project's repository name before `#12`,
 ` #12` or ` PR #12`) link to GitHub and show T3 Code's PR hover card; so does the PR number on a
-Threads row. Merge on a PR (the header button and **Merge now**) acts on the first click; a
-stack merge and auto-merge still ask to confirm. A bare `PR #12` or `pull request #12` links to that PR in the thread's own GitHub
+Threads row. Merge on a PR (the header button and **Merge now**) and Close (the actions menu and **Close with
+comment**) act on the first click; a stack merge and auto-merge still ask to confirm. A bare `PR #12` or `pull request #12` links to that PR in the thread's own GitHub
 repository, and stays text when the thread's project has none. Every Claude and Codex turn also
 tells the agent to write PRs as full GitHub links or `owner/repo#12`, and a file outside its
 folder (say, one read from a PR on GitHub) as its GitHub URL at that commit or its absolute path
@@ -302,8 +302,8 @@ text link to Linear, `helios/ticketAutolinks.ts`; PR references link to GitHub,
 `helios/pullRequestAutolinks.ts`), `ChatMarkdown.tsx` (`<TicketCard>` on Linear
 links, `threadPullRequestHref` on a bare PR link), `RunExecutionService.ts` (Home and thread
 instructions in `appContext`), `PullRequestsPage.tsx` (repository filter, `helios/RepositoryFilter.tsx`),
-`PullRequestDetailActions.tsx` and `PullRequestActionsMenu.tsx` (merge on the first click, no
-confirm; their browser tests follow), `PullRequestDetailPanel.tsx` (`<PullRequestReviewButtons>`, copy link and review, before the primary action) and
+`PullRequestDetailActions.tsx` and `PullRequestActionsMenu.tsx` (merge and close on the first click, no
+confirm; their browser tests follow), `PullRequestCommentForm.tsx` (**Close with comment** on the first click), `PullRequestDetailPanel.tsx` (`<PullRequestReviewButtons>`, copy link and review, before the primary action) and
 `PullRequestComposer.tsx` (`openCommentRequest`), `ChatView.tsx`
 (`HeliosChatHeader`, `ArchivedBar` in place of the composer), `CommandPalette.tsx` (`useSettledPaletteItems`,
 `withSettledSection`), `OrchestratorMcpService.ts` (`listThreads` appends archived matches),
