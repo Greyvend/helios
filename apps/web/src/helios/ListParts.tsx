@@ -124,10 +124,15 @@ export function Section(props: {
   readonly empty?: ReactNode;
   /** Controls at the band's end. */
   readonly actions?: ReactNode;
+  /** Set when the page keeps the fold state itself. */
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
   readonly children: ReactNode;
 }) {
   const gt = useGT();
-  const [open, setOpen] = useState(props.folded !== true);
+  const [ownOpen, setOwnOpen] = useState(props.folded !== true);
+  const open = props.open ?? ownOpen;
+  const setOpen = props.onOpenChange ?? setOwnOpen;
   if (props.count === 0 && props.empty === undefined) return null;
   const Chevron = open ? ChevronDownIcon : ChevronRightIcon;
   return (
@@ -137,7 +142,7 @@ export function Section(props: {
           type="button"
           aria-expanded={open}
           aria-label={open ? gt`Fold` : gt`Unfold`}
-          onClick={() => setOpen((value) => !value)}
+          onClick={() => setOpen(!open)}
           className="-ms-1 grid size-4 shrink-0 cursor-pointer place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           <Chevron className="size-3" />

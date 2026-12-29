@@ -199,6 +199,7 @@ import { getLatestThreadForProject, sortThreads } from "@t3tools/client-runtime/
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { useSettledPaletteItems, withSettledSection } from "~/helios/paletteSettled";
 import { pickOrchestrator } from "~/helios/state";
+import { useOpenProjectHome } from "~/helios/useOpenProjectHome";
 import {
   cn,
   getLocalFileManagerName,
@@ -560,6 +561,7 @@ function OpenCommandPaletteDialog(props: {
     useHandleNewThread();
   const paletteRouteTarget = useThreadRouteTarget();
   const projects = useProjects();
+  const openProjectHome = useOpenProjectHome();
   const orchestrator = pickOrchestrator(useQuietThreadShells());
   const referenceThreadRef =
     pathname === "/pull-requests"
@@ -990,6 +992,7 @@ function OpenCommandPaletteDialog(props: {
   );
 
   const openProjectFromSearch = async (project: (typeof projects)[number]) => {
+    if (!project.isScratch) return openProjectHome(project);
     const group = projectGroupByTargetKey.get(`${project.environmentId}:${project.id}`);
     const groupedProjectKeys = group
       ? new Set(

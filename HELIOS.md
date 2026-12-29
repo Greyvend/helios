@@ -91,8 +91,10 @@ folder (say, one read from a PR on GitHub) as its GitHub URL at that commit or i
 (`HELIOS_THREAD_INSTRUCTIONS` in the Home instructions file): a bare file name in Home's chat
 resolves against Home's scratch folder.
 
-Every project has a main chat, its own Home under Helios Home (`helios/ProjectHeading.tsx`). On
-Threads grouped by project, the project's icon and name open it; the first click starts it, tagged
+Every project has a main chat, its own Home under Helios Home (`helios/ProjectHeading.tsx`). A
+click on a project's name opens it, not a new thread: the heading on Threads grouped by project, the
+project crumb in a chat's header and the project rows in Cmd-K (`helios/useOpenProjectHome.ts`);
+**New thread in** stays a new thread. The first click starts it, tagged
 `helios:project-home`, and the server gives it standing instructions (`homeInstructions.ts`): it
 starts larger work as chats in the project that report back to it, and moves a chat into the project with `helios_thread_move` when asked. A moved thread keeps its folder and branch; its pull requests go with it; a running thread, or one from a linked environment or in a handoff, stays where it is (`apps/server/src/helios/moveThread.ts`). The heading's menu renames the
 project or picks its emoji icon (T3 Code's project title and icon). The main chat's header shows
@@ -122,8 +124,9 @@ tag, set from the row's icon, the tab menu or `helios_thread_tag`, else its topi
 priority, read in one batched request and cached for 5 minutes (`HeliosLinear.priorities`). A blue dot clears when you open the chat. An amber dot stays while a
 question, approval, or plan still needs a response. Risk sits where Linear puts priority: bars for low and medium, a red mark for high. The
 colours are theme roles (`--color-helios-*` in `helios.css`), so every theme recolours them. Threads
-has a filter field (`/` focuses it) and a **Display** menu for grouping and Tree; a waiting row
-shows the first line of what the thread asks.
+has a filter field (`/` focuses it), a button that folds or unfolds every group (projects, or
+Working and Idle), and a **Display** menu for grouping and Tree; each device keeps which groups are
+folded. A waiting row shows the first line of what the thread asks.
 
 **Tree** (in **Display** on Threads, remembered per device) shows each thread under the thread that started it:
 a fork's parent, the thread whose agent launched it (`t3_thread_launch`, `create_threads`), read
@@ -200,7 +203,10 @@ No control shows the hand cursor, as in Linear: links, buttons, rows and tabs ke
 Right-click menus use T3 Code's styled DOM menu (icons, shortcut keys, submenus) on desktop too, not
 the native macOS one: `localApi.ts` always calls `showContextMenuFallback`. Menus and popovers are
 no-drag in `helios.css`: over the top bar and the tab row, Electron's window-drag area would take
-their clicks and hover.
+their clicks and hover. While a menu, popover, select or right-click menu is open, the drag regions
+are no-drag too: Electron gives a press in a drag region to the window, so the page never saw a
+click on an empty part of a header row and the menu stayed open. The header drags the window again
+once the menu closes.
 
 Sending a message never scrolls a chat that is scrolled up: the view stays where Serge reads, and
 only **Scroll to end** goes to the end (`helios/sendKeepsPlace.ts`). A chat already at its end
@@ -306,11 +312,11 @@ instructions in `appContext`), `PullRequestsPage.tsx` (repository filter, `helio
 confirm; their browser tests follow), `PullRequestCommentForm.tsx` (**Close with comment** on the first click), `PullRequestDetailPanel.tsx` (`<PullRequestReviewButtons>`, copy link and review, before the primary action) and
 `PullRequestComposer.tsx` (`openCommentRequest`), `ChatView.tsx`
 (`HeliosChatHeader`, `ArchivedBar` in place of the composer), `CommandPalette.tsx` (`useSettledPaletteItems`,
-`withSettledSection`), `OrchestratorMcpService.ts` (`listThreads` appends archived matches),
+`withSettledSection`, `useOpenProjectHome` for a project row; `CommandPalette.browser.test.tsx` follows), `OrchestratorMcpService.ts` (`listThreads` appends archived matches),
 `toolkits/orchestrator/handlers.ts` (send unarchives), `toolkits/thread/handlers.ts` (search appends
 archived matches, organize unarchives) and `tools.ts` (search `archived` field), `orchestratorMcp.ts`
 (list item `archived`), `McpToolAccess.testkit.ts` (`getShellSnapshot`), `toolkits/core.test.ts` (`archivedThreads` in a snapshot mock), `useThreadActions.ts` (`lockOrchestrator`), `useThreadActionMenu.ts`
-(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width and its faint fill in place of a ring, `<HeaderStar>` and `<StartThreadButton>` beside the title, `projectHome` shows only the project),
+(`isLockedThread`), `appInit.tsx` (`windowThreadTitle`), `ChatHeader.tsx` (rename field width and its faint fill in place of a ring, `<HeaderStar>` and `<StartThreadButton>` beside the title, `projectHome` shows only the project, `projectCrumbLabel` for the crumb that opens the main chat),
 `showThreadUndoNotice.ts` (exports `threadUndoNoticeSummary`),
 `index.css` (imports `helios/helios.css`), `ChatComposer.tsx` (attach button in the input row, `<FieldActions>` around the primary actions and its slot, `<ComposerGlow>` first in the field body),
 `PanelLayoutControls.tsx` (`useTitlebarPortal` on the panel toggles and maximize),

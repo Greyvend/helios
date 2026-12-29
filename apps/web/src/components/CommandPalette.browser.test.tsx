@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, HELIOS_PROJECT_HOME_TAG, ProjectId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -46,6 +46,7 @@ vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
   useProjects: () => entities.projects,
   useVisibleThreadShells: () => entities.threads,
+  readThreadShells: () => entities.threads,
 }));
 
 function setup(state: Partial<typeof entities> = {}) {
@@ -74,11 +75,10 @@ function makeProject(title: string): Project {
 }
 
 describe("CommandPalette open intents", () => {
-  it("opens a searched project's latest listed thread, not a newer subagent, delegated task, or parked thread", async () => {
+  it("opens a searched project's main chat, not its latest thread", async () => {
     const environmentId = EnvironmentId.make("local");
     const projectId = ProjectId.make("acme");
-    const parentId = ThreadId.make("parent");
-    const delegatedId = ThreadId.make("delegated");
+    const home = makeThreadFixture({ id: ThreadId.make("home"), environmentId, projectId });
     setup({
       projects: [
         {
@@ -94,47 +94,12 @@ describe("CommandPalette open intents", () => {
         },
       ],
       threads: [
+        { ...home, source: { ...home.source, tags: [HELIOS_PROJECT_HOME_TAG] } },
         makeThreadFixture({
-          id: parentId,
+          id: ThreadId.make("latest"),
           environmentId,
           projectId,
           latestUserMessageAt: "2026-03-02T00:00:00.000Z",
-        }),
-        makeThreadFixture({
-          id: ThreadId.make("subagent"),
-          environmentId,
-          projectId,
-          updatedAt: "2026-03-03T00:00:00.000Z",
-          lineage: {
-            rootThreadId: parentId,
-            parentThreadId: parentId,
-            relationshipToParent: "subagent",
-          },
-        }),
-        makeThreadFixture({
-          id: delegatedId,
-          environmentId,
-          projectId,
-          latestUserMessageAt: "2026-03-04T00:00:00.000Z",
-          delegatedFrom: {
-            environmentId,
-            threadId: parentId,
-            title: "Parent",
-          },
-        }),
-        makeThreadFixture({
-          id: ThreadId.make("settled"),
-          environmentId,
-          projectId,
-          latestUserMessageAt: "2026-03-05T00:00:00.000Z",
-          settledOverride: "settled",
-        }),
-        makeThreadFixture({
-          id: ThreadId.make("snoozed"),
-          environmentId,
-          projectId,
-          latestUserMessageAt: "2026-03-06T00:00:00.000Z",
-          snoozedUntil: "2999-01-01T00:00:00.000Z",
         }),
       ],
     });
@@ -143,7 +108,7 @@ describe("CommandPalette open intents", () => {
     openCommandPalette({ query: "Acme" });
     await page.getByRole("option", { name: /Acme/ }).first().click();
 
-    await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/local/parent"));
+    await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/local/home"));
   });
 
   it("numbers filtered New thread in... rows from 1 and jumps to them", async () => {

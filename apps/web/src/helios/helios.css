@@ -405,6 +405,22 @@
   -webkit-app-region: no-drag;
 }
 
+/* Electron gives a press in a drag region to the window, not the page, so an open menu never saw
+   it as a click outside and stayed open. While one is open, the drag regions take clicks. */
+:root:has(
+    [data-open]:is(
+      [data-slot="menu-popup"],
+      [data-slot="select-popup"],
+      [data-slot="popover-popup"],
+      [data-slot="combobox-popup"],
+      [data-slot="autocomplete-popup"]
+    ),
+    [data-context-menu]
+  )
+  :is(.drag-region, [class*="app-region:drag"]) {
+  -webkit-app-region: no-drag;
+}
+
 /* The cards are absolutely positioned, so Electron needs a sized no-drag viewport over the header. */
 [data-slot="toast-viewport"] {
   min-height: var(--toast-frontmost-height);

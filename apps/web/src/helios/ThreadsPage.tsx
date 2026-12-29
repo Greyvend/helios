@@ -12,6 +12,8 @@ import { useGT } from "gt-react";
 import {
   ArchiveIcon,
   CheckCheckIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
   Columns2Icon,
   ExternalLinkIcon,
   ListTreeIcon,
@@ -83,6 +85,7 @@ import { type ThreadAnswer, useInboxActions } from "./useInboxActions";
 type GroupBy = "project" | "status";
 const GROUP_BY_KEY = "helios:threads-group-by";
 const TREE_KEY = "helios:threads-tree";
+const FOLDED_KEY = "helios:threads-folded";
 const CHECK_IN_PROMPT =
   "Check active threads across all projects and the Helios inbox. Summarize what needs attention today and use helios_priorities_set to record the priorities.";
 
@@ -101,6 +104,18 @@ function readTree(): boolean {
     return localStorage.getItem(TREE_KEY) === "1";
   } catch {
     return false;
+  }
+}
+
+/** The folded groups, as `${groupBy}:${key}`, saved on this device. */
+function readFolded(): ReadonlySet<string> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]");
+    return new Set(
+      Array.isArray(value) ? value.filter((key): key is string => typeof key === "string") : [],
+    );
+  } catch {
+    return new Set();
   }
 }
 
@@ -129,6 +144,7 @@ export function ThreadsPage() {
   const [query, setQuery] = useState("");
   const [groupBy, setGroupBy] = useState(readGroupBy);
   const [tree, setTree] = useState(readTree);
+  const [folded, setFolded] = useState(readFolded);
   const filterRef = useRef<HTMLInputElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- "/" focuses the filter from anywhere on the page, as in Linear
   useEffect(() => {
@@ -261,6 +277,23 @@ export function ThreadsPage() {
     }
   };
 
+  const foldKey = (key: string) => `${groupBy}:${key}`;
+  const allFolded =
+    orderedGroups.length > 0 && orderedGroups.every(([key]) => folded.has(foldKey(key)));
+  const changeFolded = (keys: ReadonlyArray<string>, fold: boolean) => {
+    const next = new Set(folded);
+    for (const key of keys) {
+      if (fold) next.add(foldKey(key));
+      else next.delete(foldKey(key));
+    }
+    setFolded(next);
+    try {
+      localStorage.setItem(FOLDED_KEY, JSON.stringify([...next]));
+    } catch {
+      // Storage can be off in private windows; the fold still applies now.
+    }
+  };
+
   const changeGroupBy = (next: GroupBy) => {
     setGroupBy(next);
     try {
@@ -369,6 +402,33 @@ export function ThreadsPage() {
             />
             {query === "" ? <Kbd className="pointer-events-none absolute right-1.5">/</Kbd> : null}
           </label>
+          <SharedTooltipTrigger
+            label={
+              allFolded
+                ? groupBy === "project"
+                  ? gt`Unfold all projects`
+                  : gt`Unfold all groups`
+                : groupBy === "project"
+                  ? gt`Fold all projects`
+                  : gt`Fold all groups`
+            }
+            render={
+              <Button
+                size="icon-xs"
+                variant="outline"
+                disabled={orderedGroups.length === 0}
+                aria-label={allFolded ? gt`Unfold all` : gt`Fold all`}
+                onClick={() =>
+                  changeFolded(
+                    orderedGroups.map(([key]) => key),
+                    !allFolded,
+                  )
+                }
+              />
+            }
+          >
+            {allFolded ? <ChevronsUpDownIcon /> : <ChevronsDownUpIcon />}
+          </SharedTooltipTrigger>
           <Popover>
             <PopoverTrigger render={<Button size="xs" variant="outline" />}>
               <SlidersHorizontalIcon />
@@ -439,6 +499,8 @@ export function ThreadsPage() {
               key={`${groupBy}:${key}`}
               title={heading(key)}
               count={members.length}
+              open={!folded.has(foldKey(key))}
+              onOpenChange={(open) => changeFolded([key], !open)}
               {...(members.length > 0
                 ? {}
                 : { empty: needle === "" ? gt`No other chats yet.` : gt`No matches.` })}

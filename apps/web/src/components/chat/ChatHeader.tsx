@@ -69,6 +69,8 @@ interface ChatHeaderProps {
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
   /** A project's main chat: the header is just the project, with no path. */
   projectHome?: boolean | undefined;
+  /** What a click on the project crumb does, when it is not a new thread. */
+  projectCrumbLabel?: string | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -95,6 +97,7 @@ export const ChatHeader = memo(function ChatHeader({
   onOpenProjectSettings,
   onFindInThread,
   projectHome = false,
+  projectCrumbLabel,
 }: ChatHeaderProps) {
   const gt = useGT();
   const projects = useProjects();
@@ -299,17 +302,19 @@ export const ChatHeader = memo(function ChatHeader({
                 render={
                   <button
                     type="button"
-                    aria-label={gt`New thread in ${{ project: activeProjectName }}`}
+                    aria-label={
+                      projectCrumbLabel ?? gt`New thread in ${{ project: activeProjectName }}`
+                    }
                     onClick={onNewThreadInProject}
                     className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   />
                 }
                 label={
-                  <>
+                  projectCrumbLabel ?? (
                     <T>
                       New thread in <Var>{activeProjectName}</Var>
                     </T>
-                  </>
+                  )
                 }
               >
                 <ProjectFavicon project={activeProject} className="size-3.5" />
